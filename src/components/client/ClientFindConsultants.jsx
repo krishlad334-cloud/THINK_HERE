@@ -135,7 +135,7 @@ export default function ClientFindConsultants() {
                   <p className="text-xs text-[#020617] font-semibold line-clamp-1 mt-0.5">
                     {c.title}
                   </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">{c.location}</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">{c.location || 'Remote'}</p>
                 </div>
               </div>
 

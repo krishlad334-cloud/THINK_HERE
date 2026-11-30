@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  KeyRound,
   Lock,
   Mail,
   Phone,
@@ -36,19 +35,12 @@ const ACCOUNT_OPTIONS = [
 
 const STEP_SUBTITLES = {
   1: 'Select how you want to use the OverThink platform.',
-  2: 'Enter your personal details to get started.',
-  3: 'Create a secure password for your account.',
-  4: 'Enter the simulated OTP to verify your account.',
+  2: 'Enter your personal details to create your profile.',
+  3: 'Create a secure password to save your account.',
 };
 
-function formatTimer(seconds) {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-}
-
 export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
-  const { register, verifyRegistrationOTP, generateOTP, resendOTP, showToast } = useApp();
+  const { register } = useApp();
 
   const [step, setStep] = useState(1);
   const [role, setRole] = useState('client');
@@ -59,32 +51,8 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  const [otpValues, setOtpValues] = useState(['', '', '', '', '', '']);
-  const [simulatedOtp, setSimulatedOtp] = useState('');
-  const [otpTimer, setOtpTimer] = useState(120);
-  const [otpExpired, setOtpExpired] = useState(false);
-  const [resendCount, setResendCount] = useState(0);
   const [error, setError] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
-
-  const otpInputRefs = useRef([]);
-
-  useEffect(() => {
-    if (step !== 4 || otpTimer <= 0 || otpExpired) return undefined;
-
-    const interval = setInterval(() => {
-      setOtpTimer((prev) => {
-        if (prev <= 1) {
-          setOtpExpired(true);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [step, otpTimer, otpExpired]);
 
   const handleStep1Next = () => {
     setError('');
@@ -101,16 +69,12 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
     const cleanEmail = email.trim();
     const cleanMobile = mobile.trim();
 
-    if (!cleanName) {
-      setError('Please enter your full name.');
+    if (cleanName.length < 2) {
+      setError('Please enter your full name (at least 2 characters).');
       return;
     }
-    if (!cleanEmail) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       setError('Please enter a valid email address.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setError('Please enter a valid email address format.');
       return;
     }
     if (!cleanMobile) {
@@ -126,8 +90,10 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
     setStep(3);
   };
 
-  const handleStep3Next = () => {
+  const handleFinalSubmit = async (e) => {
+    e.preventDefault();
     setError('');
+
     if (!password) {
       setError('Please create a password for your account.');
       return;
@@ -141,92 +107,18 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
       return;
     }
 
-    const otpData = generateOTP(email);
-    if (otpData) {
-      setSimulatedOtp(otpData.otp);
-      setOtpTimer(otpData.expiresInSeconds || 120);
-      setOtpExpired(false);
-      setOtpValues(['', '', '', '', '', '']);
-    }
-
-    setStep(4);
-  };
-
-  const handleOtpChange = (index, value) => {
-    if (value && !/^\d+$/.test(value)) return;
-
-    const nextValues = [...otpValues];
-    nextValues[index] = value ? value.slice(-1) : '';
-    setOtpValues(nextValues);
-    if (error) setError('');
-
-    if (value && index < 5 && otpInputRefs.current[index + 1]) {
-      otpInputRefs.current[index + 1].focus();
-    }
-  };
-
-  const handleOtpKeyDown = (index, e) => {
-    if (e.key === 'Backspace' && !otpValues[index] && index > 0 && otpInputRefs.current[index - 1]) {
-      otpInputRefs.current[index - 1].focus();
-    }
-  };
-
-  const handleAutoFillSimulatedOtp = () => {
-    if (!simulatedOtp || simulatedOtp.length !== 6) return;
-    setOtpValues(simulatedOtp.split(''));
-    if (otpInputRefs.current[5]) {
-      otpInputRefs.current[5].focus();
-    }
-    if (error) setError('');
-  };
-
-  const handleResendOtp = () => {
-    setError('');
-    const res = resendOTP(email);
-    if (!res.success) {
-      setError(res.error || 'Could not resend OTP.');
-      return;
-    }
-    setSimulatedOtp(res.otp);
-    setOtpTimer(120);
-    setOtpExpired(false);
-    setResendCount(res.resendCount);
-    setOtpValues(['', '', '', '', '', '']);
-    showToast('Code Resent', `New simulated OTP: ${res.otp}`, 'info');
-  };
-
-  const handleFinalSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-
-    const enteredOtp = otpValues.join('');
-    if (enteredOtp.length < 6) {
-      setError('Please enter all 6 digits of your verification code.');
-      return;
-    }
-    if (otpExpired) {
-      setError('Your verification code has expired. Please click "Resend Code".');
-      return;
-    }
-
-    const verifyRes = verifyRegistrationOTP(email, enteredOtp);
-    if (!verifyRes.success) {
-      setError(verifyRes.error || 'Invalid verification code.');
-      return;
-    }
-
     setIsRegistering(true);
     try {
       const regRes = await register({
         role,
         name: name.trim(),
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         mobile: mobile.trim().replace(/\D/g, ''),
         password,
       });
 
       if (!regRes?.success) {
-        setError(regRes?.error || 'Registration failed.');
+        setError(regRes?.error || 'Registration failed. Please try again.');
       } else if (onSuccess) {
         onSuccess(regRes.user || { role }, true);
       }
@@ -243,13 +135,13 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
             Create Account
           </h1>
           <span className="text-xs font-bold text-[#020617] bg-[#ecfeff] px-2.5 py-0.5 rounded-full">
-            Step {step} of 4
+            Step {step} of 3
           </span>
         </div>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">{STEP_SUBTITLES[step]}</p>
 
-        <div className="grid grid-cols-4 gap-2 mt-4">
-          {[1, 2, 3, 4].map((index) => (
+        <div className="grid grid-cols-3 gap-2 mt-4">
+          {[1, 2, 3].map((index) => (
             <div
               key={index}
               className={`h-1.5 rounded-full transition-all duration-300 ${
@@ -335,6 +227,7 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
             <div className="relative">
               <input
                 type="text"
+                autoComplete="name"
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
@@ -357,6 +250,7 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
             <div className="relative">
               <input
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
@@ -378,6 +272,7 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
             <div className="relative">
               <input
                 type="tel"
+                autoComplete="tel"
                 value={mobile}
                 onChange={(e) => {
                   setMobile(e.target.value);
@@ -395,7 +290,10 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
           <div className="flex items-center gap-3 pt-2">
             <button
               type="button"
-              onClick={() => setStep(1)}
+              onClick={() => {
+                setError('');
+                setStep(1);
+              }}
               className="py-3 px-4 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -414,7 +312,26 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
       )}
 
       {step === 3 && (
-        <div className="space-y-4">
+        <form onSubmit={handleFinalSubmit} className="space-y-4">
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <span className="font-bold text-slate-900 block truncate">{name.trim()}</span>
+              <span className="text-[11px] text-slate-500 truncate block">
+                {email.trim().toLowerCase()} • {role === 'consultant' ? 'Consultant Account' : 'Client Account'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setError('');
+                setStep(2);
+              }}
+              className="text-[11px] font-bold text-[#0891b2] hover:underline flex-shrink-0 cursor-pointer"
+            >
+              Edit Details
+            </button>
+          </div>
+
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               Create Password (Min 8 Characters) *
@@ -422,6 +339,7 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -452,6 +370,7 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
             <div className="relative">
               <input
                 type={showConfirmPassword ? 'text' : 'password'}
+                autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => {
                   setConfirmPassword(e.target.value);
@@ -497,107 +416,19 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
           <div className="flex items-center gap-3 pt-2">
             <button
               type="button"
-              onClick={() => setStep(2)}
-              className="py-3 px-4 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+              disabled={isRegistering}
+              onClick={() => {
+                setError('');
+                setStep(2);
+              }}
+              className="py-3 px-4 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Back</span>
             </button>
             <button
-              type="button"
-              onClick={handleStep3Next}
-              className="flex-1 py-3 px-4 bg-[#020617] hover:bg-[#082f49] text-white rounded-xl text-sm font-bold shadow-md shadow-[#020617]/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>Continue to Verification</span>
-              <ArrowRight className="w-4 h-4 text-[#0891b2]" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {step === 4 && (
-        <div className="space-y-4">
-          <p className="text-xs text-slate-600 leading-relaxed">
-            A 6-digit verification code was simulated for{' '}
-            <span className="font-semibold text-slate-900">{email}</span>.
-          </p>
-
-          <div className="p-3 bg-amber-50/90 border border-amber-200/80 rounded-xl flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <KeyRound className="w-4 h-4 text-amber-600 flex-shrink-0" />
-              <div className="text-xs truncate">
-                <span className="text-amber-800 font-medium">Simulated Code: </span>
-                <span className="font-mono font-bold text-amber-950 tracking-wider">
-                  {simulatedOtp}
-                </span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleAutoFillSimulatedOtp}
-              className="text-xs font-bold text-amber-900 hover:text-amber-950 underline px-2 py-1 rounded hover:bg-amber-100/60 transition-colors flex-shrink-0 cursor-pointer"
-            >
-              Auto-fill Code
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between gap-2 py-2">
-            {otpValues.map((digit, idx) => (
-              <input
-                key={idx}
-                ref={(el) => (otpInputRefs.current[idx] = el)}
-                type="text"
-                inputMode="numeric"
-                maxLength={1}
-                value={digit}
-                onChange={(e) => handleOtpChange(idx, e.target.value)}
-                onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                className={`w-12 h-14 text-center text-xl font-bold rounded-xl border transition-all ${
-                  digit
-                    ? 'border-[#020617] bg-[#020617]/5 text-[#020617]'
-                    : 'border-slate-200 bg-white text-slate-900 focus:border-[#020617] focus:ring-2 focus:ring-[#020617]/20'
-                }`}
-                autoFocus={idx === 0}
-              />
-            ))}
-          </div>
-
-          <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-            <span>
-              {otpExpired ? (
-                <span className="text-red-600 font-medium">Code expired</span>
-              ) : (
-                <span>
-                  Code expires in{' '}
-                  <span className="font-mono font-semibold text-slate-700">
-                    {formatTimer(otpTimer)}
-                  </span>
-                </span>
-              )}
-            </span>
-            <button
-              type="button"
-              onClick={handleResendOtp}
-              disabled={resendCount >= 3 || (!otpExpired && otpTimer > 60)}
-              className="text-[#020617] font-semibold hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer"
-            >
-              Resend Code {resendCount > 0 && `(${3 - resendCount} left)`}
-            </button>
-          </div>
-
-          <div className="flex items-center gap-3 pt-3">
-            <button
-              type="button"
-              onClick={() => setStep(3)}
-              className="py-3 px-4 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleFinalSubmit}
-              disabled={isRegistering || otpValues.join('').length < 6}
+              type="submit"
+              disabled={isRegistering}
               className="flex-1 py-3 px-4 bg-[#020617] hover:bg-[#082f49] text-white rounded-xl text-sm font-bold shadow-md shadow-[#020617]/20 transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
             >
               {isRegistering ? (
@@ -607,13 +438,13 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
                 </>
               ) : (
                 <>
-                  <span>Verify & Complete</span>
+                  <span>Create Account</span>
                   <CheckCircle2 className="w-4 h-4 text-[#0891b2]" />
                 </>
               )}
             </button>
           </div>
-        </div>
+        </form>
       )}
 
       <div className="text-center text-xs text-slate-500 pt-2">

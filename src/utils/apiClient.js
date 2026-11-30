@@ -3,18 +3,25 @@ export const JWT_TOKEN_KEY = 'overthink_jwt_token';
 
 export function getAuthToken() {
   try {
-    return localStorage.getItem(JWT_TOKEN_KEY) || '';
+    return (
+      localStorage.getItem(JWT_TOKEN_KEY) ||
+      sessionStorage.getItem(JWT_TOKEN_KEY) ||
+      ''
+    );
   } catch {
     return '';
   }
 }
 
-export function setAuthToken(token) {
+export function setAuthToken(token, remember = true) {
   try {
-    if (token) {
+    localStorage.removeItem(JWT_TOKEN_KEY);
+    sessionStorage.removeItem(JWT_TOKEN_KEY);
+    if (!token) return;
+    if (remember) {
       localStorage.setItem(JWT_TOKEN_KEY, token);
     } else {
-      localStorage.removeItem(JWT_TOKEN_KEY);
+      sessionStorage.setItem(JWT_TOKEN_KEY, token);
     }
   } catch (err) {
     console.error('[apiClient] Failed to store auth token:', err);
@@ -24,6 +31,7 @@ export function setAuthToken(token) {
 export function clearAuthToken() {
   try {
     localStorage.removeItem(JWT_TOKEN_KEY);
+    sessionStorage.removeItem(JWT_TOKEN_KEY);
   } catch (err) {
     console.error('[apiClient] Failed to clear auth token:', err);
   }
@@ -87,7 +95,8 @@ export async function apiRequest(endpoint, options = {}) {
       !skipAuth &&
       token &&
       !normalizedEndpoint.startsWith('/auth/login') &&
-      !normalizedEndpoint.startsWith('/auth/register')
+      !normalizedEndpoint.startsWith('/auth/register') &&
+      !normalizedEndpoint.startsWith('/auth/reset-password')
     ) {
       window.dispatchEvent(new CustomEvent('overthink_unauthorized'));
     }

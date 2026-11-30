@@ -1,4 +1,3 @@
-import { DEMO_USERS } from '../data/demoUsers';
 import { apiRequest } from './apiClient';
 import {
   mapCategoryToBackend,
@@ -10,8 +9,6 @@ import {
   normalizeThought,
   normalizeUser,
 } from './normalizers';
-
-export { DEMO_USERS };
 
 export const STORAGE_KEYS = {
   JWT_TOKEN: 'overthink_jwt_token',

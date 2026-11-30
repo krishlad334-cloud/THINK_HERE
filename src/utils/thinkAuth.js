@@ -1,19 +1,6 @@
 import { apiRequest, clearAuthToken, getAuthToken, setAuthToken } from './apiClient';
 import { normalizeUser } from './normalizers';
 
-const OTP_STORE = {};
-const OTP_EXPIRY_SECONDS = 120;
-const MAX_RESEND_LIMIT = 3;
-
-export function normalizeIdentifier(val) {
-  if (!val) return '';
-  const trimmed = val.trim();
-  if (trimmed.includes('@')) {
-    return trimmed.toLowerCase();
-  }
-  return trimmed.replace(/\D/g, '');
-}
-
 export function isAuthenticated() {
   return Boolean(getAuthToken());
 }
@@ -34,27 +21,36 @@ export async function getCurrentUser() {
 export async function updateCurrentUserProfile(updates = {}) {
   const payload = {};
 
-  if (updates.name !== undefined) payload.name = updates.name;
+  if (updates.name !== undefined) payload.name = String(updates.name).trim();
+  if (updates.email !== undefined) payload.email = String(updates.email).trim().toLowerCase();
   if (updates.mobile !== undefined) {
-    const digits = String(updates.mobile).replace(/\D/g, '');
-    if (digits) payload.mobile = digits;
+    payload.mobile = updates.mobile ? String(updates.mobile).replace(/\D/g, '') : '';
   }
   if (updates.avatar !== undefined || updates.profileImage !== undefined) {
-    payload.avatar = updates.avatar ?? updates.profileImage;
+    payload.avatar = updates.avatar ?? updates.profileImage ?? '';
   }
   if (updates.headline !== undefined || updates.title !== undefined) {
-    payload.headline = updates.headline ?? updates.title;
+    payload.headline = updates.headline ?? updates.title ?? '';
   }
   if (updates.bio !== undefined) payload.bio = updates.bio;
+  if (updates.location !== undefined) payload.location = updates.location;
   if (updates.hourlyRate !== undefined) {
     payload.hourlyRate = String(updates.hourlyRate);
   }
+  if (updates.responseTime !== undefined) payload.responseTime = updates.responseTime;
   if (updates.skills !== undefined) payload.skills = updates.skills;
   if (updates.services !== undefined) {
     payload.services = (updates.services || []).map((srv) =>
-      typeof srv === 'string' ? srv : srv.title || String(srv)
+      typeof srv === 'string'
+        ? { title: srv, price: Number(updates.hourlyRate) || 150, duration: '60 min Consultation' }
+        : srv
     );
   }
+  if (updates.experience !== undefined) payload.experience = updates.experience;
+  if (updates.education !== undefined) payload.education = updates.education;
+  if (updates.certifications !== undefined) payload.certifications = updates.certifications;
+  if (updates.portfolio !== undefined) payload.portfolio = updates.portfolio;
+  if (updates.preferences !== undefined) payload.preferences = updates.preferences;
   if (updates.assessmentPassed !== undefined) {
     payload.assessmentPassed = Boolean(updates.assessmentPassed);
   }
@@ -78,80 +74,6 @@ export function redirectByRole(role) {
     return 'browse_thoughts';
   }
   return 'chat';
-}
-
-export function generateOTP(emailOrMobile) {
-  const key = normalizeIdentifier(emailOrMobile);
-  if (!key) return null;
-
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  const expiresAt = Date.now() + OTP_EXPIRY_SECONDS * 1000;
-
-  const prev = OTP_STORE[key] || { resendCount: 0 };
-  OTP_STORE[key] = {
-    otp,
-    expiresAt,
-    resendCount: prev.resendCount,
-  };
-
-  return {
-    otp,
-    expiresAt,
-    expiresInSeconds: OTP_EXPIRY_SECONDS,
-  };
-}
-
-export function resendOTP(emailOrMobile) {
-  const key = normalizeIdentifier(emailOrMobile);
-  if (!key) {
-    return { success: false, error: 'Invalid email or mobile number.' };
-  }
-
-  const current = OTP_STORE[key];
-  if (current && current.resendCount >= MAX_RESEND_LIMIT) {
-    return {
-      success: false,
-      error: 'OTP resend limit reached. Please wait or continue with your existing code.',
-    };
-  }
-
-  const otpData = generateOTP(emailOrMobile);
-  OTP_STORE[key].resendCount = (current?.resendCount || 0) + 1;
-
-  return {
-    success: true,
-    otp: otpData.otp,
-    expiresAt: otpData.expiresAt,
-    resendCount: OTP_STORE[key].resendCount,
-    remainingResends: MAX_RESEND_LIMIT - OTP_STORE[key].resendCount,
-  };
-}
-
-export function verifyRegistrationOTP(emailOrMobile, inputOtp) {
-  const key = normalizeIdentifier(emailOrMobile);
-  if (!key) {
-    return { success: false, error: 'Missing email or mobile number.' };
-  }
-
-  const cleanInput = (inputOtp || '').toString().trim();
-  if (!cleanInput || cleanInput.length !== 6) {
-    return { success: false, error: 'Please enter a valid 6-digit OTP.' };
-  }
-
-  const record = OTP_STORE[key];
-  if (!record) {
-    return { success: false, error: 'No OTP generated for this account. Click Resend OTP.' };
-  }
-
-  if (Date.now() > record.expiresAt) {
-    return { success: false, error: 'OTP has expired. Please click Resend OTP.' };
-  }
-
-  if (record.otp !== cleanInput) {
-    return { success: false, error: 'Incorrect OTP. Please enter the valid 6-digit code.' };
-  }
-
-  return { success: true };
 }
 
 export async function registerUser(userData) {
@@ -187,13 +109,13 @@ export async function registerUser(userData) {
     payload.headline = userData.headline || userData.title;
   }
   if (userData.bio) payload.bio = userData.bio;
+  if (userData.location) payload.location = userData.location;
+  if (userData.hourlyRate !== undefined) payload.hourlyRate = String(userData.hourlyRate);
   if (Array.isArray(userData.skills) && userData.skills.length > 0) {
     payload.skills = userData.skills;
   }
   if (Array.isArray(userData.services) && userData.services.length > 0) {
-    payload.services = userData.services.map((srv) =>
-      typeof srv === 'string' ? srv : srv.title || String(srv)
-    );
+    payload.services = userData.services;
   }
   if (userData.avatar || userData.profileImage) {
     payload.avatar = userData.avatar || userData.profileImage;
@@ -208,28 +130,10 @@ export async function registerUser(userData) {
 
     const token = res.data?.token;
     if (token) {
-      setAuthToken(token);
+      setAuthToken(token, true);
     }
 
-    let user = normalizeUser(res.data?.user);
-
-    if (
-      user &&
-      (userData.assessmentPassed !== undefined ||
-        userData.isVerified !== undefined ||
-        userData.hourlyRate !== undefined)
-    ) {
-      try {
-        user = await updateCurrentUserProfile({
-          hourlyRate: userData.hourlyRate,
-          assessmentPassed: userData.assessmentPassed,
-          assessmentScore: userData.assessmentScore,
-          isVerified: userData.isVerified,
-        });
-      } catch (patchErr) {
-        console.warn('[thinkAuth] Post-register profile patch failed:', patchErr);
-      }
-    }
+    const user = normalizeUser(res.data?.user);
 
     return {
       success: true,
@@ -246,7 +150,9 @@ export async function registerUser(userData) {
   }
 }
 
-export async function loginUser(identifier, password) {
+export async function loginUser(identifier, password, options = {}) {
+  const { rememberMe = true } = options;
+
   if (!identifier || !identifier.trim()) {
     return { success: false, error: 'Please enter your registered email address or mobile number.' };
   }
@@ -266,7 +172,7 @@ export async function loginUser(identifier, password) {
 
     const token = res.data?.token;
     if (token) {
-      setAuthToken(token);
+      setAuthToken(token, rememberMe);
     }
 
     const user = normalizeUser(res.data?.user);
@@ -281,35 +187,45 @@ export async function loginUser(identifier, password) {
   } catch (err) {
     return {
       success: false,
-      notFound: err.status === 404,
       error: err.message || 'Authentication failed. Please check your credentials.',
     };
   }
 }
 
-export async function quickRegisterUser(identifier, password, role = 'client') {
-  const cleanId = (identifier || '').trim();
-  const isEmail = cleanId.includes('@');
-  const email = isEmail
-    ? cleanId.toLowerCase()
-    : `${cleanId.toLowerCase().replace(/[^a-z0-9]/g, '') || 'user'}@overthink.platform`;
-  const digits = cleanId.replace(/\D/g, '');
-  const mobile =
-    !isEmail && digits.length >= 10 && digits.length <= 15
-      ? digits
-      : `987${Math.floor(1000000 + Math.random() * 9000000)}`;
-  const prefix = isEmail ? cleanId.split('@')[0] : 'User';
-  const name =
-    prefix.charAt(0).toUpperCase() +
-    prefix.slice(1).replace(/[^a-zA-Z0-9]/g, ' ').trim();
+export async function resetUserPassword({ email, mobile, newPassword }) {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  const cleanMobile = (mobile || '').trim().replace(/\D/g, '');
 
-  return registerUser({
-    name: name.length >= 2 ? name : 'OverThink Member',
-    email,
-    mobile,
-    password: password && password.length >= 6 ? password : 'password123',
-    role: role || 'client',
-  });
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    return { success: false, error: 'Please enter a valid registered email address.' };
+  }
+  if (cleanMobile.length < 10 || cleanMobile.length > 15) {
+    return { success: false, error: 'Please enter your registered 10 to 15 digit mobile number.' };
+  }
+  if (!newPassword || newPassword.length < 8) {
+    return { success: false, error: 'New password must be at least 8 characters long.' };
+  }
+
+  try {
+    const res = await apiRequest('/auth/reset-password', {
+      method: 'POST',
+      body: {
+        email: cleanEmail,
+        mobile: cleanMobile,
+        newPassword,
+      },
+      skipAuth: true,
+    });
+    return {
+      success: true,
+      message: res.message || 'Password updated successfully.',
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err.message || 'Could not reset password. Please check your details.',
+    };
+  }
 }
 
 export function logoutUser() {

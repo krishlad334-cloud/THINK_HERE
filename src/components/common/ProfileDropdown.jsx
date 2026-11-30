@@ -172,7 +172,7 @@ export default function ProfileDropdown({ onGoToLanding }) {
                   <span className="text-[10px] text-slate-400 block font-medium">Reputation</span>
                   <span className="text-xs font-bold text-amber-600 flex items-center justify-center gap-0.5">
                     <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                    <span>{currentUser?.rating || 4.98}</span>
+                    <span>{currentUser?.rating || '5.0'}</span>
                   </span>
                 </div>
               </div>

@@ -369,7 +369,7 @@ export default function BrowseClientThoughts() {
             <div className="p-3 bg-slate-50 rounded-xl space-y-2 border border-slate-100 text-xs">
               <div className="flex justify-between text-slate-600">
                 <span>Client Rating:</span>
-                <span className="font-bold text-amber-600">★ {activeUser?.rating || '4.98'}</span>
+                <span className="font-bold text-amber-600">★ {activeUser?.rating || '5.0'}</span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>My Active Consultations:</span>

@@ -3,6 +3,7 @@ import { useApp } from '../../context/useApp';
 import UserAvatar from '../common/UserAvatar';
 import VerifiedBadge from '../common/VerifiedBadge';
 import { isClientThought, isConsultantThought } from '../../utils/thoughtFilters';
+import { compressImageToDataUrl } from '../../utils/imageUtils';
 import {
   User,
   Shield,
@@ -11,11 +12,13 @@ import {
   Save,
   Camera,
   ShieldCheck,
-  Clock
+  Clock,
+  Trash2,
+  AlertCircle,
 } from 'lucide-react';
 
 export default function ClientSettings() {
-  const { currentUser, updateUserProfile, thoughts, role } = useApp();
+  const { currentUser, updateUserProfile, thoughts, role, showToast } = useApp();
 
   const fileInputRef = useRef(null);
   const saveTimerRef = useRef(null);
@@ -25,50 +28,91 @@ export default function ClientSettings() {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, []);
+
   const [draft, setDraft] = useState(null);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [formError, setFormError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  const [inPlatformMasking, setInPlatformMasking] = useState(true);
-  const [timerAlerts, setTimerAlerts] = useState(true);
-  const [emailNotifications, setEmailNotifications] = useState(true);
 
   const name = draft?.name ?? currentUser?.name ?? '';
   const email = draft?.email ?? currentUser?.email ?? '';
+  const mobile = draft?.mobile ?? currentUser?.mobile ?? '';
   const bio = draft?.bio ?? currentUser?.bio ?? '';
   const location = draft?.location ?? currentUser?.location ?? '';
-  const title = draft?.title ?? currentUser?.title ?? currentUser?.headline ?? '';
-  const avatar = draft?.avatar ?? currentUser?.avatar ?? currentUser?.profileImage ?? '';
+  const title = draft?.title ?? currentUser?.headline ?? currentUser?.title ?? '';
+  const avatar =
+    draft?.avatar !== undefined
+      ? draft.avatar
+      : (currentUser?.avatar ?? currentUser?.profileImage ?? '');
+  const inPlatformMasking =
+    draft?.inPlatformMasking ?? currentUser?.preferences?.inPlatformMasking ?? true;
+  const timerAlerts =
+    draft?.timerAlerts ?? currentUser?.preferences?.timerAlerts ?? true;
+  const emailNotifications =
+    draft?.emailNotifications ?? currentUser?.preferences?.emailNotifications ?? true;
 
   const updateField = (field, value) => {
+    setFormError('');
     setDraft((prev) => ({ ...(prev || {}), [field]: value }));
   };
 
-  const handlePhotoUpload = (e) => {
+  const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (file && (!file.type || file.type.startsWith('image/'))) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        updateField('avatar', reader.result);
-      };
-      reader.readAsDataURL(file);
-    }
     e.target.value = '';
+    if (!file) return;
+
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      updateField('avatar', compressed);
+    } catch (err) {
+      const msg = err.message || 'Could not process image.';
+      setFormError(msg);
+      showToast?.('Image Error', msg, 'error');
+    }
+  };
+
+  const handleRemovePhoto = () => {
+    updateField('avatar', '');
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
     if (!currentUser?.id || !updateUserProfile || isSaving) return;
+    setFormError('');
+
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanMobile = mobile.trim().replace(/\D/g, '');
+
+    if (cleanName.length < 2) {
+      setFormError('Full name must be at least 2 characters.');
+      return;
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setFormError('Please enter a valid email address.');
+      return;
+    }
+    if (cleanMobile && (cleanMobile.length < 10 || cleanMobile.length > 15)) {
+      setFormError('Mobile number must be between 10 and 15 digits.');
+      return;
+    }
 
     setIsSaving(true);
     try {
       const updated = await updateUserProfile(currentUser.id, {
-        name: name.trim() || currentUser.name,
-        email: email.trim() || currentUser.email,
-        bio,
-        location,
-        title,
-        avatar,
-        profileImage: avatar
+        name: cleanName,
+        email: cleanEmail,
+        mobile: cleanMobile,
+        bio: bio.trim(),
+        location: location.trim(),
+        title: title.trim(),
+        avatar: avatar || '',
+        profileImage: avatar || '',
+        preferences: {
+          inPlatformMasking,
+          timerAlerts,
+          emailNotifications,
+        },
       });
 
       if (updated) {
@@ -86,7 +130,11 @@ export default function ClientSettings() {
     role === 'consultant' ? isConsultantThought(t, currentUser) : isClientThought(t, currentUser)
   );
   const solutionsCount = userThoughts.filter(
-    t => t.status === 'resolved' || t.status === 'answered' || t.solution || (t.solutions && t.solutions.length > 0)
+    (t) =>
+      t.status === 'resolved' ||
+      t.status === 'answered' ||
+      t.solution ||
+      (t.solutions && t.solutions.length > 0)
   ).length;
   const isConsultantVerified = Boolean(currentUser?.assessmentPassed || currentUser?.isVerified);
   const accountBadge =
@@ -111,17 +159,24 @@ export default function ClientSettings() {
         {savedSuccess && (
           <div className="p-3 bg-cyan-50 border border-cyan-300 rounded-xl text-cyan-800 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
             <CheckCircle className="w-4 h-4 text-[#0891b2]" />
-            <span>Profile and privacy settings saved successfully!</span>
+            <span>Profile and privacy settings permanently saved!</span>
           </div>
         )}
       </div>
+
+      {formError && (
+        <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+          <span>{formError}</span>
+        </div>
+      )}
 
       <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-1 space-y-6">
           <div className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-6 shadow-xs space-y-5 text-center">
             <div className="relative inline-block mx-auto">
               <UserAvatar
-                src={avatar || currentUser?.avatar || currentUser?.profileImage}
+                src={avatar}
                 name={name || currentUser?.name}
                 role={role}
                 size="2xl"
@@ -138,10 +193,20 @@ export default function ClientSettings() {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 className="absolute bottom-0 right-0 p-2 rounded-full bg-[#020617] hover:bg-[#091528] text-white shadow-md cursor-pointer transition-transform hover:scale-110"
-                title="Upload Photo (or leave empty for first letter initial)"
+                title="Upload Photo"
               >
                 <Camera className="w-3.5 h-3.5 text-[#0891b2]" />
               </button>
+              {avatar && (
+                <button
+                  type="button"
+                  onClick={handleRemovePhoto}
+                  className="absolute bottom-0 left-0 p-1.5 rounded-full bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 shadow-sm cursor-pointer"
+                  title="Remove Photo"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              )}
             </div>
 
             <div>
@@ -202,7 +267,7 @@ export default function ClientSettings() {
                 <User className="w-4 h-4 text-[#020617]" />
                 <span>Personal Profile Information</span>
               </h3>
-              <span className="text-xs text-slate-400">Public within OverThink consultations</span>
+              <span className="text-xs text-slate-400">Saved permanently in database</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -227,13 +292,25 @@ export default function ClientSettings() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Mobile Number</label>
+                <input
+                  type="tel"
+                  value={mobile}
+                  onChange={(e) => updateField('mobile', e.target.value)}
+                  placeholder="10-digit mobile"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
+                />
+              </div>
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Headline / Role</label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => updateField('title', e.target.value)}
+                  placeholder="e.g. Startup Founder"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
                 />
               </div>
@@ -244,6 +321,7 @@ export default function ClientSettings() {
                   type="text"
                   value={location}
                   onChange={(e) => updateField('location', e.target.value)}
+                  placeholder="e.g. Mumbai, India"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
                 />
               </div>
@@ -255,9 +333,10 @@ export default function ClientSettings() {
                 rows={4}
                 value={bio}
                 onChange={(e) => updateField('bio', e.target.value)}
+                placeholder="Tell consultants about your background, goals, or focus areas..."
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all leading-relaxed"
               />
-              <p className="text-[10px] text-slate-400 mt-1">Brief summary displayed to consultants when they review your submitted thoughts.</p>
+              <p className="text-[10px] text-slate-400 mt-1">Brief summary displayed within OverThink consultations.</p>
             </div>
           </div>
 
@@ -265,7 +344,7 @@ export default function ClientSettings() {
             <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Shield className="w-4 h-4 text-[#0891b2]" />
-                <span>Contact Privacy & Safeguards (Requirement 10)</span>
+                <span>Contact Privacy & Safeguards</span>
               </h3>
               <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-700 border border-cyan-200">
                 ENABLED
@@ -283,7 +362,7 @@ export default function ClientSettings() {
                 <input
                   type="checkbox"
                   checked={inPlatformMasking}
-                  onChange={(e) => setInPlatformMasking(e.target.checked)}
+                  onChange={(e) => updateField('inPlatformMasking', e.target.checked)}
                   className="w-4 h-4 accent-[#020617] rounded cursor-pointer"
                 />
               </div>
@@ -298,7 +377,7 @@ export default function ClientSettings() {
                 <input
                   type="checkbox"
                   checked={timerAlerts}
-                  onChange={(e) => setTimerAlerts(e.target.checked)}
+                  onChange={(e) => updateField('timerAlerts', e.target.checked)}
                   className="w-4 h-4 accent-[#020617] rounded cursor-pointer"
                 />
               </div>
@@ -313,7 +392,7 @@ export default function ClientSettings() {
                 <input
                   type="checkbox"
                   checked={emailNotifications}
-                  onChange={(e) => setEmailNotifications(e.target.checked)}
+                  onChange={(e) => updateField('emailNotifications', e.target.checked)}
                   className="w-4 h-4 accent-[#020617] rounded cursor-pointer"
                 />
               </div>

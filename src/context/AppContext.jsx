@@ -22,25 +22,18 @@ import {
   subscribeNewsletter as apiSubscribeNewsletter,
   getSavedThoughtIds,
   toggleSavedThoughtId,
-  DEMO_USERS,
 } from '../utils/thinkStorage';
 import {
   getCurrentUser as authGetCurrentUser,
   updateCurrentUserProfile as authUpdateProfile,
   registerUser as authRegisterUser,
-  quickRegisterUser as authQuickRegisterUser,
   loginUser as authLoginUser,
+  resetUserPassword as authResetPassword,
   logoutUser as authLogoutUser,
-  verifyRegistrationOTP,
-  generateOTP,
-  resendOTP,
   redirectByRole,
 } from '../utils/thinkAuth';
 import { normalizeThought } from '../utils/normalizers';
-import {
-  INITIAL_JOBS,
-  INITIAL_AUDIT_LOGS,
-} from '../data/mockSeedData';
+import { INITIAL_JOBS } from '../data/mockSeedData';
 import { analyzeThought, generateAISolution } from '../utils/aiEngine';
 import { inspectMessageForPrivacy } from '../utils/contactPrivacy';
 
@@ -128,7 +121,6 @@ export function AppProvider({ children }) {
   const [mutedThoughtIds, setMutedThoughtIds] = useState([]);
 
   const [jobs, setJobs] = useState(INITIAL_JOBS);
-  const [auditLogs] = useState(INITIAL_AUDIT_LOGS);
 
   const activeUserRef = useRef(activeUser);
   const conversationsRef = useRef(conversations);
@@ -322,42 +314,9 @@ export function AppProvider({ children }) {
     [loadWorkspaceData, showToast]
   );
 
-  const performLogin = useCallback(
+  const loginUser = useCallback(
     async (identifier, password, options = {}) => {
-      const { allowDemoProvision = false } = options;
-      let res = await authLoginUser(identifier, password);
-
-      if (!res.success && allowDemoProvision) {
-        const demoMatch = DEMO_USERS.find(
-          (u) =>
-            (u.email?.toLowerCase() === identifier?.trim().toLowerCase() ||
-              u.mobile === identifier?.trim().replace(/\D/g, '')) &&
-            password === (u.password || 'password123')
-        );
-
-        if (demoMatch) {
-          const regRes = await authRegisterUser({
-            name: demoMatch.name,
-            email: demoMatch.email,
-            mobile: demoMatch.mobile,
-            password: demoMatch.password || 'password123',
-            role: demoMatch.role,
-            headline: demoMatch.title,
-            bio: demoMatch.bio,
-            skills: demoMatch.skills,
-            services: demoMatch.services,
-            avatar: demoMatch.avatar || demoMatch.profileImage,
-            hourlyRate: demoMatch.hourlyRate,
-            assessmentPassed: demoMatch.assessmentPassed,
-            assessmentScore: demoMatch.assessmentScore,
-            isVerified: demoMatch.isVerified,
-          });
-          if (regRes.success) {
-            res = regRes;
-          }
-        }
-      }
-
+      const res = await authLoginUser(identifier, password, options);
       if (res.success && res.user) {
         await applyAuthenticatedSession(
           res.user,
@@ -368,24 +327,6 @@ export function AppProvider({ children }) {
       return res;
     },
     [applyAuthenticatedSession]
-  );
-
-  const loginUser = useCallback(
-    async (identifierOrRole, passwordOrData, options = {}) => {
-      if (typeof passwordOrData === 'string') {
-        return performLogin(identifierOrRole, passwordOrData, options);
-      }
-
-      const userRole = identifierOrRole || 'client';
-      const defaultDemo =
-        DEMO_USERS.find((u) => u.role === userRole) || DEMO_USERS[0];
-      return performLogin(
-        defaultDemo.email,
-        defaultDemo.password || 'password123',
-        { allowDemoProvision: true }
-      );
-    },
-    [performLogin]
   );
 
   const register = useCallback(
@@ -403,40 +344,9 @@ export function AppProvider({ children }) {
     [applyAuthenticatedSession]
   );
 
-  const quickRegister = useCallback(
-    async (identifier, password, userRole = 'client') => {
-      const res = await authQuickRegisterUser(identifier, password, userRole);
-      if (res.success && res.user) {
-        await applyAuthenticatedSession(
-          res.user,
-          'Account Created!',
-          `Signed in as ${res.user.name}. Ready to get started.`
-        );
-      }
-      return res;
-    },
-    [applyAuthenticatedSession]
-  );
-
-  const switchDemoUser = useCallback(
-    async (userId) => {
-      const target = DEMO_USERS.find((u) => u.id === userId);
-      if (!target) return null;
-      return loginUser(target.email, target.password || 'password123', {
-        allowDemoProvision: true,
-      });
-    },
-    [loginUser]
-  );
-
-  const switchRole = useCallback(
-    async (newRole) => {
-      if (newRole === 'client') {
-        return switchDemoUser('client_001');
-      }
-      return switchDemoUser('consultant_001');
-    },
-    [switchDemoUser]
+  const resetPassword = useCallback(
+    async (payload) => authResetPassword(payload),
+    []
   );
 
   const fetchThoughtDetails = useCallback(
@@ -991,19 +901,15 @@ export function AppProvider({ children }) {
     async (_userId, updates) => {
       try {
         const updatedUser = await authUpdateProfile(updates);
-        const merged = {
-          ...updatedUser,
-          location: updates.location ?? updatedUser?.location ?? 'Remote',
-        };
-        setActiveUserState(merged);
+        setActiveUserState(updatedUser);
         setConsultants((prev) =>
-          prev.map((c) => (c.id === merged.id ? { ...c, ...merged } : c))
+          prev.map((c) => (c.id === updatedUser.id ? { ...c, ...updatedUser } : c))
         );
-        if (merged.role === 'consultant') {
+        if (updatedUser.role === 'consultant') {
           loadConsultants();
         }
-        showToast('Profile Saved', 'Profile details have been updated.', 'success');
-        return merged;
+        showToast('Profile Saved', 'Profile details have been permanently saved.', 'success');
+        return updatedUser;
       } catch (err) {
         showToast('Update Failed', err.message || 'Could not update profile.', 'error');
         return null;
@@ -1173,10 +1079,7 @@ export function AppProvider({ children }) {
     currentUser,
     clientUser,
     consultantUser,
-    demoUsers: DEMO_USERS,
     role,
-    switchDemoUser,
-    switchRole,
 
     apiHealth,
     checkHealth,
@@ -1248,16 +1151,11 @@ export function AppProvider({ children }) {
     setMutedThoughtIds,
     consultants,
     jobs: syncedJobs,
-    auditLogs,
     logoutUser,
     loginUser,
     login: loginUser,
     register,
-    quickRegister,
-    verifyRegistrationOTP,
-    generateOTP,
-    resendOTP,
-    DEMO_USERS,
+    resetPassword,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

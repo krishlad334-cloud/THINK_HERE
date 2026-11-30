@@ -1,6 +1,5 @@
 import React from 'react';
 import { Clock, ShieldCheck } from 'lucide-react';
-import UserAvatar from '../common/UserAvatar';
 
 const BRAND_HIGHLIGHTS = [
   {
@@ -82,20 +81,15 @@ export default function AuthBrandSidebar() {
 
       <div className="relative z-10 pt-4 border-t border-white/10">
         <div className="flex items-center gap-3">
-          <UserAvatar
-            src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&auto=format&fit=crop&q=80"
-            name="Dr. Elena Vance"
-            role="consultant"
-            size="md"
-            showOnline={true}
-            className="ring-2 ring-white/20"
-          />
+          <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center flex-shrink-0">
+            <ShieldCheck className="w-5 h-5 text-[#22d3ee]" />
+          </div>
           <div className="min-w-0">
-            <p className="text-xs italic text-cyan-100/90 leading-snug">
+            <p className="text-xs text-cyan-100/90 leading-snug font-medium">
               "Direct connection between clients and vetted domain specialists with zero middleman friction."
             </p>
-            <span className="text-[11px] font-bold text-white block mt-1">
-              Dr. Elena Vance • Principal Solutions Architect (ex-AWS)
+            <span className="text-[11px] font-bold text-cyan-300/90 block mt-1">
+              OverThink Verified Network • End-to-End Persistent Profiles
             </span>
           </div>
         </div>

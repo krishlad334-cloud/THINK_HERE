@@ -3,6 +3,7 @@ import { useApp } from '../../context/useApp';
 import UserAvatar from '../common/UserAvatar';
 import VerifiedBadge from '../common/VerifiedBadge';
 import ProfilePortfolioSections from './ProfilePortfolioSections';
+import { compressImageToDataUrl } from '../../utils/imageUtils';
 import {
   Star,
   MapPin,
@@ -11,11 +12,12 @@ import {
   Edit2,
   Save,
   CheckCircle2,
-  Camera
+  Camera,
+  Trash2,
 } from 'lucide-react';
 
 export default function ConsultantProfileView() {
-  const { consultantUser, updateConsultantProfile } = useApp();
+  const { consultantUser, updateConsultantProfile, showToast } = useApp();
 
   const fileInputRef = useRef(null);
   const saveTimerRef = useRef(null);
@@ -25,6 +27,7 @@ export default function ConsultantProfileView() {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, []);
+
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -38,7 +41,7 @@ export default function ConsultantProfileView() {
 
   const headline = isEditing
     ? draftHeadline
-    : consultantUser?.title || consultantUser?.headline || '';
+    : consultantUser?.headline || consultantUser?.title || '';
   const bio = isEditing ? draftBio : consultantUser?.bio || '';
   const hourlyRate = isEditing
     ? draftHourlyRate
@@ -49,8 +52,14 @@ export default function ConsultantProfileView() {
     : consultantUser?.avatar || consultantUser?.profileImage || '';
   const skills = isEditing ? draftSkills : consultantUser?.skills || [];
 
+  const triggerSuccessBanner = () => {
+    setSavedSuccess(true);
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => setSavedSuccess(false), 3500);
+  };
+
   const startEditing = () => {
-    setDraftHeadline(consultantUser?.title || consultantUser?.headline || '');
+    setDraftHeadline(consultantUser?.headline || consultantUser?.title || '');
     setDraftBio(consultantUser?.bio || '');
     setDraftHourlyRate(Number(consultantUser?.hourlyRate) || 150);
     setDraftLocation(consultantUser?.location || '');
@@ -59,23 +68,35 @@ export default function ConsultantProfileView() {
     setIsEditing(true);
   };
 
-  const handlePhotoUpload = (e) => {
+  const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (file && (!file.type || file.type.startsWith('image/'))) {
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        const result = reader.result;
-        setDraftAvatar(result);
-        if (updateConsultantProfile) {
-          await updateConsultantProfile({
-            avatar: result,
-            profileImage: result
-          });
-        }
-      };
-      reader.readAsDataURL(file);
-    }
     e.target.value = '';
+    if (!file) return;
+
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      setDraftAvatar(compressed);
+      if (updateConsultantProfile) {
+        const updated = await updateConsultantProfile({
+          avatar: compressed,
+          profileImage: compressed,
+        });
+        if (updated) triggerSuccessBanner();
+      }
+    } catch (err) {
+      showToast?.('Image Error', err.message || 'Could not upload photo.', 'error');
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    setDraftAvatar('');
+    if (updateConsultantProfile) {
+      const updated = await updateConsultantProfile({
+        avatar: '',
+        profileImage: '',
+      });
+      if (updated) triggerSuccessBanner();
+    }
   };
 
   const handleSave = async () => {
@@ -83,21 +104,31 @@ export default function ConsultantProfileView() {
     setIsSaving(true);
     try {
       const updated = await updateConsultantProfile({
-        title: headline,
-        headline,
-        bio,
+        title: headline.trim(),
+        headline: headline.trim(),
+        bio: bio.trim(),
         hourlyRate: Number(hourlyRate) || 150,
-        location,
+        location: location.trim(),
         skills,
-        avatar,
-        profileImage: avatar
+        avatar: avatar || '',
+        profileImage: avatar || '',
       });
       if (updated) {
         setIsEditing(false);
-        setSavedSuccess(true);
-        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = setTimeout(() => setSavedSuccess(false), 3500);
+        triggerSuccessBanner();
       }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSavePortfolioSection = async (sectionUpdates) => {
+    if (!updateConsultantProfile || isSaving) return null;
+    setIsSaving(true);
+    try {
+      const updated = await updateConsultantProfile(sectionUpdates);
+      if (updated) triggerSuccessBanner();
+      return updated;
     } finally {
       setIsSaving(false);
     }
@@ -105,13 +136,13 @@ export default function ConsultantProfileView() {
 
   const addSkill = () => {
     if (newSkill.trim() && !draftSkills.includes(newSkill.trim())) {
-      setDraftSkills(prev => [...prev, newSkill.trim()]);
+      setDraftSkills((prev) => [...prev, newSkill.trim()]);
       setNewSkill('');
     }
   };
 
   const removeSkill = (s) => {
-    setDraftSkills(prev => prev.filter(item => item !== s));
+    setDraftSkills((prev) => prev.filter((item) => item !== s));
   };
 
   const isVerified = Boolean(consultantUser?.isVerified || consultantUser?.assessmentPassed);
@@ -124,8 +155,10 @@ export default function ConsultantProfileView() {
         <div className="p-4 bg-cyan-50 border border-cyan-300 rounded-2xl text-cyan-800 text-xs font-bold flex items-center gap-2.5 animate-in fade-in duration-200 shadow-xs">
           <CheckCircle2 className="w-5 h-5 text-[#0891b2] flex-shrink-0" />
           <div>
-            <p className="font-extrabold text-slate-900">Profile Changes Saved Successfully!</p>
-            <p className="text-[11px] text-slate-500 font-medium">Your updated consultant title, rate, location, and bio are now live across OverThink.</p>
+            <p className="font-extrabold text-slate-900">Profile Changes Saved Permanently!</p>
+            <p className="text-[11px] text-slate-500 font-medium">
+              Your consultant profile, skills, and portfolio details are saved in the database.
+            </p>
           </div>
         </div>
       )}
@@ -145,7 +178,7 @@ export default function ConsultantProfileView() {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-14 sm:-mt-20 mb-4">
             <div className="relative inline-block">
               <UserAvatar
-                src={avatar || consultantUser.avatar || consultantUser.profileImage}
+                src={avatar}
                 name={consultantUser.name}
                 role="consultant"
                 size="3xl"
@@ -163,10 +196,20 @@ export default function ConsultantProfileView() {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 className="absolute top-1 right-1 p-2 rounded-full bg-[#020617] hover:bg-[#091528] text-white shadow-md cursor-pointer transition-transform hover:scale-110 z-10"
-                title="Upload Photo (or leave empty for first letter initial)"
+                title="Upload Photo"
               >
                 <Camera className="w-3.5 h-3.5 text-[#0891b2]" />
               </button>
+              {avatar && (
+                <button
+                  type="button"
+                  onClick={handleRemovePhoto}
+                  className="absolute bottom-1 right-1 p-1.5 rounded-full bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 shadow-sm cursor-pointer z-10"
+                  title="Remove Photo"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -182,7 +225,7 @@ export default function ConsultantProfileView() {
               <button
                 type="button"
                 disabled={isSaving}
-                onClick={() => isEditing ? handleSave() : startEditing()}
+                onClick={() => (isEditing ? handleSave() : startEditing())}
                 className="px-4 py-2 rounded-xl bg-[#020617] hover:bg-[#091528] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
               >
                 {isEditing ? (
@@ -218,7 +261,7 @@ export default function ConsultantProfileView() {
                   type="text"
                   value={headline}
                   onChange={(e) => setDraftHeadline(e.target.value)}
-                  placeholder="Headline..."
+                  placeholder="Headline (e.g. Cloud Architect)..."
                   className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-900"
                 />
                 <input
@@ -230,6 +273,7 @@ export default function ConsultantProfileView() {
                 />
                 <input
                   type="number"
+                  min={0}
                   value={hourlyRate}
                   onChange={(e) => setDraftHourlyRate(e.target.value)}
                   placeholder="Hourly Rate ($/hr)..."
@@ -249,7 +293,7 @@ export default function ConsultantProfileView() {
               </span>
               <span className="flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                {consultantUser.location || location || 'Remote'}
+                {location || 'Remote'}
               </span>
               <span className="flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5 text-slate-400" />
@@ -271,6 +315,7 @@ export default function ConsultantProfileView() {
                 rows={4}
                 value={bio}
                 onChange={(e) => setDraftBio(e.target.value)}
+                placeholder="Describe your experience, domain focus, and how you help clients..."
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900"
               />
             ) : (
@@ -303,7 +348,7 @@ export default function ConsultantProfileView() {
                       <button
                         type="button"
                         onClick={() => removeSkill(skill)}
-                        className="text-slate-400 hover:text-rose-600 font-bold"
+                        className="text-slate-400 hover:text-rose-600 font-bold cursor-pointer"
                       >
                         ×
                       </button>
@@ -331,7 +376,7 @@ export default function ConsultantProfileView() {
                 <button
                   type="button"
                   onClick={addSkill}
-                  className="px-3 py-1.5 bg-[#020617] text-white rounded-xl text-xs font-bold"
+                  className="px-3 py-1.5 bg-[#020617] text-white rounded-xl text-xs font-bold cursor-pointer"
                 >
                   Add
                 </button>
@@ -345,6 +390,8 @@ export default function ConsultantProfileView() {
         consultantUser={consultantUser}
         hourlyRate={hourlyRate}
         isVerified={isVerified}
+        onSaveSection={handleSavePortfolioSection}
+        isSaving={isSaving}
       />
     </div>
   );
