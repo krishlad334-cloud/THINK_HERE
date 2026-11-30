@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useApp } from '../../context/useApp';
+import { uploadAttachmentFiles } from '../../utils/thinkStorage';
 import {
   X,
   FileText,
@@ -19,7 +20,8 @@ export default function NewThoughtModal() {
     setIsNewThoughtModalOpen,
     submitThink,
     setActiveChatThoughtId,
-    setActiveTab
+    setActiveTab,
+    showToast,
   } = useApp();
 
   const [title, setTitle] = useState('');
@@ -92,22 +94,19 @@ export default function NewThoughtModal() {
     }
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const files = Array.from(e.target.files || []);
-    files.forEach(file => {
-      const isImg = file.type.startsWith('image/');
-      const isVid = file.type.startsWith('video/');
-
-      const newAtt = {
-        id: 'att-' + Date.now() + Math.random().toString(36).substring(2, 6),
-        name: file.name,
-        type: isImg ? 'image' : (isVid ? 'video' : 'document'),
-        size: `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-      };
-
-      setAttachments(prev => [...prev, newAtt]);
-    });
     e.target.value = '';
+    if (files.length === 0) return;
+
+    try {
+      const uploaded = await uploadAttachmentFiles(files);
+      setAttachments((prev) => [...prev, ...uploaded]);
+    } catch (err) {
+      const msg = err.message || 'Could not upload attachment.';
+      setValidationError(msg);
+      showToast?.('Upload Failed', msg, 'error');
+    }
   };
 
   const removeAttachment = (id) => {

@@ -1,3 +1,5 @@
+import { API_BASE_URL } from './apiClient';
+
 const UI_CATEGORY_LABELS = [
   'Career & Jobs',
   'Technology & IT',
@@ -95,6 +97,24 @@ export function doesCategoryMatchFilter(thought, selectedCategory) {
   return false;
 }
 
+function resolveAttachmentUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/uploads/')) {
+    return `${API_BASE_URL}${trimmed}`;
+  }
+  return trimmed;
+}
+
+function normalizeAttachmentList(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  return rawList.map((att, idx) => ({
+    ...att,
+    id: att.id || att._id || `att-${idx}`,
+    url: resolveAttachmentUrl(att.url),
+  }));
+}
+
 function parseNumericRate(rawRate, fallback) {
   if (rawRate === undefined || rawRate === null || rawRate === '') return fallback;
   if (typeof rawRate === 'number' && !Number.isNaN(rawRate)) return rawRate;
@@ -158,6 +178,10 @@ export function normalizeUser(raw) {
       timerAlerts: raw.preferences?.timerAlerts ?? true,
       emailNotifications: raw.preferences?.emailNotifications ?? true,
     },
+    savedThoughts: Array.isArray(raw.savedThoughts) ? raw.savedThoughts : [],
+    savedJobIds: Array.isArray(raw.savedJobIds) ? raw.savedJobIds : [],
+    mutedThoughtIds: Array.isArray(raw.mutedThoughtIds) ? raw.mutedThoughtIds : [],
+    resumeProfile: raw.resumeProfile || null,
     location: raw.location || '',
     responseTime: raw.responseTime || (isConsultant ? '< 2 hours' : undefined),
     rating: raw.rating ?? (isConsultant ? 5.0 : undefined),
@@ -364,7 +388,7 @@ export function normalizeThought(raw, options = {}) {
     backendCategory,
     category,
     tags,
-    attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
+    attachments: normalizeAttachmentList(raw.attachments),
     replies,
     solutions,
     isSaved: Boolean(raw.isSaved || (savedIdsSet && savedIdsSet.has(id))),
@@ -394,7 +418,7 @@ export function normalizeMessage(raw, conversationId = null) {
       raw.senderAvatar || senderObj?.avatar || senderObj?.profileImage || null,
     senderRole,
     isProblemPost: Boolean(raw.isProblemPost),
-    attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
+    attachments: normalizeAttachmentList(raw.attachments),
     isRead: Boolean(raw.isRead),
   };
 }

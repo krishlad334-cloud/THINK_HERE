@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/useApp';
 import UserAvatar from '../common/UserAvatar';
+import AttachmentLink from '../common/AttachmentLink';
 import StatusBadge from '../common/StatusBadge';
 import VerifiedBadge from '../common/VerifiedBadge';
 import { isConsultantThought } from '../../utils/thoughtFilters';
@@ -10,7 +11,6 @@ import {
   FileSearch,
   CheckCircle,
   Search,
-  FileText,
   MessageSquare,
   Lock
 } from 'lucide-react';
@@ -276,13 +276,11 @@ export default function BrowseClientThoughts() {
                       <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
                         <span className="text-xs font-bold text-slate-500">Client Attachments:</span>
                         {thought.attachments.map((att, aIdx) => (
-                          <div
-                            key={aIdx}
-                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700"
-                          >
-                            <FileText className="w-3.5 h-3.5 text-[#0891b2]" />
-                            <span className="truncate max-w-[150px] font-medium">{att.name}</span>
-                          </div>
+                          <AttachmentLink
+                            key={att.id || aIdx}
+                            attachment={att}
+                            className="bg-slate-50 border border-slate-200 text-slate-700"
+                          />
                         ))}
                       </div>
                     )}

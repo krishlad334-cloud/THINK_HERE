@@ -51,6 +51,10 @@ export async function updateCurrentUserProfile(updates = {}) {
   if (updates.certifications !== undefined) payload.certifications = updates.certifications;
   if (updates.portfolio !== undefined) payload.portfolio = updates.portfolio;
   if (updates.preferences !== undefined) payload.preferences = updates.preferences;
+  if (updates.resumeProfile !== undefined) payload.resumeProfile = updates.resumeProfile;
+  if (updates.savedThoughts !== undefined) payload.savedThoughts = updates.savedThoughts;
+  if (updates.savedJobIds !== undefined) payload.savedJobIds = updates.savedJobIds;
+  if (updates.mutedThoughtIds !== undefined) payload.mutedThoughtIds = updates.mutedThoughtIds;
   if (updates.assessmentPassed !== undefined) {
     payload.assessmentPassed = Boolean(updates.assessmentPassed);
   }

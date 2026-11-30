@@ -1,4 +1,4 @@
-import { apiRequest } from './apiClient';
+import { API_BASE_URL, apiRequest } from './apiClient';
 import {
   mapCategoryToBackend,
   mapUrgencyToBackend,
@@ -12,41 +12,49 @@ import {
 
 export const STORAGE_KEYS = {
   JWT_TOKEN: 'overthink_jwt_token',
-  SAVED_THOUGHTS_PREFIX: 'overthink_saved_thoughts_',
 };
 
-function getSavedStorageKey(userId) {
-  return `${STORAGE_KEYS.SAVED_THOUGHTS_PREFIX}${userId || 'guest'}`;
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Could not read file "${file.name}".`));
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.readAsDataURL(file);
+  });
 }
 
-export function getSavedThoughtIds(userId) {
-  try {
-    const raw = localStorage.getItem(getSavedStorageKey(userId));
-    if (!raw) return new Set();
-    const parsed = JSON.parse(raw);
-    return new Set(Array.isArray(parsed) ? parsed : []);
-  } catch {
-    return new Set();
+export async function uploadAttachmentFile(file) {
+  if (!file) throw new Error('No file selected.');
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error(`"${file.name}" exceeds the 5 MB limit.`);
   }
+
+  const dataBase64 = await readFileAsDataUrl(file);
+  const res = await apiRequest('/uploads', {
+    method: 'POST',
+    body: {
+      name: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      dataBase64,
+    },
+  });
+
+  const uploaded = res.data?.upload || {};
+  const rawUrl = uploaded.url || '';
+  return {
+    id: uploaded.id || `att-${Date.now()}`,
+    name: uploaded.name || file.name,
+    size: uploaded.size || `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+    type: uploaded.type || (file.type?.startsWith('image/') ? 'image' : file.type?.startsWith('video/') ? 'video' : 'document'),
+    url: rawUrl.startsWith('/uploads/') ? `${API_BASE_URL}${rawUrl}` : rawUrl,
+  };
 }
 
-export function toggleSavedThoughtId(userId, thoughtId) {
-  const current = getSavedThoughtIds(userId);
-  const nextSaved = !current.has(thoughtId);
-  if (nextSaved) {
-    current.add(thoughtId);
-  } else {
-    current.delete(thoughtId);
-  }
-  try {
-    localStorage.setItem(
-      getSavedStorageKey(userId),
-      JSON.stringify(Array.from(current))
-    );
-  } catch (err) {
-    console.warn('[thinkStorage] Could not persist saved bookmark:', err);
-  }
-  return nextSaved;
+export async function uploadAttachmentFiles(files) {
+  const list = Array.from(files || []);
+  return Promise.all(list.map((file) => uploadAttachmentFile(file)));
 }
 
 export async function checkApiHealth() {
@@ -189,6 +197,28 @@ export async function updateThink(thinkId, updates, normalizeOpts = {}) {
   return normalizeThought(res.data?.thought, normalizeOpts);
 }
 
+export async function toggleSavedThoughtOnServer(thoughtId) {
+  const res = await apiRequest(`/thoughts/${thoughtId}/save`, {
+    method: 'POST',
+    body: {},
+  });
+  return {
+    isSaved: Boolean(res.data?.isSaved),
+    savedThoughts: res.data?.savedThoughts || [],
+  };
+}
+
+export async function toggleMuteThoughtOnServer(thoughtId) {
+  const res = await apiRequest(`/thoughts/${thoughtId}/mute`, {
+    method: 'PATCH',
+    body: {},
+  });
+  return {
+    isMuted: Boolean(res.data?.isMuted),
+    mutedThoughtIds: res.data?.mutedThoughtIds || [],
+  };
+}
+
 export async function createReply({
   thoughtId,
   message,
@@ -229,6 +259,8 @@ export async function sendMessage(conversationId, text, attachments = []) {
   const cleanAttachments = (attachments || []).map((att) => ({
     name: att.name,
     size: att.size || '',
+    type: att.type || 'document',
+    url: att.url || '',
   }));
 
   const res = await apiRequest(`/conversations/${conversationId}/messages`, {
@@ -282,6 +314,58 @@ export async function markAllNotificationsRead() {
     method: 'PATCH',
   });
   return res.data?.modifiedCount ?? 0;
+}
+
+export async function getJobsState() {
+  const res = await apiRequest('/jobs/state');
+  return {
+    savedJobIds: res.data?.savedJobIds || [],
+    applications: res.data?.applications || [],
+    applicantCounts: res.data?.applicantCounts || {},
+  };
+}
+
+export async function toggleSavedJobOnServer(jobId) {
+  const res = await apiRequest(`/jobs/${encodeURIComponent(jobId)}/save`, {
+    method: 'POST',
+    body: {},
+  });
+  return {
+    isSaved: Boolean(res.data?.isSaved),
+    savedJobIds: res.data?.savedJobIds || [],
+  };
+}
+
+export async function applyJobOnServer(jobId, payload) {
+  const res = await apiRequest(`/jobs/${encodeURIComponent(jobId)}/apply`, {
+    method: 'POST',
+    body: payload,
+  });
+  return {
+    application: res.data?.application || null,
+    applicantsCount: res.data?.applicantsCount ?? null,
+  };
+}
+
+export async function getCallsFromServer() {
+  const res = await apiRequest('/calls');
+  return res.data?.calls || [];
+}
+
+export async function startCallOnServer(payload) {
+  const res = await apiRequest('/calls', {
+    method: 'POST',
+    body: payload,
+  });
+  return res.data?.call || null;
+}
+
+export async function endCallOnServer(callId, durationSeconds) {
+  const res = await apiRequest(`/calls/${callId}/end`, {
+    method: 'PATCH',
+    body: { durationSeconds },
+  });
+  return res.data?.call || null;
 }
 
 export async function subscribeNewsletter(email, source = 'landing_footer') {

@@ -4,7 +4,6 @@ import {
   SKILL_TAXONOMY,
 } from '../data/resumeTaxonomy.js';
 
-const STORAGE_PREFIX = 'think_resume_profile_';
 const PARSER_VERSION = 2;
 
 function escapeRegex(value) {
@@ -321,33 +320,4 @@ export function rankJobsByResume(jobs, resumeProfile) {
   });
 
   return scored.sort((a, b) => b.matchScore - a.matchScore);
-}
-
-export function loadSavedResumeProfile(userId) {
-  if (typeof window === 'undefined' || !userId) return null;
-  try {
-    const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${userId}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || parsed.parserVersion !== PARSER_VERSION) {
-      window.localStorage.removeItem(`${STORAGE_PREFIX}${userId}`);
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-export function saveResumeProfile(userId, profile) {
-  if (typeof window === 'undefined' || !userId) return;
-  try {
-    if (!profile) {
-      window.localStorage.removeItem(`${STORAGE_PREFIX}${userId}`);
-    } else {
-      window.localStorage.setItem(`${STORAGE_PREFIX}${userId}`, JSON.stringify(profile));
-    }
-  } catch {
-    return;
-  }
 }

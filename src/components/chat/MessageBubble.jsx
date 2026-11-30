@@ -1,6 +1,7 @@
 import React from 'react';
-import { Check, CheckCheck, Copy, FileText, MoreVertical, Trash2 } from 'lucide-react';
+import { Check, CheckCheck, Copy, MoreVertical, Trash2 } from 'lucide-react';
 import UserAvatar from '../common/UserAvatar';
+import AttachmentLink from '../common/AttachmentLink';
 import VerifiedBadge from '../common/VerifiedBadge';
 import { timeAgo } from '../../utils/formatters';
 
@@ -109,20 +110,16 @@ export default function MessageBubble({
                 }`}
               >
                 {msg.attachments.map((att, idx) => (
-                  <div
-                    key={idx}
-                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs ${
+                  <AttachmentLink
+                    key={att.id || idx}
+                    attachment={att}
+                    showSize={!isMine}
+                    className={
                       isMine
                         ? 'bg-white/90 border border-cyan-200/70 text-slate-800'
                         : 'bg-slate-50 border border-slate-200 text-slate-700'
-                    }`}
-                  >
-                    <FileText className="w-3.5 h-3.5 text-[#0891b2]" />
-                    <span className="font-semibold truncate max-w-[140px]">{att.name}</span>
-                    {!isMine && (
-                      <span className="text-[10px] text-slate-400">({att.size || '1 MB'})</span>
-                    )}
-                  </div>
+                    }
+                  />
                 ))}
               </div>
             )}

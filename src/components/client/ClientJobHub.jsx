@@ -9,7 +9,7 @@ import JobPagination from '../jobs/JobPagination';
 import EasyApplyModal from '../jobs/EasyApplyModal';
 
 export default function ClientJobHub() {
-  const { jobs, toggleSaveJob, applyJob, currentUser, showToast } = useApp();
+  const { jobs, toggleSaveJob, applyJob, currentUser, updateUserProfile, showToast } = useApp();
   const listTopRef = useRef(null);
 
   const {
@@ -40,7 +40,7 @@ export default function ClientJobHub() {
     handleTypeChange,
     handleSearchChange,
     handleConfirmApply,
-  } = useJobHubState({ jobs, applyJob, currentUser, showToast });
+  } = useJobHubState({ jobs, applyJob, currentUser, updateUserProfile, showToast });
 
   const handlePageChange = (nextPage) => {
     setCurrentPage(nextPage);

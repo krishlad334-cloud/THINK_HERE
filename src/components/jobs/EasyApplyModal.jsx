@@ -34,6 +34,7 @@ export default function EasyApplyModal({
   const [coverNote, setCoverNote] = useState('');
   const [followCompany, setFollowCompany] = useState(true);
   const [validationError, setValidationError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedRecord, setSubmittedRecord] = useState(null);
 
   useEffect(() => {
@@ -115,7 +116,10 @@ export default function EasyApplyModal({
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (isSubmitting) return;
+    setValidationError('');
+    setIsSubmitting(true);
     const payload = {
       fullName: fullName.trim(),
       email: email.trim(),
@@ -130,12 +134,20 @@ export default function EasyApplyModal({
       submittedAt: new Date().toISOString(),
     };
 
-    onSubmitApplication(job.id, payload);
-    setSubmittedRecord({
-      ...payload,
-      applicantNumber: (job.applicantsCount || 0) + 1,
-    });
-    setStep(4);
+    try {
+      const saved = await onSubmitApplication(job.id, payload);
+      if (!saved) {
+        setValidationError('Could not save application. Please verify you have not already applied.');
+        return;
+      }
+      setSubmittedRecord({
+        ...payload,
+        applicantNumber: (job.applicantsCount || 0) + 1,
+      });
+      setStep(4);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -348,10 +360,11 @@ export default function EasyApplyModal({
               </button>
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={handleSubmit}
-                className="px-5 py-2 rounded-xl bg-[#0891b2] hover:bg-[#0e7490] text-white text-xs font-bold shadow-xs cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-[#0891b2] hover:bg-[#0e7490] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
               >
-                Submit Application
+                {isSubmitting ? 'Saving...' : 'Submit Application'}
               </button>
             </>
           )}

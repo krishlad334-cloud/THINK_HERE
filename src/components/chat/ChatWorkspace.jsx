@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle, MessageSquare } from 'lucide-react';
 import { useApp } from '../../context/useApp';
+import { uploadAttachmentFiles } from '../../utils/thinkStorage';
 import ConversationList from './ConversationList';
 import ChatHeader from './ChatHeader';
 import MessageBubble from './MessageBubble';
@@ -24,6 +25,7 @@ export default function ChatWorkspace() {
     startCall,
     markConversationRead,
     setActiveTab,
+    showToast,
   } = useApp();
 
   const allThinks = thinks || thoughts || [];
@@ -201,19 +203,17 @@ export default function ChatWorkspace() {
     setShowStatusMenu(false);
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const files = Array.from(e.target.files || []);
-    files.forEach((f) => {
-      setAttachments((prev) => [
-        ...prev,
-        {
-          id: 'att_' + Date.now() + Math.random().toString(36).slice(2, 5),
-          name: f.name,
-          size: `${(f.size / (1024 * 1024)).toFixed(1)} MB`,
-        },
-      ]);
-    });
     e.target.value = '';
+    if (files.length === 0) return;
+
+    try {
+      const uploaded = await uploadAttachmentFiles(files);
+      setAttachments((prev) => [...prev, ...uploaded]);
+    } catch (err) {
+      showToast?.('Upload Failed', err.message || 'Could not upload file.', 'error');
+    }
   };
 
   const baseMessages = currentConversation.messages || [];

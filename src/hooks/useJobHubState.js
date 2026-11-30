@@ -2,9 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { extractTextFromResumeFile } from '../utils/resumeParser';
 import {
   analyzeResumeText,
-  loadSavedResumeProfile,
   rankJobsByResume,
-  saveResumeProfile,
 } from '../utils/resumeAnalyzer';
 
 export const JOBS_PER_PAGE = 10;
@@ -13,6 +11,7 @@ export function useJobHubState({
   jobs,
   applyJob,
   currentUser,
+  updateUserProfile,
   showToast,
 }) {
   const [isResumeSectionOpen, setIsResumeSectionOpen] = useState(false);
@@ -24,15 +23,7 @@ export function useJobHubState({
   const [activeApplyJobId, setActiveApplyJobId] = useState(null);
 
   const currentUserId = currentUser?.id || null;
-  const [resumeState, setResumeState] = useState(() => ({
-    userId: currentUserId,
-    profile: loadSavedResumeProfile(currentUserId),
-  }));
-
-  const resumeProfile =
-    resumeState.userId === currentUserId
-      ? resumeState.profile
-      : loadSavedResumeProfile(currentUserId);
+  const resumeProfile = currentUser?.resumeProfile || null;
 
   useEffect(() => {
     if (!appliedNotification) return undefined;
@@ -40,16 +31,17 @@ export function useJobHubState({
     return () => clearTimeout(timeout);
   }, [appliedNotification]);
 
-  const setProfileForCurrentUser = (profile) => {
-    setResumeState({ userId: currentUserId, profile });
-    saveResumeProfile(currentUserId, profile);
+  const setProfileForCurrentUser = async (profile) => {
+    if (currentUserId && updateUserProfile) {
+      await updateUserProfile(currentUserId, { resumeProfile: profile || null });
+    }
   };
 
-  const handleAnalyzeRawText = (text, meta) => {
+  const handleAnalyzeRawText = async (text, meta) => {
     const profile = analyzeResumeText(text, meta);
-    setProfileForCurrentUser(profile);
+    await setProfileForCurrentUser(profile);
     showToast(
-      'Resume Analyzed',
+      'Resume Analyzed & Saved',
       `Detected ${profile.skills.length} skills & matched roles in ${profile.primaryIndustry}.`,
       'success'
     );
@@ -78,16 +70,16 @@ export function useJobHubState({
     });
   };
 
-  const handleClearResume = () => {
-    setProfileForCurrentUser(null);
+  const handleClearResume = async () => {
+    await setProfileForCurrentUser(null);
     if (selectedType === 'Recommended') {
       setSelectedType('All');
     }
     showToast('Resume Removed', 'Showing all multi-industry opportunities.', 'info');
   };
 
-  const handleCloseAndResetResume = () => {
-    setProfileForCurrentUser(null);
+  const handleCloseAndResetResume = async () => {
+    await setProfileForCurrentUser(null);
     if (selectedType === 'Recommended') {
       setSelectedType('All');
     }
@@ -164,14 +156,15 @@ export function useJobHubState({
   const startIndex = (activePage - 1) * JOBS_PER_PAGE;
   const visibleJobs = filteredJobs.slice(startIndex, startIndex + JOBS_PER_PAGE);
 
-  const handleConfirmApply = (jobId, applicationDetails) => {
+  const handleConfirmApply = async (jobId, applicationDetails) => {
     const targetJob = rankedJobs.find((item) => item.id === jobId);
-    applyJob(jobId, applicationDetails);
-    if (targetJob) {
+    const savedApp = await applyJob(jobId, applicationDetails);
+    if (savedApp && targetJob) {
       setAppliedNotification(
-        `Application successfully submitted to ${targetJob.company} via ${applicationDetails.resumeLabel}!`
+        `Application saved to database for ${targetJob.company} via ${applicationDetails.resumeLabel}!`
       );
     }
+    return savedApp;
   };
 
   return {

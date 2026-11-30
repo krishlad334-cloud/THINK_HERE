@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import UserAvatar from '../common/UserAvatar';
+import AttachmentLink from '../common/AttachmentLink';
 import EmojiPickerButton from '../common/EmojiPickerButton';
+import { uploadAttachmentFiles } from '../../utils/thinkStorage';
 import ClientChatHeader from './ClientChatHeader';
 import ClientTopicStarters from './ClientTopicStarters';
 import ClearChatModal from './ClearChatModal';
@@ -39,6 +41,7 @@ export default function ClientChatView() {
     setActiveTab,
     toggleSaveThought,
     startCall,
+    showToast,
   } = useApp();
 
   const allThinks = thinks || thoughts || [];
@@ -139,20 +142,17 @@ export default function ClientChatView() {
     }
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const files = Array.from(e.target.files || []);
-    files.forEach((f) => {
-      setAttachments((prev) => [
-        ...prev,
-        {
-          id: 'att-' + Date.now() + Math.random().toString(36).substring(2, 5),
-          name: f.name,
-          type: f.type.startsWith('image/') ? 'image' : 'document',
-          size: `${(f.size / (1024 * 1024)).toFixed(1)} MB`,
-        },
-      ]);
-    });
     e.target.value = '';
+    if (files.length === 0) return;
+
+    try {
+      const uploaded = await uploadAttachmentFiles(files);
+      setAttachments((prev) => [...prev, ...uploaded]);
+    } catch (err) {
+      showToast?.('Upload Failed', err.message || 'Could not upload file.', 'error');
+    }
   };
 
   const handleSend = async (e) => {
@@ -304,13 +304,11 @@ export default function ClientChatView() {
                   {activeThought.attachments && activeThought.attachments.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-2 mt-1 border-t border-cyan-200/70">
                       {activeThought.attachments.map((att, i) => (
-                        <span
-                          key={i}
-                          className="text-xs bg-white/90 border border-cyan-200/70 px-2.5 py-1 rounded-lg flex items-center gap-1 text-slate-800"
-                        >
-                          <FileText className="w-3.5 h-3.5 text-[#0891b2]" />
-                          {att.name}
-                        </span>
+                        <AttachmentLink
+                          key={att.id || i}
+                          attachment={att}
+                          className="bg-white/90 border border-cyan-200/70 text-slate-800"
+                        />
                       ))}
                     </div>
                   )}
@@ -409,17 +407,15 @@ export default function ClientChatView() {
                         {msg.attachments && msg.attachments.length > 0 && (
                           <div className="flex flex-wrap gap-2 pt-2 mt-2 border-t border-cyan-200/60">
                             {msg.attachments.map((att, aIdx) => (
-                              <div
-                                key={aIdx}
-                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium ${
+                              <AttachmentLink
+                                key={att.id || aIdx}
+                                attachment={att}
+                                className={
                                   isMine
                                     ? 'bg-white/90 border border-cyan-200/70 text-slate-800'
-                                    : 'bg-slate-100 text-slate-700'
-                                }`}
-                              >
-                                <FileText className="w-3.5 h-3.5 text-[#0891b2]" />
-                                <span className="truncate max-w-[140px]">{att.name}</span>
-                              </div>
+                                    : 'bg-slate-100 border border-slate-200 text-slate-700'
+                                }
+                              />
                             ))}
                           </div>
                         )}

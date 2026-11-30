@@ -20,8 +20,14 @@ import {
   markNotificationRead as apiMarkNotifRead,
   markAllNotificationsRead as apiMarkAllNotifsRead,
   subscribeNewsletter as apiSubscribeNewsletter,
-  getSavedThoughtIds,
-  toggleSavedThoughtId,
+  toggleSavedThoughtOnServer as apiToggleSaveThought,
+  toggleMuteThoughtOnServer as apiToggleMuteThought,
+  getJobsState as apiGetJobsState,
+  toggleSavedJobOnServer as apiToggleSaveJob,
+  applyJobOnServer as apiApplyJob,
+  getCallsFromServer as apiGetCalls,
+  startCallOnServer as apiStartCall,
+  endCallOnServer as apiEndCall,
 } from '../utils/thinkStorage';
 import {
   getCurrentUser as authGetCurrentUser,
@@ -37,18 +43,18 @@ import { INITIAL_JOBS } from '../data/mockSeedData';
 import { analyzeThought, generateAISolution } from '../utils/aiEngine';
 import { inspectMessageForPrivacy } from '../utils/contactPrivacy';
 
-function syncJobsCatalog(currentJobs) {
-  const existingById = new Map((currentJobs || []).map((job) => [job.id, job]));
+function syncJobsCatalog(savedJobIds = [], appliedJobsById = {}, applicantCounts = {}) {
+  const savedSet = new Set(savedJobIds || []);
   return INITIAL_JOBS.map((seedJob) => {
-    const existing = existingById.get(seedJob.id);
-    if (!existing) return seedJob;
+    const application = appliedJobsById[seedJob.id] || null;
+    const dbCount = applicantCounts[seedJob.id] || 0;
     return {
       ...seedJob,
-      ...existing,
-      industry: existing.industry || seedJob.industry,
-      qualifications: existing.qualifications || seedJob.qualifications,
-      interests: existing.interests || seedJob.interests,
-      minYears: existing.minYears ?? seedJob.minYears,
+      isSaved: savedSet.has(seedJob.id),
+      isApplied: Boolean(application),
+      appliedAt: application?.submittedAt || null,
+      applicationSummary: application,
+      applicantsCount: (seedJob.applicantsCount || 0) + dbCount,
     };
   });
 }
@@ -118,21 +124,26 @@ export function AppProvider({ children }) {
   const [authMode, setAuthMode] = useState('login');
   const [privacyAlert, setPrivacyAlert] = useState(null);
   const [activeCall, setActiveCall] = useState(null);
-  const [mutedThoughtIds, setMutedThoughtIds] = useState([]);
+  const [callLogs, setCallLogs] = useState([]);
+  const [mutedThoughtIds, setMutedThoughtIdsState] = useState([]);
 
-  const [jobs, setJobs] = useState(INITIAL_JOBS);
+  const [savedJobIds, setSavedJobIds] = useState([]);
+  const [appliedJobsById, setAppliedJobsById] = useState({});
+  const [jobApplicantCounts, setJobApplicantCounts] = useState({});
 
   const activeUserRef = useRef(activeUser);
   const conversationsRef = useRef(conversations);
   const thinksRef = useRef(thinks);
   const consultantsRef = useRef(consultants);
+  const activeCallRef = useRef(activeCall);
 
   useEffect(() => {
     activeUserRef.current = activeUser;
     conversationsRef.current = conversations;
     thinksRef.current = thinks;
     consultantsRef.current = consultants;
-  }, [activeUser, conversations, thinks, consultants]);
+    activeCallRef.current = activeCall;
+  }, [activeUser, conversations, thinks, consultants, activeCall]);
 
   const getNormalizeOpts = useCallback((user = activeUserRef.current, consList = consultantsRef.current) => {
     const consultantsById = new Map();
@@ -140,7 +151,7 @@ export function AppProvider({ children }) {
       if (c?.id) consultantsById.set(c.id, c);
     });
     return {
-      savedIdsSet: getSavedThoughtIds(user?.id),
+      savedIdsSet: new Set(user?.savedThoughts || []),
       consultantsById,
     };
   }, []);
@@ -177,12 +188,14 @@ export function AppProvider({ children }) {
         const consList = await loadConsultants();
         const normOpts = getNormalizeOpts(userObj, consList);
 
-        const [thoughtsRes, convsRes, notifsRes] = await Promise.allSettled([
+        const [thoughtsRes, convsRes, notifsRes, jobsRes, callsRes] = await Promise.allSettled([
           isQueueViewer
             ? apiGetAllThoughts({ limit: 100 }, normOpts)
             : apiGetMyThoughts({ limit: 100 }, normOpts),
           apiGetConversations(),
           apiGetNotifications(),
+          apiGetJobsState(),
+          apiGetCalls(),
         ]);
 
         const fetchedConvs =
@@ -201,6 +214,20 @@ export function AppProvider({ children }) {
 
         if (notifsRes.status === 'fulfilled') {
           setNotificationsState(notifsRes.value);
+        }
+
+        if (jobsRes.status === 'fulfilled' && jobsRes.value) {
+          setSavedJobIds(jobsRes.value.savedJobIds || []);
+          setJobApplicantCounts(jobsRes.value.applicantCounts || {});
+          const appMap = {};
+          (jobsRes.value.applications || []).forEach((app) => {
+            if (app?.jobId) appMap[app.jobId] = app;
+          });
+          setAppliedJobsById(appMap);
+        }
+
+        if (callsRes.status === 'fulfilled') {
+          setCallLogs(callsRes.value || []);
         }
       } catch (err) {
         if (!silent) {
@@ -230,6 +257,8 @@ export function AppProvider({ children }) {
 
       if (user) {
         setActiveUserState(user);
+        setMutedThoughtIdsState(user.mutedThoughtIds || []);
+        setSavedJobIds(user.savedJobIds || []);
         setIsAuthenticated(true);
         setActiveTab(redirectByRole(user.role));
         await loadWorkspaceData(user);
@@ -254,6 +283,11 @@ export function AppProvider({ children }) {
     setThinksState([]);
     setConversationsState([]);
     setNotificationsState([]);
+    setSavedJobIds([]);
+    setAppliedJobsById({});
+    setJobApplicantCounts({});
+    setCallLogs([]);
+    setMutedThoughtIdsState([]);
     setActiveChatThoughtId(null);
     setActiveConversationId(null);
     setSelectedThoughtId(null);
@@ -304,6 +338,8 @@ export function AppProvider({ children }) {
   const applyAuthenticatedSession = useCallback(
     async (user, toastTitle, toastMessage) => {
       setActiveUserState(user);
+      setMutedThoughtIdsState(user?.mutedThoughtIds || []);
+      setSavedJobIds(user?.savedJobIds || []);
       setIsAuthenticated(true);
       setActiveTab(redirectByRole(user?.role));
       await loadWorkspaceData(user);
@@ -936,48 +972,97 @@ export function AppProvider({ children }) {
   );
 
   const toggleSaveThought = useCallback(
-    (thoughtId) => {
-      const userId = activeUserRef.current?.id;
-      const nextSaved = toggleSavedThoughtId(userId, thoughtId);
-      setThinksState((prev) =>
-        prev.map((t) => (t.id === thoughtId ? { ...t, isSaved: nextSaved } : t))
-      );
+    async (thoughtId) => {
+      if (!thoughtId) return;
+      try {
+        const { isSaved, savedThoughts } = await apiToggleSaveThought(thoughtId);
+        setActiveUserState((prev) => (prev ? { ...prev, savedThoughts } : prev));
+        setThinksState((prev) =>
+          prev.map((t) => (t.id === thoughtId ? { ...t, isSaved } : t))
+        );
+      } catch (err) {
+        showToast('Bookmark Failed', err.message || 'Could not update saved thought.', 'error');
+      }
     },
-    []
+    [showToast]
+  );
+
+  const setMutedThoughtIds = useCallback(async (updaterOrIds) => {
+    const nextIds =
+      typeof updaterOrIds === 'function'
+        ? updaterOrIds(activeUserRef.current?.mutedThoughtIds || [])
+        : updaterOrIds;
+    setMutedThoughtIdsState(nextIds);
+    try {
+      const updatedUser = await authUpdateProfile({ mutedThoughtIds: nextIds });
+      if (updatedUser) setActiveUserState(updatedUser);
+    } catch (err) {
+      console.warn('[AppContext] Failed to persist muted thoughts:', err.message);
+    }
+  }, []);
+
+  const toggleMuteThought = useCallback(
+    async (thoughtId) => {
+      if (!thoughtId) return;
+      try {
+        const { mutedThoughtIds: nextMuted } = await apiToggleMuteThought(thoughtId);
+        setMutedThoughtIdsState(nextMuted);
+        setActiveUserState((prev) =>
+          prev ? { ...prev, mutedThoughtIds: nextMuted } : prev
+        );
+      } catch (err) {
+        showToast('Mute Failed', err.message || 'Could not update mute setting.', 'error');
+      }
+    },
+    [showToast]
   );
 
   const toggleSaveJob = useCallback(
-    (jobId) => {
-      setJobs((prev) =>
-        syncJobsCatalog(prev).map((j) =>
-          j.id === jobId ? { ...j, isSaved: !j.isSaved } : j
-        )
-      );
-      showToast('Job Saved', 'Job listing updated in your saved items.', 'info');
+    async (jobId) => {
+      try {
+        const { isSaved, savedJobIds: nextSaved } = await apiToggleSaveJob(jobId);
+        setSavedJobIds(nextSaved);
+        setActiveUserState((prev) =>
+          prev ? { ...prev, savedJobIds: nextSaved } : prev
+        );
+        showToast(
+          isSaved ? 'Job Saved' : 'Job Unsaved',
+          'Job listing updated permanently in your account.',
+          'info'
+        );
+      } catch (err) {
+        showToast('Save Failed', err.message || 'Could not update saved job.', 'error');
+      }
     },
     [showToast]
   );
 
   const applyJob = useCallback(
-    (jobId, applicationDetails = null) => {
-      setJobs((prev) =>
-        syncJobsCatalog(prev).map((j) =>
-          j.id === jobId
-            ? {
-                ...j,
-                isApplied: true,
-                applicantsCount: (j.applicantsCount || 0) + 1,
-                appliedAt: new Date().toISOString(),
-                applicationSummary: applicationDetails,
-              }
-            : j
-        )
-      );
-      showToast(
-        'Application Submitted',
-        'Your application has been delivered to the hiring team.',
-        'success'
-      );
+    async (jobId, applicationDetails = null) => {
+      const targetJob = INITIAL_JOBS.find((j) => j.id === jobId);
+      try {
+        const { application, applicantsCount } = await apiApplyJob(jobId, {
+          ...(applicationDetails || {}),
+          jobTitle: targetJob?.title || '',
+          company: targetJob?.company || '',
+        });
+
+        if (application) {
+          setAppliedJobsById((prev) => ({ ...prev, [jobId]: application }));
+        }
+        if (typeof applicantsCount === 'number') {
+          setJobApplicantCounts((prev) => ({ ...prev, [jobId]: applicantsCount }));
+        }
+        showToast(
+          'Application Submitted',
+          'Your application has been permanently saved in the database.',
+          'success'
+        );
+        return application;
+      } catch (err) {
+        showToast('Application Failed', err.message || 'Could not submit application.', 'error');
+        return null;
+      }
     },
     [showToast]
   );
@@ -1040,20 +1125,56 @@ export function AppProvider({ children }) {
   }, []);
 
   const startCall = useCallback(
-    ({ thoughtId, participantName, participantAvatar, callType = 'video' }) => {
+    async ({ thoughtId, participantName, participantAvatar, callType = 'video' }) => {
+      const startedAt = Date.now();
       setActiveCall({
         thoughtId,
         participantName,
         participantAvatar,
         callType,
-        startTime: Date.now(),
+        startTime: startedAt,
+        callLogId: null,
       });
+
+      try {
+        const call = await apiStartCall({
+          thoughtId,
+          participantName,
+          participantAvatar,
+          callType,
+        });
+        if (call?._id) {
+          setCallLogs((prev) => [call, ...prev]);
+          setActiveCall((prev) =>
+            prev && prev.startTime === startedAt ? { ...prev, callLogId: call._id } : prev
+          );
+        }
+      } catch (err) {
+        console.warn('[AppContext] startCall log failed:', err.message);
+      }
     },
     []
   );
 
-  const endCall = useCallback(() => {
+  const endCall = useCallback(async () => {
+    const currentCall = activeCallRef.current;
     setActiveCall(null);
+    if (currentCall?.callLogId) {
+      const durationSeconds = Math.max(
+        0,
+        Math.round((Date.now() - (currentCall.startTime || Date.now())) / 1000)
+      );
+      try {
+        const endedCall = await apiEndCall(currentCall.callLogId, durationSeconds);
+        if (endedCall?._id) {
+          setCallLogs((prev) =>
+            prev.map((c) => (c._id === endedCall._id ? endedCall : c))
+          );
+        }
+      } catch (err) {
+        console.warn('[AppContext] endCall log failed:', err.message);
+      }
+    }
   }, []);
 
   const subscribeNewsletter = useCallback(async (email, source = 'landing_footer') => {
@@ -1072,7 +1193,10 @@ export function AppProvider({ children }) {
     [conversations]
   );
 
-  const syncedJobs = useMemo(() => syncJobsCatalog(jobs), [jobs]);
+  const syncedJobs = useMemo(
+    () => syncJobsCatalog(savedJobIds, appliedJobsById, jobApplicantCounts),
+    [savedJobIds, appliedJobsById, jobApplicantCounts]
+  );
 
   const value = {
     activeUser,
@@ -1138,6 +1262,7 @@ export function AppProvider({ children }) {
     closeToast,
 
     activeCall,
+    callLogs,
     startCall,
     endCall,
 
@@ -1149,6 +1274,7 @@ export function AppProvider({ children }) {
     setPrivacyAlert,
     mutedThoughtIds,
     setMutedThoughtIds,
+    toggleMuteThought,
     consultants,
     jobs: syncedJobs,
     logoutUser,

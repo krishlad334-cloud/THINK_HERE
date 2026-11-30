@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/useApp';
 import UserAvatar from '../common/UserAvatar';
+import AttachmentLink from '../common/AttachmentLink';
 import { timeAgo, formatDate } from '../../utils/formatters';
 import {
   X,
   Clock,
-  FileText,
   Bookmark,
   MessageSquare,
   Printer,
@@ -259,20 +259,13 @@ export default function ThoughtDetailModal() {
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-2">
                   Uploaded Attachments ({thought.attachments.length})
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="flex flex-wrap gap-2">
                   {thought.attachments.map((att, idx) => (
-                    <div
+                    <AttachmentLink
                       key={att.id || idx}
-                      className="p-3 bg-white rounded-xl border border-slate-200 flex items-center gap-3 shadow-xs"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-[#ecfeff] text-[#020617] flex items-center justify-center flex-shrink-0">
-                        <FileText className="w-4 h-4 text-[#0891b2]" />
-                      </div>
-                      <div className="truncate">
-                        <span className="text-xs font-bold text-slate-800 truncate block">{att.name}</span>
-                        <span className="text-[10px] text-slate-400">{att.size || 'Attachment'}</span>
-                      </div>
-                    </div>
+                      attachment={att}
+                      className="bg-white border border-slate-200 text-slate-800 shadow-xs py-2 px-3 rounded-xl"
+                    />
                   ))}
                 </div>
               </div>
