@@ -5,6 +5,7 @@ import { LogoIcon } from '../common/Logo';
 export default function Loader({ onComplete, reducedMotion = false, duration = 800 }) {
   const [progress, setProgress] = useState(reducedMotion ? 100 : 0);
   const [visible, setVisible] = useState(!reducedMotion);
+  const [isExiting, setIsExiting] = useState(false);
   const onCompleteRef = useRef(onComplete);
 
   useEffect(() => {
@@ -26,9 +27,10 @@ export default function Loader({ onComplete, reducedMotion = false, duration = 8
 
       if (ratio >= 1) {
         clearInterval(timer);
+        setIsExiting(true);
         setTimeout(() => {
           setVisible(false);
-        }, 120);
+        }, 80);
       }
     }, 25);
 
@@ -44,7 +46,9 @@ export default function Loader({ onComplete, reducedMotion = false, duration = 8
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, filter: 'blur(8px)' }}
           transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#0A0816] px-5 text-[#F5F3FF]"
+          className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#0A0816] px-5 text-[#F5F3FF] ${
+            isExiting ? 'pointer-events-none' : ''
+          }`}
         >
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(168,85,247,0.16),rgba(34,211,238,0.1)_42%,transparent_72%)]" />
 

@@ -474,7 +474,6 @@ export function AppProvider({ children }) {
 
         setThinksState((prev) => [normalizedWithUser, ...prev]);
         setActiveChatThoughtId(normalizedWithUser.id);
-        setSelectedThoughtId(normalizedWithUser.id);
 
         showToast(
           'OverThink Submitted!',
@@ -944,6 +943,9 @@ export function AppProvider({ children }) {
         if (updatedUser.role === 'consultant') {
           loadConsultants();
         }
+        if (updates.name !== undefined || updates.avatar !== undefined || updates.profileImage !== undefined) {
+          loadWorkspaceData(updatedUser, { silent: true });
+        }
         showToast('Profile Saved', 'Profile details have been permanently saved.', 'success');
         return updatedUser;
       } catch (err) {
@@ -951,7 +953,7 @@ export function AppProvider({ children }) {
         return null;
       }
     },
-    [loadConsultants, showToast]
+    [loadConsultants, loadWorkspaceData, showToast]
   );
 
   const updateConsultantProfile = useCallback(

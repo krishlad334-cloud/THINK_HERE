@@ -11,6 +11,7 @@ export default function Sidebar({ isOpen, onClose }) {
     role,
     activeTab,
     setActiveTab,
+    setSelectedThoughtId,
     thoughts,
     activeChatThoughtId,
     startNewChat,
@@ -24,6 +25,7 @@ export default function Sidebar({ isOpen, onClose }) {
   };
 
   const handleSelectTab = (tabId) => {
+    setSelectedThoughtId?.(null);
     setActiveTab(tabId);
     closeOnMobile();
   };

@@ -1,26 +1,30 @@
+function matchesAnyKeyword(text, keywords) {
+  return keywords.some((kw) => new RegExp(`\\b${kw}\\b`, 'i').test(text));
+}
+
 export function analyzeThought(title = '', description = '', attachments = []) {
   const fullText = `${title} ${description}`.toLowerCase();
 
-  let category = 'General & Real-World';
+  let category = 'General Consultation';
   let matchedSkills = ['Problem Solving', 'Strategic Thinking'];
   let urgency = 'Standard';
 
-  if (fullText.includes('job') || fullText.includes('interview') || fullText.includes('resume') || fullText.includes('career') || fullText.includes('hiring') || fullText.includes('developer') || fullText.includes('salary')) {
-    category = 'Career & Jobs';
-    matchedSkills = ['Resume Optimization', 'Technical Interview Prep', 'LinkedIn Branding', 'Career Transition'];
-  } else if (fullText.includes('startup') || fullText.includes('business') || fullText.includes('revenue') || fullText.includes('investor') || fullText.includes('pitch') || fullText.includes('founder')) {
-    category = 'Business & Startups';
-    matchedSkills = ['Pitch Deck Review', 'GTM Strategy', 'Unit Economics', 'Product-Market Fit'];
-  } else if (fullText.includes('marketing') || fullText.includes('sales') || fullText.includes('ad') || fullText.includes('seo') || fullText.includes('social media') || fullText.includes('leads')) {
-    category = 'Marketing & Growth';
-    matchedSkills = ['Performance Marketing', 'Organic Growth', 'Funnel Optimization', 'B2B Outbound'];
-  } else if (fullText.includes('code') || fullText.includes('python') || fullText.includes('react') || fullText.includes('database') || fullText.includes('bug') || fullText.includes('architecture') || fullText.includes('cloud') || fullText.includes('api')) {
+  if (matchesAnyKeyword(fullText, ['code', 'python', 'react', 'node', 'database', 'mongodb', 'sql', 'bug', 'architecture', 'cloud', 'api', 'backend', 'frontend', 'server', 'scaling', 'devops'])) {
     category = 'Technology & IT';
     matchedSkills = ['System Architecture', 'Full-Stack Development', 'Cloud DevOps', 'Database Tuning'];
-  } else if (fullText.includes('product') || fullText.includes('ui') || fullText.includes('ux') || fullText.includes('design') || fullText.includes('feature') || fullText.includes('hardware')) {
+  } else if (matchesAnyKeyword(fullText, ['job', 'jobs', 'interview', 'resume', 'career', 'hiring', 'developer', 'salary'])) {
+    category = 'Career & Jobs';
+    matchedSkills = ['Resume Optimization', 'Technical Interview Prep', 'LinkedIn Branding', 'Career Transition'];
+  } else if (matchesAnyKeyword(fullText, ['startup', 'business', 'revenue', 'investor', 'pitch', 'founder'])) {
+    category = 'Business & Startups';
+    matchedSkills = ['Pitch Deck Review', 'GTM Strategy', 'Unit Economics', 'Product-Market Fit'];
+  } else if (matchesAnyKeyword(fullText, ['marketing', 'sales', 'ad', 'ads', 'advertising', 'seo', 'social media', 'leads', 'growth'])) {
+    category = 'Marketing & Growth';
+    matchedSkills = ['Performance Marketing', 'Organic Growth', 'Funnel Optimization', 'B2B Outbound'];
+  } else if (matchesAnyKeyword(fullText, ['product', 'ui', 'ux', 'design', 'feature', 'hardware'])) {
     category = 'Product & Innovation';
     matchedSkills = ['Product Design (UX/UI)', 'Feature Prioritization', 'User Research', 'Hardware Prototyping'];
-  } else if (fullText.includes('learn') || fullText.includes('course') || fullText.includes('study') || fullText.includes('college') || fullText.includes('exam')) {
+  } else if (matchesAnyKeyword(fullText, ['learn', 'course', 'study', 'college', 'exam'])) {
     category = 'Education & Learning';
     matchedSkills = ['Curriculum Design', 'Skill Roadmapping', 'Certification Mentorship'];
   }

@@ -106,8 +106,8 @@ export default function MyThoughtsView({ filterMode = 'all' }) {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 sm:pb-0 scrollbar-none">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="flex items-center flex-wrap gap-1.5 min-w-0 flex-1">
             {categories.map((cat) => (
               <button
                 key={cat}

@@ -3,24 +3,13 @@ export function isClientThought(thought, user) {
   const thoughtUserId =
     thought.clientId ||
     (typeof thought.user === 'object' ? thought.user?._id || thought.user?.id : thought.user);
-  if (thoughtUserId && user.id && thoughtUserId === user.id) return true;
-  if (
-    user.id === 'client_001' &&
-    (thoughtUserId === 'client_001' || thoughtUserId === 'user-client-1')
-  ) {
-    return true;
+  if (thoughtUserId && user.id) {
+    return thoughtUserId === user.id;
   }
   if (
     user.email &&
     (thought.clientEmail || thought.email) &&
     (thought.clientEmail || thought.email).toLowerCase() === user.email.toLowerCase()
-  ) {
-    return true;
-  }
-  if (
-    (thought.clientName || thought.name) &&
-    user.name &&
-    (thought.clientName || thought.name).trim().toLowerCase() === user.name.trim().toLowerCase()
   ) {
     return true;
   }

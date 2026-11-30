@@ -4,13 +4,13 @@ import {
   Check,
   ChevronDown,
   Copy,
-  FileText,
   Info,
   MoreVertical,
   PhoneCall,
   Video,
 } from 'lucide-react';
 import UserAvatar from '../common/UserAvatar';
+import AttachmentLink from '../common/AttachmentLink';
 import StatusBadge from '../common/StatusBadge';
 import VerifiedBadge from '../common/VerifiedBadge';
 import { CHAT_STATUS_OPTIONS, getChatStatusConfig } from '../../data/chatConstants';
@@ -288,14 +288,11 @@ export default function ChatHeader({
             <div className="pt-2 border-t border-slate-100 flex items-center gap-2 flex-wrap">
               <span className="text-[11px] font-bold text-slate-500">Attachments:</span>
               {activeThought.attachments.map((att, i) => (
-                <span
-                  key={i}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-medium"
-                >
-                  <FileText className="w-3.5 h-3.5 text-[#020617]" />
-                  <span>{att.name}</span>
-                  <span className="text-[10px] text-slate-400">({att.size || '1.2 MB'})</span>
-                </span>
+                <AttachmentLink
+                  key={att.id || i}
+                  attachment={att}
+                  className="bg-slate-50 border border-slate-200 text-slate-700 rounded-xl"
+                />
               ))}
             </div>
           )}

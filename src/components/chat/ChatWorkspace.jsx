@@ -110,7 +110,7 @@ export default function ChatWorkspace() {
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
               {activeUser?.role === 'consultant'
-                ? `You are signed in as ${activeUser?.label || activeUser?.name || 'Consultant'}. Head to Available OverThinks to accept client submissions and start consultation rooms.`
+                ? `You are signed in as ${activeUser?.name || 'Consultant'}. Head to Available OverThinks to accept client submissions and start consultation rooms.`
                 : 'Submit an OverThink to start. Once a verified consultant accepts your OverThink, your private 1-on-1 consultation chat will appear here.'}
             </p>
           </div>

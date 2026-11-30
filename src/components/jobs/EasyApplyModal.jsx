@@ -22,8 +22,8 @@ export default function EasyApplyModal({
   const [step, setStep] = useState(1);
   const [fullName, setFullName] = useState(currentUser?.name || '');
   const [email, setEmail] = useState(currentUser?.email || '');
-  const [phone, setPhone] = useState(currentUser?.mobile || '+1 (555) 234-8910');
-  const [city, setCity] = useState(currentUser?.location || 'San Francisco, CA');
+  const [phone, setPhone] = useState(currentUser?.mobile || '');
+  const [city, setCity] = useState(currentUser?.location || '');
   const [useScannedResume, setUseScannedResume] = useState(Boolean(resumeProfile));
   const [isScanningUpload, setIsScanningUpload] = useState(false);
   const [yearsExp, setYearsExp] = useState(
