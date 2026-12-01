@@ -48,7 +48,7 @@ export async function uploadAttachmentFile(file) {
     name: uploaded.name || file.name,
     size: uploaded.size || `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
     type: uploaded.type || (file.type?.startsWith('image/') ? 'image' : file.type?.startsWith('video/') ? 'video' : 'document'),
-    url: rawUrl.startsWith('/uploads/') ? `${API_BASE_URL}${rawUrl}` : rawUrl,
+    url: rawUrl.startsWith('/uploads/') && API_BASE_URL ? `${API_BASE_URL}${rawUrl}` : rawUrl,
   };
 }
 

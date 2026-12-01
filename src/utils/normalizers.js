@@ -101,7 +101,7 @@ function resolveAttachmentUrl(url) {
   if (!url || typeof url !== 'string') return '';
   const trimmed = url.trim();
   if (trimmed.startsWith('/uploads/')) {
-    return `${API_BASE_URL}${trimmed}`;
+    return API_BASE_URL ? `${API_BASE_URL}${trimmed}` : trimmed;
   }
   return trimmed;
 }
