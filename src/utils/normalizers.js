@@ -1,4 +1,4 @@
-import { API_BASE_URL } from './apiClient';
+import { resolveAssetUrl } from './apiClient';
 
 const UI_CATEGORY_LABELS = [
   'Career & Jobs',
@@ -98,12 +98,7 @@ export function doesCategoryMatchFilter(thought, selectedCategory) {
 }
 
 function resolveAttachmentUrl(url) {
-  if (!url || typeof url !== 'string') return '';
-  const trimmed = url.trim();
-  if (trimmed.startsWith('/uploads/')) {
-    return API_BASE_URL ? `${API_BASE_URL}${trimmed}` : trimmed;
-  }
-  return trimmed;
+  return resolveAssetUrl(url);
 }
 
 function normalizeAttachmentList(rawList) {
