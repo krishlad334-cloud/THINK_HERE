@@ -8,6 +8,7 @@ import {
   Video,
 } from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
+import UserAvatar from '../common/UserAvatar';
 import VerifiedBadge from '../common/VerifiedBadge';
 
 export default function ClientChatHeader({
@@ -57,10 +58,11 @@ export default function ClientChatHeader({
 
         {assignedConsName && (
           <span className="text-xs text-slate-600 font-semibold flex items-center gap-1.5 truncate">
-            <img
+            <UserAvatar
               src={assignedConsAvatar}
-              alt={assignedConsName}
-              className="w-4 h-4 rounded-full object-cover flex-shrink-0"
+              name={assignedConsName}
+              role="consultant"
+              size="xs"
             />
             <span className="truncate flex items-center gap-1">
               <span className="hidden sm:inline text-slate-400">Consultant: </span>

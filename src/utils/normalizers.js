@@ -39,7 +39,7 @@ export function mapCategoryToBackend(category) {
     c.includes('marketing') ||
     c.includes('growth') ||
     c.includes('technology') ||
-    c.includes('it')
+    /\bit\b/.test(c)
   ) {
     return 'business';
   }
@@ -143,7 +143,7 @@ export function normalizeUser(raw) {
     };
   });
 
-  const avatar = raw.avatar || raw.profileImage || null;
+  const avatar = resolveAssetUrl(raw.avatar || raw.profileImage || '') || null;
   const headline = raw.headline || raw.title || '';
 
   return {

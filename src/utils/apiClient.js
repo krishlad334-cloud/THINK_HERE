@@ -4,7 +4,9 @@ const normalizeApiBaseUrl = (rawUrl) => {
   return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
 };
 
-export const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_URL);
+export const API_BASE_URL = normalizeApiBaseUrl(
+  import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+);
 export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 export const JWT_TOKEN_KEY = 'overthink_jwt_token';
 

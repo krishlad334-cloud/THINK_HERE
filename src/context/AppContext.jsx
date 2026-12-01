@@ -1103,16 +1103,23 @@ export function AppProvider({ children }) {
   const openChatWithThought = useCallback(
     (thoughtId) => {
       setActiveChatThoughtId(thoughtId);
-      setSelectedThoughtId(null);
       const conv = (conversationsRef.current || []).find(
         (c) => c.thinkId === thoughtId
       );
       if (conv) {
+        setSelectedThoughtId(null);
         setActiveConversationId(conv.id);
         setActiveTab('messages');
       } else {
         setActiveConversationId(null);
-        setActiveTab('chat');
+        const currentRole = activeUserRef.current?.role;
+        if (currentRole === 'consultant' || currentRole === 'admin') {
+          setSelectedThoughtId(thoughtId);
+          setActiveTab('browse_thoughts');
+        } else {
+          setSelectedThoughtId(null);
+          setActiveTab('chat');
+        }
       }
     },
     []

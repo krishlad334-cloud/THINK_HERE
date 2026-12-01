@@ -73,11 +73,15 @@ export default function ConsultantAssessmentView({
     const hasPassed = correctCount >= PASSING_THRESHOLD;
 
     if (currentUser?.id && updateUserProfile) {
-      await updateUserProfile(currentUser.id, {
+      const updated = await updateUserProfile(currentUser.id, {
         assessmentPassed: hasPassed,
         isVerified: hasPassed,
         assessmentScore: `${correctCount}/${totalQuestions}`,
       });
+      if (!updated) {
+        setShowReviewModal(false);
+        return;
+      }
     }
 
     setScore(correctCount);
