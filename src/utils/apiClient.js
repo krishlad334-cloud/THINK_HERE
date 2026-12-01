@@ -10,7 +10,7 @@ export const JWT_TOKEN_KEY = 'overthink_jwt_token';
 
 const WAKEUP_NOTICE_DELAY_MS = 3500;
 const WAKEUP_RETRY_DELAY_MS = 7000;
-const REQUEST_TIMEOUT_MS = 18000;
+const REQUEST_TIMEOUT_MS = 45000;
 const WAKEUP_STATUS_CODES = new Set([502, 503, 504]);
 
 let hasBackendResponded = false;
@@ -219,7 +219,10 @@ export async function apiRequest(endpoint, options = {}) {
     try {
       payload = JSON.parse(rawText);
     } catch {
-      payload = { success: response.ok, message: rawText, data: null };
+      const fallbackMessage = WAKEUP_STATUS_CODES.has(response.status)
+        ? `OverThink backend is temporarily unavailable (HTTP ${response.status}). Please try again shortly.`
+        : `Server returned status ${response.status}.`;
+      payload = { success: response.ok, message: fallbackMessage, data: null };
     }
   }
 
