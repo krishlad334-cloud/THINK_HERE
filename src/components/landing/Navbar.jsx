@@ -18,6 +18,7 @@ export default function Navbar({
   currentUser = null,
   onGoToApp,
   onLogout,
+  reducedMotion = false,
 }) {
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -159,14 +160,16 @@ export default function Navbar({
             </button>
           )}
 
-          <button
+          <motion.button
             type="button"
+            whileHover={reducedMotion ? undefined : { scale: 1.03 }}
+            whileTap={reducedMotion ? undefined : { scale: 0.97 }}
             onClick={isAuthenticated ? onGoToApp : onStartThink}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#5EEAD4] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#0A0816] shadow-[0_0_24px_rgba(168,85,247,0.35)] transition hover:scale-[1.03] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4]"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#5EEAD4] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#0A0816] shadow-[0_0_24px_rgba(168,85,247,0.35)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4]"
           >
             <span>{isAuthenticated ? 'Open Workspace' : 'Share your thought'}</span>
             <ArrowRight className="h-3.5 w-3.5" />
-          </button>
+          </motion.button>
 
           <button
             type="button"
@@ -186,18 +189,22 @@ export default function Navbar({
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden border-t border-[#4C4585]/40 bg-[#0A0816]/95 backdrop-blur-2xl lg:hidden"
           >
             <div className="landing-container flex flex-col gap-1.5 py-4">
-              {NAV_LINKS.map((item) => (
-                <button
+              {NAV_LINKS.map((item, idx) => (
+                <motion.button
                   key={item.target}
                   type="button"
+                  initial={reducedMotion ? false : { opacity: 0, x: -12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.22, delay: idx * 0.04 }}
                   onClick={() => handleLink(item.target)}
                   className="w-full rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-[#F5F3FF] hover:bg-[#15122B]"
                 >
                   {item.label}
-                </button>
+                </motion.button>
               ))}
               <button
                 type="button"

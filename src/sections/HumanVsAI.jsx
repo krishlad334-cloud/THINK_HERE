@@ -2,6 +2,13 @@ import React, { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { Check, Cpu, Sparkles, UserCheck } from 'lucide-react';
 import TiltCard from '../components/landing/TiltCard';
+import { MotionReveal } from '../components/landing/MotionPrimitives';
+import {
+  LANDING_EASE,
+  staggerContainerVariant,
+  staggerItemVariant,
+  VIEWPORT_ONCE,
+} from '../components/landing/motionConfig';
 
 const HUMAN_POINTS = [
   'Deep empathy & context-aware judgment',
@@ -26,6 +33,7 @@ export default function HumanVsAI({ reducedMotion = false }) {
 
   const dividerScale = useTransform(scrollYProgress, [0.15, 0.55], [0.2, 1]);
   const orbY = useTransform(scrollYProgress, [0.1, 0.8], [-24, 24]);
+  const orbRotate = useTransform(scrollYProgress, [0.1, 0.85], [-45, 45]);
 
   return (
     <section
@@ -34,11 +42,8 @@ export default function HumanVsAI({ reducedMotion = false }) {
       className="relative py-14 sm:py-16 lg:py-20"
     >
       <div className="landing-container">
-        <motion.div
-          initial={reducedMotion ? false : { opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.35 }}
-          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+        <MotionReveal
+          reducedMotion={reducedMotion}
           className="mx-auto mb-10 sm:mb-12 max-w-3xl xl:max-w-4xl text-center space-y-3"
         >
           <h2 className="font-display text-3xl font-bold tracking-tight text-[#F5F3FF] sm:text-5xl xl:text-[3.25rem]">
@@ -51,10 +56,15 @@ export default function HumanVsAI({ reducedMotion = false }) {
             Use AI for instant structure, human consultants for nuanced
             decisions, or combine both in one workspace.
           </p>
-        </motion.div>
+        </MotionReveal>
 
         <div className="relative grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[1fr_auto_1fr] lg:gap-8 xl:gap-12">
-          <div>
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={VIEWPORT_ONCE}
+            transition={{ duration: 0.65, ease: LANDING_EASE }}
+          >
             <TiltCard
               reducedMotion={reducedMotion}
               glowColor="rgba(94, 234, 212, 0.25)"
@@ -79,17 +89,28 @@ export default function HumanVsAI({ reducedMotion = false }) {
                   </p>
                 </div>
 
-                <ul className="space-y-3 border-t border-[#4C4585]/40 pt-5 text-sm xl:text-base text-[#F5F3FF]">
+                <motion.ul
+                  variants={reducedMotion ? undefined : staggerContainerVariant}
+                  initial={reducedMotion ? false : 'hidden'}
+                  whileInView="visible"
+                  viewport={VIEWPORT_ONCE}
+                  custom={0.07}
+                  className="space-y-3 border-t border-[#4C4585]/40 pt-5 text-sm xl:text-base text-[#F5F3FF]"
+                >
                   {HUMAN_POINTS.map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
+                    <motion.li
+                      key={item}
+                      variants={reducedMotion ? undefined : staggerItemVariant}
+                      className="flex items-start gap-2.5"
+                    >
                       <Check className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#5EEAD4]" />
                       <span>{item}</span>
-                    </li>
+                    </motion.li>
                   ))}
-                </ul>
+                </motion.ul>
               </div>
             </TiltCard>
-          </div>
+          </motion.div>
 
           <div className="relative flex items-center justify-center min-h-[64px] lg:min-h-0 lg:w-12">
             <div className="relative flex h-14 w-full items-center justify-center lg:h-full lg:w-12">
@@ -102,7 +123,7 @@ export default function HumanVsAI({ reducedMotion = false }) {
                 className="h-0.5 w-full origin-center rounded-full bg-gradient-to-r from-[#A855F7] to-[#5EEAD4] lg:hidden"
               />
               <motion.div
-                style={reducedMotion ? {} : { y: orbY }}
+                style={reducedMotion ? {} : { y: orbY, rotate: orbRotate }}
                 className="absolute flex h-11 w-11 items-center justify-center rounded-full border border-[#5EEAD4]/60 bg-[#0A0816]/90 text-xs font-bold text-[#5EEAD4] shadow-[0_0_24px_rgba(94,234,212,0.35)]"
               >
                 +
@@ -110,7 +131,12 @@ export default function HumanVsAI({ reducedMotion = false }) {
             </div>
           </div>
 
-          <div>
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={VIEWPORT_ONCE}
+            transition={{ duration: 0.65, delay: 0.1, ease: LANDING_EASE }}
+          >
             <TiltCard
               reducedMotion={reducedMotion}
               glowColor="rgba(168, 85, 247, 0.28)"
@@ -135,17 +161,28 @@ export default function HumanVsAI({ reducedMotion = false }) {
                   </p>
                 </div>
 
-                <ul className="space-y-3 border-t border-[#4C4585]/40 pt-5 text-sm xl:text-base text-[#F5F3FF]">
+                <motion.ul
+                  variants={reducedMotion ? undefined : staggerContainerVariant}
+                  initial={reducedMotion ? false : 'hidden'}
+                  whileInView="visible"
+                  viewport={VIEWPORT_ONCE}
+                  custom={0.07}
+                  className="space-y-3 border-t border-[#4C4585]/40 pt-5 text-sm xl:text-base text-[#F5F3FF]"
+                >
                   {AI_POINTS.map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
+                    <motion.li
+                      key={item}
+                      variants={reducedMotion ? undefined : staggerItemVariant}
+                      className="flex items-start gap-2.5"
+                    >
                       <Sparkles className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#A855F7]" />
                       <span>{item}</span>
-                    </li>
+                    </motion.li>
                   ))}
-                </ul>
+                </motion.ul>
               </div>
             </TiltCard>
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>

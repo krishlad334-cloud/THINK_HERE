@@ -1,11 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useScroll, useTransform } from 'framer-motion';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import MagneticButton from '../components/landing/MagneticButton';
 import FloatingWindow from '../components/landing/FloatingWindow';
 import ThoughtChips from '../components/landing/ThoughtChips';
+import { LANDING_EASE } from '../components/landing/motionConfig';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -41,6 +42,14 @@ export default function Hero({
   const windowsRef = useRef([]);
   const targetMouseRef = useRef({ x: 0, y: 0 });
   const smoothMouseRef = useRef({ x: 0, y: 0 });
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start start', 'end start'],
+  });
+  const copyScrollY = useTransform(scrollYProgress, [0, 1], [0, -48]);
+  const copyScrollOpacity = useTransform(scrollYProgress, [0, 0.75], [1, 0.2]);
+  const scrollCueOpacity = useTransform(scrollYProgress, [0, 0.25], [1, 0]);
 
   useEffect(() => {
     if (reducedMotion) return undefined;
@@ -117,7 +126,10 @@ export default function Hero({
       className="relative flex min-h-[100dvh] flex-col justify-between pt-20 pb-6 sm:pt-24 sm:pb-8 lg:pt-24 lg:pb-7 overflow-hidden"
     >
       <div className="landing-container my-auto grid grid-cols-1 items-center gap-8 sm:gap-10 py-4 sm:py-6 lg:grid-cols-12 lg:gap-10 xl:gap-14">
-        <div className="relative z-20 space-y-5 sm:space-y-6 lg:col-span-6">
+        <motion.div
+          style={reducedMotion ? undefined : { y: copyScrollY, opacity: copyScrollOpacity }}
+          className="relative z-20 space-y-5 sm:space-y-6 lg:col-span-6 will-change-transform"
+        >
           <h1 className="font-display text-[2.15rem] font-bold leading-[1.06] tracking-tight text-[#F5F3FF] sm:text-5xl md:text-[3.5rem] lg:text-[clamp(2.85rem,4.1vw,4.85rem)]">
             {HEADLINE_WORDS.map((w, idx) => (
               <span key={w.text} className="mr-2.5 sm:mr-3 xl:mr-3.5 inline-block overflow-hidden align-bottom pb-1">
@@ -127,7 +139,7 @@ export default function Hero({
                   transition={{
                     duration: 0.68,
                     delay: 0.16 + idx * 0.08,
-                    ease: [0.22, 1, 0.36, 1],
+                    ease: LANDING_EASE,
                   }}
                   className={`inline-block ${
                     w.grad
@@ -144,7 +156,7 @@ export default function Hero({
           <motion.p
             initial={reducedMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.45 }}
+            transition={{ duration: 0.6, delay: 0.45, ease: LANDING_EASE }}
             className="max-w-xl xl:max-w-2xl text-sm leading-relaxed text-[#A9A4C8] sm:text-base md:text-lg xl:text-xl"
           >
             Share any thought, question, problem, business idea, or career
@@ -157,7 +169,7 @@ export default function Hero({
           <motion.div
             initial={reducedMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.58 }}
+            transition={{ duration: 0.6, delay: 0.58, ease: LANDING_EASE }}
             className="flex flex-wrap items-center gap-3 sm:gap-4 pt-2"
           >
             <MagneticButton
@@ -176,7 +188,7 @@ export default function Hero({
               <span>See how it works</span>
             </MagneticButton>
           </motion.div>
-        </div>
+        </motion.div>
 
         <div className="relative flex min-h-[340px] min-[420px]:min-h-[380px] sm:min-h-[440px] md:min-h-[470px] lg:col-span-6 lg:min-h-[470px] xl:min-h-[540px] 2xl:min-h-[590px] items-center justify-center overflow-visible">
           <div
@@ -205,24 +217,38 @@ export default function Hero({
               }}
               className={`pointer-events-none absolute ${win.z || 'z-10'}`}
             >
-              <FloatingWindow
-                variant={win.variant}
-                title={win.title}
-                className={win.w}
-              />
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0, scale: 0.72, y: 26 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{
+                  duration: 0.72,
+                  delay: 0.2 + idx * 0.055,
+                  ease: LANDING_EASE,
+                }}
+              >
+                <FloatingWindow
+                  variant={win.variant}
+                  title={win.title}
+                  className={win.w}
+                />
+              </motion.div>
             </div>
           ))}
         </div>
       </div>
 
-      <button
+      <motion.button
         type="button"
+        initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, delay: 0.72, ease: LANDING_EASE }}
+        style={reducedMotion ? undefined : { opacity: scrollCueOpacity }}
         onClick={() => onExplore?.('#how-it-works')}
         className="relative z-20 mx-auto mt-4 lg:mt-2 flex flex-col items-center gap-1 self-center text-[11px] font-medium uppercase tracking-[0.2em] text-[#A9A4C8] transition hover:text-[#5EEAD4]"
       >
         <span>Scroll to clear the noise</span>
         <ChevronDown className="h-4 w-4 animate-bounce text-[#5EEAD4]" />
-      </button>
+      </motion.button>
     </section>
   );
 }

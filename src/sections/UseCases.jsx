@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Briefcase, GraduationCap, Heart, HelpCircle } from 'lucide-react';
+import { MotionReveal } from '../components/landing/MotionPrimitives';
+import { LANDING_EASE, VIEWPORT_ONCE } from '../components/landing/motionConfig';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -120,7 +123,7 @@ export default function UseCases({ isMobile = false, reducedMotion = false }) {
       ref={sectionRef}
       className="relative overflow-hidden py-14 sm:py-16 lg:py-20"
     >
-      <div className="landing-container mb-8 sm:mb-10">
+      <MotionReveal reducedMotion={reducedMotion} className="landing-container mb-8 sm:mb-10">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <h2 className="font-display text-3xl font-bold tracking-tight text-[#F5F3FF] sm:text-5xl xl:text-[3.25rem]">
@@ -132,7 +135,7 @@ export default function UseCases({ isMobile = false, reducedMotion = false }) {
             real scenarios solved cleanly.
           </p>
         </div>
-      </div>
+      </MotionReveal>
 
       <div
         ref={trackRef}
@@ -149,15 +152,19 @@ export default function UseCases({ isMobile = false, reducedMotion = false }) {
           const Icon = item.icon;
           const isCurrent = idx === activeIdx;
           return (
-            <article
+            <motion.article
               key={item.category}
               onMouseEnter={() => highlightCard(idx)}
               onClick={() => highlightCard(idx)}
+              initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={VIEWPORT_ONCE}
+              transition={{ duration: 0.58, delay: idx * 0.08, ease: LANDING_EASE }}
               style={{
                 boxShadow: isCurrent ? `0 0 42px ${item.glow}26` : undefined,
                 borderColor: isCurrent ? `${item.glow}88` : undefined,
               }}
-              className={`rounded-3xl border border-[#4C4585]/50 bg-[#15122B]/70 p-6 sm:p-7 xl:p-8 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1.5 ${
+              className={`relative overflow-hidden rounded-3xl border border-[#4C4585]/50 bg-[#15122B]/70 p-6 sm:p-7 xl:p-8 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1.5 ${
                 reducedMotion
                   ? 'w-full'
                   : isMobile
@@ -165,6 +172,14 @@ export default function UseCases({ isMobile = false, reducedMotion = false }) {
                   : 'flex-shrink-0 w-[clamp(380px,30vw,640px)]'
               }`}
             >
+              {isCurrent && !reducedMotion && (
+                <motion.div
+                  layoutId="usecase-active-bar"
+                  transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+                  style={{ backgroundColor: item.glow, boxShadow: `0 0 12px ${item.glow}` }}
+                  className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full"
+                />
+              )}
               <div className="usecase-parallax-inner flex h-full flex-col justify-between space-y-6">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
@@ -195,7 +210,7 @@ export default function UseCases({ isMobile = false, reducedMotion = false }) {
                   <p className="mt-1 text-sm xl:text-base text-[#A9A4C8]">{item.outcome}</p>
                 </div>
               </div>
-            </article>
+            </motion.article>
           );
         })}
       </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useInView } from 'framer-motion';
+import { motion, useInView, useScroll, useTransform } from 'framer-motion';
 import { TYPED_THOUGHT } from '../../data/landingStorySteps';
 import MindThoughtsOverlay, { MindConnections } from './MindThoughtsOverlay';
 
@@ -45,9 +45,14 @@ export default function HumanMindStage({
   reducedMotion = false,
 }) {
   const stageRef = useRef(null);
-  const isInView = useInView(stageRef, { once: true, amount: 0.25 });
+  const isInView = useInView(stageRef, { once: true, amount: 0.15 });
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [typedCount, setTypedCount] = useState(reducedMotion ? TYPED_THOUGHT.length : 14);
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ['start end', 'end start'],
+  });
+  const stageParallaxY = useTransform(scrollYProgress, [0, 1], [16, -16]);
 
   useEffect(() => {
     if (reducedMotion || !step.isTyping || !isInView) return undefined;
@@ -139,7 +144,10 @@ export default function HumanMindStage({
         reducedMotion={reducedMotion}
       />
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center">
+      <motion.div
+        style={reducedMotion ? undefined : { y: stageParallaxY }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center will-change-transform"
+      >
         <div
           className="relative w-[220px] min-[400px]:w-[245px] sm:w-[310px] lg:w-[320px] xl:w-[375px] 2xl:w-[410px] transition-transform duration-300 ease-out"
           style={{
@@ -176,7 +184,7 @@ export default function HumanMindStage({
             />
           </motion.div>
         </div>
-      </div>
+      </motion.div>
 
       <MindThoughtsOverlay
         step={step}

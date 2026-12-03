@@ -1,5 +1,8 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { Star } from 'lucide-react';
+import { MotionReveal } from '../components/landing/MotionPrimitives';
+import { LANDING_EASE, VIEWPORT_ONCE } from '../components/landing/motionConfig';
 
 const ROW_1 = [
   {
@@ -57,7 +60,7 @@ const ROW_2 = [
 
 function Card({ item }) {
   return (
-    <div className="w-[280px] min-[400px]:w-80 sm:w-96 xl:w-[420px] flex-shrink-0 rounded-3xl border border-[#4C4585]/50 bg-[#15122B]/65 p-5 sm:p-6 backdrop-blur-xl transition-colors hover:border-[#5EEAD4]/60">
+    <div className="w-[280px] min-[400px]:w-80 sm:w-96 xl:w-[420px] flex-shrink-0 rounded-3xl border border-[#4C4585]/50 bg-[#15122B]/65 p-5 sm:p-6 backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-[#5EEAD4]/60 hover:shadow-[0_14px_34px_rgba(94,234,212,0.12)]">
       <div className="mb-3 flex items-center gap-1 text-[#FACC15]">
         {[0, 1, 2, 3, 4].map((star) => (
           <Star key={star} className="h-3.5 w-3.5 fill-current" />
@@ -72,13 +75,13 @@ function Card({ item }) {
   );
 }
 
-export default function Testimonials() {
+export default function Testimonials({ reducedMotion = false }) {
   return (
     <section
       id="testimonials"
       className="relative overflow-hidden py-14 sm:py-16 lg:py-20"
     >
-      <div className="landing-container mb-8 sm:mb-10">
+      <MotionReveal reducedMotion={reducedMotion} className="landing-container mb-8 sm:mb-10">
         <div className="mx-auto max-w-4xl text-center space-y-3">
           <h2 className="font-display text-3xl font-bold tracking-tight text-[#F5F3FF] sm:text-5xl xl:text-[3.25rem]">
             Real Breakthroughs From Thinkers
@@ -88,9 +91,15 @@ export default function Testimonials() {
             overthinking into clear next moves.
           </p>
         </div>
-      </div>
+      </MotionReveal>
 
-      <div className="relative space-y-6">
+      <motion.div
+        initial={reducedMotion ? false : { opacity: 0, y: 20 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={VIEWPORT_ONCE}
+        transition={{ duration: 0.7, ease: LANDING_EASE }}
+        className="relative space-y-6"
+      >
         <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 sm:w-16 lg:w-28 bg-gradient-to-r from-[#0A0816] to-transparent" />
         <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 sm:w-16 lg:w-28 bg-gradient-to-l from-[#0A0816] to-transparent" />
 
@@ -109,7 +118,7 @@ export default function Testimonials() {
             ))}
           </div>
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 }

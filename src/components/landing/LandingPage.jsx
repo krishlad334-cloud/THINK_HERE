@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useReducedMotion, useIsMobile } from '../../hooks/useReducedMotion';
@@ -7,6 +8,7 @@ import { useSmoothScroll } from '../../hooks/useSmoothScroll';
 import Loader from './Loader';
 import Cursor from './Cursor';
 import Navbar from './Navbar';
+import { AmbientParticles, ScrollProgressBar } from './MotionPrimitives';
 
 import Hero from '../../sections/Hero';
 import HowItWorks from '../../sections/HowItWorks';
@@ -53,6 +55,7 @@ export default function LandingPage({
       )}
 
       <Cursor disabled={isMobile || reducedMotion} />
+      <ScrollProgressBar reducedMotion={reducedMotion} />
 
       <Navbar
         onNavigate={(target) => scrollTo(target)}
@@ -62,6 +65,7 @@ export default function LandingPage({
         currentUser={currentUser}
         onGoToApp={onGoToApp}
         onLogout={onLogout}
+        reducedMotion={reducedMotion}
       />
 
       <div
@@ -69,10 +73,36 @@ export default function LandingPage({
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
       >
         <div className="landing-dot-grid absolute inset-0 opacity-70" />
-        <div className="absolute -top-44 left-[18%] h-[360px] w-[360px] sm:h-[520px] sm:w-[520px] xl:h-[42vw] xl:w-[42vw] max-h-[760px] max-w-[760px] rounded-full bg-[#A855F7]/12 blur-[140px]" />
-        <div className="absolute top-1/3 -right-24 h-[340px] w-[340px] sm:h-[480px] sm:w-[480px] xl:h-[38vw] xl:w-[38vw] max-h-[700px] max-w-[700px] rounded-full bg-[#5EEAD4]/10 blur-[140px]" />
+        <motion.div
+          animate={
+            reducedMotion
+              ? undefined
+              : {
+                  x: [0, 32, -16, 0],
+                  y: [0, -24, 18, 0],
+                  scale: [1, 1.08, 0.96, 1],
+                }
+          }
+          transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -top-44 left-[18%] h-[360px] w-[360px] sm:h-[520px] sm:w-[520px] xl:h-[42vw] xl:w-[42vw] max-h-[760px] max-w-[760px] rounded-full bg-[#A855F7]/12 blur-[140px] will-change-transform"
+        />
+        <motion.div
+          animate={
+            reducedMotion
+              ? undefined
+              : {
+                  x: [0, -28, 20, 0],
+                  y: [0, 26, -18, 0],
+                  scale: [1, 0.95, 1.08, 1],
+                }
+          }
+          transition={{ duration: 22, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute top-1/3 -right-24 h-[340px] w-[340px] sm:h-[480px] sm:w-[480px] xl:h-[38vw] xl:w-[38vw] max-h-[700px] max-w-[700px] rounded-full bg-[#5EEAD4]/10 blur-[140px] will-change-transform"
+        />
         <div className="landing-grain absolute inset-0" />
       </div>
+
+      <AmbientParticles reducedMotion={reducedMotion} />
 
       <main className="relative z-10">
         <Hero
@@ -87,7 +117,7 @@ export default function LandingPage({
         <HumanVsAI reducedMotion={reducedMotion} />
         <UseCases isMobile={isCompact} reducedMotion={reducedMotion} />
         <TwentyFourHour reducedMotion={reducedMotion} />
-        <Testimonials />
+        <Testimonials reducedMotion={reducedMotion} />
         <FinalCTA
           onStartThink={onStartThink}
           onSignIn={onSignIn}
@@ -97,7 +127,7 @@ export default function LandingPage({
         />
       </main>
 
-      <Footer onNavigate={(target) => scrollTo(target)} />
+      <Footer onNavigate={(target) => scrollTo(target)} reducedMotion={reducedMotion} />
     </div>
   );
 }

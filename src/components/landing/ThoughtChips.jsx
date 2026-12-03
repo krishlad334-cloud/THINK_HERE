@@ -19,7 +19,13 @@ export default function ThoughtChips({ reducedMotion = false }) {
   }, [reducedMotion]);
 
   return (
-    <div className="flex flex-wrap gap-2.5 pt-1" aria-label="Example thoughts shared on OverThink">
+    <motion.div
+      initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.55, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      className="flex flex-wrap gap-2.5 pt-1"
+      aria-label="Example thoughts shared on OverThink"
+    >
       {THOUGHTS.map((text, idx) => {
         const isActive = idx === activeIdx;
         return (
@@ -27,34 +33,40 @@ export default function ThoughtChips({ reducedMotion = false }) {
             key={text}
             type="button"
             onClick={() => setActiveIdx(idx)}
+            whileHover={reducedMotion ? undefined : { y: -2 }}
+            whileTap={reducedMotion ? undefined : { scale: 0.97 }}
             animate={
               reducedMotion
-                ? {}
+                ? undefined
                 : {
-                    scale: isActive ? 1.02 : 0.98,
-                    borderColor: isActive
-                      ? 'rgba(94, 234, 212, 0.7)'
-                      : 'rgba(76, 69, 133, 0.45)',
+                    scale: isActive ? 1.02 : 0.985,
                   }
             }
-            transition={{ duration: 0.35 }}
-            className={`inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 sm:px-3.5 sm:py-2 text-left text-[11px] sm:text-xs xl:text-sm font-medium backdrop-blur-md transition-colors ${
+            transition={{ duration: 0.3 }}
+            className={`relative inline-flex max-w-full items-center gap-2 overflow-hidden rounded-full border px-3 py-1.5 sm:px-3.5 sm:py-2 text-left text-[11px] sm:text-xs xl:text-sm font-medium backdrop-blur-md transition-colors ${
               isActive
-                ? 'bg-[#15122B]/85 text-[#F5F3FF] shadow-[0_0_20px_rgba(94,234,212,0.22)]'
-                : 'bg-[#15122B]/50 text-[#A9A4C8] hover:text-[#F5F3FF]'
+                ? 'border-[#5EEAD4]/70 text-[#F5F3FF] shadow-[0_0_22px_rgba(94,234,212,0.22)]'
+                : 'border-[#4C4585]/45 bg-[#15122B]/50 text-[#A9A4C8] hover:text-[#F5F3FF]'
             }`}
           >
+            {isActive && (
+              <motion.span
+                layoutId="hero-active-thought-chip"
+                transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                className="pointer-events-none absolute inset-0 rounded-full bg-[#15122B]/90"
+              />
+            )}
             <span
-              className={`h-2 w-2 shrink-0 rounded-full transition-all ${
+              className={`relative z-10 h-2 w-2 shrink-0 rounded-full transition-all ${
                 isActive
                   ? 'bg-[#5EEAD4] shadow-[0_0_10px_#5EEAD4] scale-110'
                   : 'bg-[#5EEAD4]/40'
               }`}
             />
-            <span>“{text}”</span>
+            <span className="relative z-10">“{text}”</span>
           </motion.button>
         );
       })}
-    </div>
+    </motion.div>
   );
 }
