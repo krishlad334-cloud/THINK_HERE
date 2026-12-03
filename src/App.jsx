@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppProvider } from './context/AppContext';
 import { useApp } from './context/useApp';
 import Navbar from './components/common/Navbar';
@@ -28,6 +28,70 @@ import ConsultantAssessmentView from './components/consultant/ConsultantAssessme
 
 import ChatWorkspace from './components/chat/ChatWorkspace';
 
+// Views that require a logged-in user
+const PROTECTED_VIEWS = ['app', 'consultant_test'];
+
+// Tabs each role is NOT allowed to stay on
+const CONSULTANT_ONLY_TABS = [
+  'browse_thoughts',
+  'my_consultations',
+  'profile',
+  'analytics',
+  'completed',
+];
+
+const CLIENT_ONLY_TABS = [
+  'my_thoughts',
+  'consultant_responses',
+  'ai_responses',
+  'saved_solutions',
+  'jobs',
+  'find_consultants',
+  'assessment',
+];
+
+const isStaffRole = (role) => role === 'consultant' || role === 'admin';
+
+const getHomeTab = (role) => (isStaffRole(role) ? 'browse_thoughts' : 'chat');
+
+function renderClientTab(tab) {
+  switch (tab) {
+    case 'my_thoughts':
+      return <MyThoughtsView filterMode="all" />;
+    case 'consultant_responses':
+      return <MyThoughtsView filterMode="consultant_responses" />;
+    case 'ai_responses':
+      return <MyThoughtsView filterMode="ai_responses" />;
+    case 'saved_solutions':
+      return <SavedSolutionsView />;
+    case 'jobs':
+      return <ClientJobHub />;
+    case 'find_consultants':
+      return <ClientFindConsultants />;
+    case 'settings':
+    case 'help':
+      return <ClientSettings />;
+    default:
+      return <ClientChatView />;
+  }
+}
+
+function renderConsultantTab(tab) {
+  switch (tab) {
+    case 'my_consultations':
+    case 'completed':
+      return <MyConsultations />;
+    case 'profile':
+      return <ConsultantProfileView />;
+    case 'analytics':
+      return <ConsultantAnalytics />;
+    case 'settings':
+      return <ClientSettings />;
+    default:
+      return <BrowseClientThoughts />;
+  }
+}
+
 function AppContent() {
   const {
     role,
@@ -39,6 +103,7 @@ function AppContent() {
     closeToast,
     logoutUser,
   } = useApp();
+
   const reducedMotion = useReducedMotion();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [currentView, setCurrentView] = useState('landing');
@@ -47,128 +112,82 @@ function AppContent() {
   const [isPageLoading, setIsPageLoading] = useState(false);
 
   const isConsultantUncertified =
-    isAuthenticated &&
-    role === 'consultant' &&
-    !currentUser?.assessmentPassed;
+    isAuthenticated && role === 'consultant' && !currentUser?.assessmentPassed;
+
+  // What is actually shown. Protected views are never rendered when logged out.
+  let effectiveView = currentView;
+  if (!isAuthenticated && PROTECTED_VIEWS.includes(currentView)) {
+    effectiveView = 'landing';
+  } else if (currentView === 'app' && isConsultantUncertified) {
+    effectiveView = 'consultant_test';
+  }
 
   const navigateView = (nextView, authMode) => {
     if (authMode) setAuthInitialMode(authMode);
     if (nextView === 'landing') closeToast();
+
     setIsSidebarOpen(false);
-    if (!reducedMotion) {
-      setTransitionKey((k) => k + 1);
-      setIsPageLoading(true);
-    }
+    setTransitionKey((key) => key + 1);
+    setIsPageLoading(!reducedMotion);
     setCurrentView(nextView);
-    if (typeof window !== 'undefined') {
-      window.scrollTo(0, 0);
-    }
+    window.scrollTo(0, 0);
   };
 
-  const [prevAuth, setPrevAuth] = useState(isAuthenticated);
-  const wasAuthRef = React.useRef(isAuthenticated);
+  const handleLogout = () => {
+    logoutUser();
+    navigateView('landing');
+  };
 
-  if (isAuthenticated !== prevAuth) {
-    setPrevAuth(isAuthenticated);
-    if (!isAuthenticated && (currentView === 'app' || currentView === 'consultant_test')) {
+  const handleAuthSuccess = (user, isNewRegistration) => {
+    const nextRole = user?.role || role;
+    const needsTest =
+      nextRole === 'consultant' &&
+      (isNewRegistration || !user?.assessmentPassed);
+
+    navigateView(needsTest ? 'consultant_test' : 'app');
+  };
+
+  // Reset to the landing page after logout or session expiry
+  useEffect(() => {
+    if (!isAuthenticated && PROTECTED_VIEWS.includes(currentView)) {
       setCurrentView('landing');
       setIsSidebarOpen(false);
-    }
-  }
-
-  const effectiveView =
-    !isAuthenticated && (currentView === 'app' || currentView === 'consultant_test')
-      ? 'landing'
-      : (currentView === 'app' && isConsultantUncertified ? 'consultant_test' : currentView);
-
-  React.useEffect(() => {
-    if (wasAuthRef.current && !isAuthenticated && typeof window !== 'undefined') {
       window.scrollTo(0, 0);
     }
-    wasAuthRef.current = isAuthenticated;
-  }, [isAuthenticated]);
+  }, [isAuthenticated, currentView]);
 
-  React.useEffect(() => {
+  // Keep the active tab valid for the user's role
+  useEffect(() => {
     if (!isAuthenticated) return;
-    if (role === 'client') {
-      const consultantTabs = ['browse_thoughts', 'my_consultations', 'profile', 'analytics', 'completed'];
-      if (consultantTabs.includes(activeTab)) {
-        setActiveTab('chat');
-      }
-    } else if (role === 'consultant' || role === 'admin') {
-      const clientTabs = ['my_thoughts', 'consultant_responses', 'ai_responses', 'saved_solutions', 'jobs', 'find_consultants'];
-      if (clientTabs.includes(activeTab)) {
-        setActiveTab('browse_thoughts');
-      } else if (activeTab === 'assessment') {
-        setActiveTab('browse_thoughts');
-      }
+
+    const blockedTabs = isStaffRole(role)
+      ? CLIENT_ONLY_TABS
+      : CONSULTANT_ONLY_TABS;
+
+    if (blockedTabs.includes(activeTab)) {
+      setActiveTab(getHomeTab(role));
     }
   }, [role, activeTab, isAuthenticated, setActiveTab]);
 
-  const renderCurrentView = () => {
+  const renderCurrentTab = () => {
     if (activeTab === 'landing') {
       return (
         <div className="w-full h-full overflow-y-auto">
           <LandingPage
-            skipLoader={true}
-            onSignIn={() => setActiveTab(role === 'consultant' || role === 'admin' ? 'browse_thoughts' : 'chat')}
+            skipLoader
+            onSignIn={() => setActiveTab(getHomeTab(role))}
             onStartThink={() => setActiveTab('chat')}
           />
         </div>
       );
     }
 
-    if (activeTab === 'messages') {
-      return <ChatWorkspace />;
-    }
+    if (activeTab === 'messages') return <ChatWorkspace />;
 
-    if (role === 'client') {
-      switch (activeTab) {
-        case 'chat':
-        case 'dashboard':
-          return <ClientChatView />;
-        case 'my_thoughts':
-          return <MyThoughtsView filterMode="all" />;
-        case 'consultant_responses':
-          return <MyThoughtsView filterMode="consultant_responses" />;
-        case 'ai_responses':
-          return <MyThoughtsView filterMode="ai_responses" />;
-        case 'saved_solutions':
-          return <SavedSolutionsView />;
-        case 'jobs':
-          return <ClientJobHub />;
-        case 'find_consultants':
-          return <ClientFindConsultants />;
-        case 'settings':
-        case 'help':
-          return <ClientSettings />;
-        default:
-          return <ClientChatView />;
-      }
-    }
-
-    if (role === 'consultant' || role === 'admin') {
-      switch (activeTab) {
-        case 'browse_thoughts':
-          return <BrowseClientThoughts />;
-        case 'my_consultations':
-        case 'completed':
-          return <MyConsultations />;
-        case 'profile':
-          return <ConsultantProfileView />;
-        case 'analytics':
-          return <ConsultantAnalytics />;
-        case 'settings':
-          return <ClientSettings />;
-        default:
-          return <BrowseClientThoughts />;
-      }
-    }
-
-    return <ClientChatView />;
+    return isStaffRole(role)
+      ? renderConsultantTab(activeTab)
+      : renderClientTab(activeTab);
   };
-
-  const isEdgeToEdge = activeTab === 'messages';
 
   const renderShell = () => {
     if (effectiveView === 'landing') {
@@ -177,13 +196,10 @@ function AppContent() {
           isAuthenticated={isAuthenticated}
           currentUser={currentUser}
           skipLoader={transitionKey > 0}
-          onGoToApp={() => navigateView(isConsultantUncertified ? 'consultant_test' : 'app')}
+          onGoToApp={() => navigateView('app')}
           onSignIn={() => navigateView('auth', 'login')}
           onStartThink={() => navigateView('auth', 'register')}
-          onLogout={() => {
-            logoutUser();
-            navigateView('landing');
-          }}
+          onLogout={handleLogout}
         />
       );
     }
@@ -193,17 +209,7 @@ function AppContent() {
         <AuthPage
           initialMode={authInitialMode}
           onBackToLanding={() => navigateView('landing')}
-          onSuccess={(userObj, isNewRegistration) => {
-            const nextRole = userObj?.role || role;
-            const needsTest =
-              nextRole === 'consultant' &&
-              (isNewRegistration || !userObj?.assessmentPassed);
-            if (needsTest) {
-              navigateView('consultant_test');
-            } else {
-              navigateView('app');
-            }
-          }}
+          onSuccess={handleAuthSuccess}
         />
       );
     }
@@ -220,23 +226,12 @@ function AppContent() {
       );
     }
 
-    if (!isAuthenticated) {
-      return (
-        <LandingPage
-          isAuthenticated={false}
-          currentUser={null}
-          skipLoader={transitionKey > 0}
-          onGoToApp={() => navigateView('auth', 'login')}
-          onSignIn={() => navigateView('auth', 'login')}
-          onStartThink={() => navigateView('auth', 'register')}
-        />
-      );
-    }
+    const isEdgeToEdge = activeTab === 'messages';
 
     return (
       <div className="h-screen h-[100dvh] w-full bg-[#f8fafc] flex flex-col font-sans text-slate-900 antialiased overflow-hidden">
         <Navbar
-          onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+          onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
           onGoToLanding={() => navigateView('landing')}
         />
 
@@ -253,7 +248,7 @@ function AppContent() {
                 : 'p-3.5 sm:p-6 lg:p-8 bg-slate-50/60 overflow-y-auto overflow-x-hidden'
             }`}
           >
-            {renderCurrentView()}
+            {renderCurrentTab()}
           </main>
         </div>
 
@@ -275,7 +270,9 @@ function AppContent() {
           onComplete={() => setIsPageLoading(false)}
         />
       )}
+
       {renderShell()}
+
       {effectiveView !== 'landing' && (
         <ToastContainer toast={toast} onClose={closeToast} />
       )}

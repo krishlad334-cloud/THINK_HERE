@@ -136,6 +136,7 @@ export function AppProvider({ children }) {
   const thinksRef = useRef(thinks);
   const consultantsRef = useRef(consultants);
   const activeCallRef = useRef(activeCall);
+  const sessionRef = useRef(0);
 
   useEffect(() => {
     activeUserRef.current = activeUser;
@@ -181,11 +182,13 @@ export function AppProvider({ children }) {
   const loadWorkspaceData = useCallback(
     async (userObj = activeUserRef.current, { silent = false } = {}) => {
       if (!userObj || !getAuthToken()) return;
+      const session = sessionRef.current;
       if (!silent) setIsDataLoading(true);
 
       try {
         const isQueueViewer = userObj.role === 'consultant' || userObj.role === 'admin';
         const consList = await loadConsultants();
+        if (session !== sessionRef.current) return;
         const normOpts = getNormalizeOpts(userObj, consList);
 
         const [thoughtsRes, convsRes, notifsRes, jobsRes, callsRes] = await Promise.allSettled([
@@ -197,6 +200,7 @@ export function AppProvider({ children }) {
           apiGetJobsState(),
           apiGetCalls(),
         ]);
+        if (session !== sessionRef.current) return;
 
         const fetchedConvs =
           convsRes.status === 'fulfilled' ? convsRes.value : conversationsRef.current;
@@ -230,7 +234,7 @@ export function AppProvider({ children }) {
           setCallLogs(callsRes.value || []);
         }
       } catch (err) {
-        if (!silent) {
+        if (!silent && session === sessionRef.current) {
           showToast('Sync Warning', err.message || 'Could not load latest workspace data.', 'error');
         }
       } finally {
@@ -247,26 +251,30 @@ export function AppProvider({ children }) {
       checkHealth();
       loadConsultants();
 
-      if (!getAuthToken()) {
+      try {
+        if (!getAuthToken()) return;
+        const user = await authGetCurrentUser();
+        if (cancelled) return;
+
+        if (user) {
+          setActiveUserState(user);
+          setMutedThoughtIdsState(user.mutedThoughtIds || []);
+          setSavedJobIds(user.savedJobIds || []);
+          setIsAuthenticated(true);
+          setActiveTab(redirectByRole(user.role));
+          await loadWorkspaceData(user);
+        } else {
+          setActiveUserState(null);
+          setIsAuthenticated(false);
+        }
+      } catch (err) {
+        console.warn('[AppContext] Session restore failed:', err.message);
+        if (!cancelled) {
+          showToast('Connection Problem', 'Could not restore your session. Please refresh.', 'error');
+        }
+      } finally {
         if (!cancelled) setIsAuthLoading(false);
-        return;
       }
-
-      const user = await authGetCurrentUser();
-      if (cancelled) return;
-
-      if (user) {
-        setActiveUserState(user);
-        setMutedThoughtIdsState(user.mutedThoughtIds || []);
-        setSavedJobIds(user.savedJobIds || []);
-        setIsAuthenticated(true);
-        setActiveTab(redirectByRole(user.role));
-        await loadWorkspaceData(user);
-      } else {
-        setActiveUserState(null);
-        setIsAuthenticated(false);
-      }
-      if (!cancelled) setIsAuthLoading(false);
     }
 
     bootstrap();
@@ -274,12 +282,14 @@ export function AppProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [checkHealth, loadConsultants, loadWorkspaceData]);
+  }, [checkHealth, loadConsultants, loadWorkspaceData, showToast]);
 
   const logoutUser = useCallback(() => {
+    sessionRef.current += 1;
     authLogoutUser();
     setIsAuthenticated(false);
     setActiveUserState(null);
+    setIsDataLoading(false);
     setThinksState([]);
     setConversationsState([]);
     setNotificationsState([]);
@@ -352,30 +362,40 @@ export function AppProvider({ children }) {
 
   const loginUser = useCallback(
     async (identifier, password, options = {}) => {
-      const res = await authLoginUser(identifier, password, options);
-      if (res.success && res.user) {
-        await applyAuthenticatedSession(
-          res.user,
-          'Welcome Back',
-          `Signed in successfully as ${res.user.name}.`
-        );
+      try {
+        const res = await authLoginUser(identifier, password, options);
+        if (res.success && res.user) {
+          await applyAuthenticatedSession(
+            res.user,
+            'Welcome Back',
+            `Signed in successfully as ${res.user.name}.`
+          );
+        }
+        return res;
+      } catch (err) {
+        const message = err.message || 'Could not sign in.';
+        return { success: false, error: message, message };
       }
-      return res;
     },
     [applyAuthenticatedSession]
   );
 
   const register = useCallback(
     async (userData) => {
-      const res = await authRegisterUser(userData);
-      if (res.success && res.user) {
-        await applyAuthenticatedSession(
-          res.user,
-          'Account Created!',
-          `Welcome to OverThink, ${res.user.name}!`
-        );
+      try {
+        const res = await authRegisterUser(userData);
+        if (res.success && res.user) {
+          await applyAuthenticatedSession(
+            res.user,
+            'Account Created!',
+            `Welcome to OverThink, ${res.user.name}!`
+          );
+        }
+        return res;
+      } catch (err) {
+        const message = err.message || 'Could not create account.';
+        return { success: false, error: message, message };
       }
-      return res;
     },
     [applyAuthenticatedSession]
   );
@@ -686,6 +706,7 @@ export function AppProvider({ children }) {
           responderType: user?.role === 'admin' ? 'admin' : 'consultant',
           actionChecklist: checklist,
         });
+        if (!replyRes) return null;
       }
 
       const statusRes = await updateThinkStatus(thoughtId, 'resolved', {
@@ -764,7 +785,7 @@ export function AppProvider({ children }) {
 
       const textToSend =
         finalText ||
-        (attachments.length > 0
+        (attachments?.length > 0
           ? `Shared attachment: ${attachments.map((a) => a.name).join(', ')}`
           : '');
 
@@ -856,22 +877,27 @@ export function AppProvider({ children }) {
         return;
       }
 
-      try {
-        await Promise.all(deletable.map((m) => apiDeleteMessage(conv.id, m.id)));
-        const deletedSet = new Set(deletable.map((m) => m.id));
-        setConversationsState((prev) =>
-          prev.map((c) =>
-            c.id === conv.id
-              ? {
-                  ...c,
-                  messages: (c.messages || []).filter((m) => !deletedSet.has(m.id)),
-                }
-              : c
-          )
-        );
+      const results = await Promise.allSettled(
+        deletable.map((m) => apiDeleteMessage(conv.id, m.id))
+      );
+      const deletedSet = new Set(
+        deletable.filter((_, i) => results[i].status === 'fulfilled').map((m) => m.id)
+      );
+      setConversationsState((prev) =>
+        prev.map((c) =>
+          c.id === conv.id
+            ? {
+                ...c,
+                messages: (c.messages || []).filter((m) => !deletedSet.has(m.id)),
+              }
+            : c
+        )
+      );
+
+      if (deletedSet.size === deletable.length) {
         showToast('Chat Cleared', 'Your messages were cleared from the consultation.', 'info');
-      } catch (err) {
-        showToast('Clear Failed', err.message || 'Could not clear messages.', 'error');
+      } else {
+        showToast('Clear Incomplete', 'Some messages could not be deleted.', 'error');
       }
     },
     [showToast]

@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import {
   AlertCircle,
@@ -39,49 +40,67 @@ const STEP_SUBTITLES = {
   3: 'Create a secure password to save your account.',
 };
 
-export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
+export default function RegisterForm({
+  onSuccess,
+  onSwitchToLogin,
+}) {
   const { register } = useApp();
 
   const [step, setStep] = useState(1);
   const [role, setRole] = useState('client');
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
+
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   const [error, setError] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
 
+  const clearError = () => {
+    if (error) setError('');
+  };
+
+  // STEP 1: Select Account Type
   const handleStep1Next = () => {
     setError('');
-    if (!role) {
-      setError('Please select an account type to continue.');
+
+    if (!['client', 'consultant'].includes(role)) {
+      setError('Please select a valid account type.');
       return;
     }
+
     setStep(2);
   };
 
+  // STEP 2: Validate Personal Details
   const handleStep2Next = () => {
     setError('');
+
     const cleanName = name.trim();
-    const cleanEmail = email.trim();
-    const cleanMobile = mobile.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const digitsOnly = mobile.replace(/\D/g, '');
 
     if (cleanName.length < 2) {
       setError('Please enter your full name (at least 2 characters).');
       return;
     }
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+
+    if (cleanName.length > 100) {
+      setError('Your name cannot exceed 100 characters.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       setError('Please enter a valid email address.');
       return;
     }
-    if (!cleanMobile) {
-      setError('Please enter your mobile phone number.');
-      return;
-    }
-    const digitsOnly = cleanMobile.replace(/\D/g, '');
+
     if (digitsOnly.length < 10 || digitsOnly.length > 15) {
       setError('Please enter a valid 10 to 15 digit mobile number.');
       return;
@@ -90,38 +109,63 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
     setStep(3);
   };
 
+  // STEP 3: Register Account
   const handleFinalSubmit = async (e) => {
     e.preventDefault();
+
+    if (isRegistering) return;
+
     setError('');
 
-    if (!password) {
-      setError('Please create a password for your account.');
-      return;
-    }
     if (password.length < 8) {
       setError('Password must be at least 8 characters long.');
       return;
     }
+
+    if (password.length > 128) {
+      setError('Password cannot exceed 128 characters.');
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError('Passwords do not match. Please re-enter your password.');
       return;
     }
 
-    setIsRegistering(true);
-    try {
-      const regRes = await register({
-        role,
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-        mobile: mobile.trim().replace(/\D/g, ''),
-        password,
-      });
+    const registrationData = {
+      role,
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      mobile: mobile.replace(/\D/g, ''),
+      password,
+    };
 
-      if (!regRes?.success) {
-        setError(regRes?.error || 'Registration failed. Please try again.');
-      } else if (onSuccess) {
-        onSuccess(regRes.user || { role }, true);
+    setIsRegistering(true);
+
+    try {
+      const response = await register(registrationData);
+
+      if (!response?.success) {
+        setError(
+          response?.error ||
+          response?.message ||
+          'Registration failed. Please try again.'
+        );
+        return;
       }
+
+      if (onSuccess) {
+        onSuccess(response.user || { role }, true);
+      }
+    } catch (err) {
+      console.error('Registration error:', err);
+
+      setError(
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.message ||
+        'Unable to connect to the server. Please try again.'
+      );
     } finally {
       setIsRegistering(false);
     }
@@ -129,17 +173,24 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
 
   return (
     <div className="space-y-6">
+
+      {/* Heading */}
       <div>
         <div className="flex items-center justify-between mb-1">
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             Create Account
           </h1>
+
           <span className="text-xs font-bold text-[#020617] bg-[#ecfeff] px-2.5 py-0.5 rounded-full">
             Step {step} of 3
           </span>
         </div>
-        <p className="text-xs sm:text-sm text-slate-500 mt-1">{STEP_SUBTITLES[step]}</p>
 
+        <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          {STEP_SUBTITLES[step]}
+        </p>
+
+        {/* Progress Bar */}
         <div className="grid grid-cols-3 gap-2 mt-4">
           {[1, 2, 3].map((index) => (
             <div
@@ -152,24 +203,35 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
         </div>
       </div>
 
+      {/* Error Message */}
       {error && (
-        <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200/80 text-red-700 text-xs font-medium flex items-start gap-2.5 animate-fadeIn">
+        <div
+          role="alert"
+          aria-live="polite"
+          className="p-3.5 rounded-2xl bg-red-50 border border-red-200/80 text-red-700 text-xs font-medium flex items-start gap-2.5 animate-fadeIn"
+        >
           <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+
           <span className="leading-relaxed">{error}</span>
         </div>
       )}
 
+      {/* STEP 1: ACCOUNT TYPE */}
       {step === 1 && (
         <div className="space-y-4">
           <div className="space-y-3">
             {ACCOUNT_OPTIONS.map((option) => {
               const OptionIcon = option.icon;
               const isSelected = role === option.id;
+
               return (
                 <button
                   key={option.id}
                   type="button"
-                  onClick={() => setRole(option.id)}
+                  onClick={() => {
+                    setRole(option.id);
+                    clearError();
+                  }}
                   className={`w-full p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 relative cursor-pointer ${
                     isSelected
                       ? 'border-[#020617] bg-[#020617]/5 ring-2 ring-[#020617]/20 shadow-xs'
@@ -185,14 +247,17 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
                   >
                     <OptionIcon className="w-5 h-5" />
                   </div>
+
                   <div className="flex-1 pr-6">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-slate-900">{option.title}</h3>
-                    </div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      {option.title}
+                    </h3>
+
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                       {option.description}
                     </p>
                   </div>
+
                   <div
                     className={`w-5 h-5 rounded-full border flex items-center justify-center flex-shrink-0 absolute top-4 right-4 ${
                       isSelected
@@ -200,7 +265,9 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
                         : 'border-slate-300 bg-white'
                     }`}
                   >
-                    {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                    {isSelected && (
+                      <Check className="w-3 h-3 stroke-[3]" />
+                    )}
                   </div>
                 </button>
               );
@@ -218,75 +285,104 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
         </div>
       )}
 
+      {/* STEP 2: PERSONAL DETAILS */}
       {step === 2 && (
         <div className="space-y-4">
+
+          {/* Full Name */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label
+              htmlFor="register-name"
+              className="block text-xs font-semibold text-slate-700 mb-1.5"
+            >
               Full Name *
             </label>
+
             <div className="relative">
               <input
+                id="register-name"
                 type="text"
                 autoComplete="name"
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
-                  if (error) setError('');
+                  clearError();
                 }}
                 placeholder="e.g. John Doe"
+                maxLength={100}
+                required
                 className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all shadow-2xs"
-                autoFocus
               />
+
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                 <User className="w-4 h-4" />
               </div>
             </div>
           </div>
 
+          {/* Email */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label
+              htmlFor="register-email"
+              className="block text-xs font-semibold text-slate-700 mb-1.5"
+            >
               Email Address *
             </label>
+
             <div className="relative">
               <input
+                id="register-email"
                 type="email"
                 autoComplete="email"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
-                  if (error) setError('');
+                  clearError();
                 }}
                 placeholder="name@company.com"
+                maxLength={254}
+                required
                 className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all shadow-2xs"
               />
+
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                 <Mail className="w-4 h-4" />
               </div>
             </div>
           </div>
 
+          {/* Mobile */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label
+              htmlFor="register-mobile"
+              className="block text-xs font-semibold text-slate-700 mb-1.5"
+            >
               Mobile Number *
             </label>
+
             <div className="relative">
               <input
+                id="register-mobile"
                 type="tel"
                 autoComplete="tel"
                 value={mobile}
                 onChange={(e) => {
                   setMobile(e.target.value);
-                  if (error) setError('');
+                  clearError();
                 }}
                 placeholder="10-digit mobile number"
+                maxLength={20}
+                required
                 className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all shadow-2xs"
               />
+
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                 <Phone className="w-4 h-4" />
               </div>
             </div>
           </div>
 
+          {/* Navigation */}
           <div className="flex items-center gap-3 pt-2">
             <button
               type="button"
@@ -299,6 +395,7 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
               <ArrowLeft className="w-4 h-4" />
               <span>Back</span>
             </button>
+
             <button
               type="button"
               onClick={handleStep2Next}
@@ -311,80 +408,122 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
         </div>
       )}
 
+      {/* STEP 3: PASSWORD */}
       {step === 3 && (
         <form onSubmit={handleFinalSubmit} className="space-y-4">
+
+          {/* Account Summary */}
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <span className="font-bold text-slate-900 block truncate">{name.trim()}</span>
+              <span className="font-bold text-slate-900 block truncate">
+                {name.trim()}
+              </span>
+
               <span className="text-[11px] text-slate-500 truncate block">
-                {email.trim().toLowerCase()} • {role === 'consultant' ? 'Consultant Account' : 'Client Account'}
+                {email.trim().toLowerCase()} •{' '}
+                {role === 'consultant'
+                  ? 'Consultant Account'
+                  : 'Client Account'}
               </span>
             </div>
+
             <button
               type="button"
+              disabled={isRegistering}
               onClick={() => {
                 setError('');
                 setStep(2);
               }}
-              className="text-[11px] font-bold text-[#0891b2] hover:underline flex-shrink-0 cursor-pointer"
+              className="text-[11px] font-bold text-[#0891b2] hover:underline flex-shrink-0 cursor-pointer disabled:opacity-50"
             >
               Edit Details
             </button>
           </div>
 
+          {/* Password */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label
+              htmlFor="register-password"
+              className="block text-xs font-semibold text-slate-700 mb-1.5"
+            >
               Create Password (Min 8 Characters) *
             </label>
+
             <div className="relative">
               <input
+                id="register-password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
-                  if (error) setError('');
+                  clearError();
                 }}
                 placeholder="At least 8 characters"
-                className="w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all shadow-2xs"
-                autoFocus
+                minLength={8}
+                maxLength={128}
+                required
+                disabled={isRegistering}
+                className="w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all shadow-2xs disabled:opacity-60"
               />
+
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                 <Lock className="w-4 h-4" />
               </div>
+
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                 tabIndex={-1}
               >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
               </button>
             </div>
           </div>
 
+          {/* Confirm Password */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label
+              htmlFor="register-confirm-password"
+              className="block text-xs font-semibold text-slate-700 mb-1.5"
+            >
               Confirm Password *
             </label>
+
             <div className="relative">
               <input
+                id="register-confirm-password"
                 type={showConfirmPassword ? 'text' : 'password'}
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => {
                   setConfirmPassword(e.target.value);
-                  if (error) setError('');
+                  clearError();
                 }}
                 placeholder="Re-enter your password"
-                className="w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all shadow-2xs"
+                required
+                disabled={isRegistering}
+                className="w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all shadow-2xs disabled:opacity-60"
               />
+
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                 <Lock className="w-4 h-4" />
               </div>
+
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label={
+                  showConfirmPassword
+                    ? 'Hide confirm password'
+                    : 'Show confirm password'
+                }
                 className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                 tabIndex={-1}
               >
@@ -397,22 +536,28 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
             </div>
           </div>
 
+          {/* Password Match */}
           {password && confirmPassword && (
             <div className="flex items-center gap-1.5 text-xs">
               {password === confirmPassword ? (
                 <>
                   <CheckCircle2 className="w-3.5 h-3.5 text-cyan-600" />
-                  <span className="text-cyan-700 font-medium">Passwords match</span>
+                  <span className="text-cyan-700 font-medium">
+                    Passwords match
+                  </span>
                 </>
               ) : (
                 <>
                   <AlertCircle className="w-3.5 h-3.5 text-red-500" />
-                  <span className="text-red-600 font-medium">Passwords do not match</span>
+                  <span className="text-red-600 font-medium">
+                    Passwords do not match
+                  </span>
                 </>
               )}
             </div>
           )}
 
+          {/* Navigation and Submit */}
           <div className="flex items-center gap-3 pt-2">
             <button
               type="button"
@@ -426,10 +571,11 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
               <ArrowLeft className="w-4 h-4" />
               <span>Back</span>
             </button>
+
             <button
               type="submit"
               disabled={isRegistering}
-              className="flex-1 py-3 px-4 bg-[#020617] hover:bg-[#082f49] text-white rounded-xl text-sm font-bold shadow-md shadow-[#020617]/20 transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              className="flex-1 py-3 px-4 bg-[#020617] hover:bg-[#082f49] text-white rounded-xl text-sm font-bold shadow-md shadow-[#020617]/20 transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
             >
               {isRegistering ? (
                 <>
@@ -447,12 +593,15 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }) {
         </form>
       )}
 
+      {/* Login Link */}
       <div className="text-center text-xs text-slate-500 pt-2">
         Already have an account?{' '}
+
         <button
           type="button"
           onClick={onSwitchToLogin}
-          className="text-[#020617] font-bold hover:underline cursor-pointer"
+          disabled={isRegistering}
+          className="text-[#020617] font-bold hover:underline cursor-pointer disabled:opacity-50"
         >
           Sign In
         </button>
