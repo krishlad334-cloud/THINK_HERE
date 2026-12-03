@@ -48,7 +48,7 @@ export function MindConnections({ activeStep, accent, routeChoice, isInView, red
     <svg
       aria-hidden="true"
       viewBox="0 0 760 500"
-      preserveAspectRatio="xMidYMid meet"
+      preserveAspectRatio="none"
       className="pointer-events-none absolute inset-0 z-[5] h-full w-full"
     >
       {paths.map((item, idx) => (
@@ -59,6 +59,7 @@ export function MindConnections({ activeStep, accent, routeChoice, isInView, red
             stroke={item.color || accent}
             strokeWidth={item.strong ? 5 : 3.5}
             strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
             initial={reducedMotion ? false : { opacity: 0 }}
             animate={
               isInView
@@ -74,6 +75,7 @@ export function MindConnections({ activeStep, accent, routeChoice, isInView, red
             strokeWidth={item.strong === true ? 2 : 1.45}
             strokeLinecap="round"
             strokeDasharray={item.wide ? '5 8' : '3 7'}
+            vectorEffect="non-scaling-stroke"
             initial={reducedMotion ? false : { opacity: 0, strokeDashoffset: 0 }}
             animate={
               !isInView
@@ -197,7 +199,7 @@ export default function MindThoughtsOverlay({
     <div className="pointer-events-none absolute inset-0 z-30 select-none">
       {activeStep === 0 && step.mindThoughts && (
         <>
-          <div className="absolute left-[1%] sm:left-[3%] top-[14%] sm:top-[16%] max-w-[134px] sm:max-w-[205px]">
+          <div className="absolute left-[1%] sm:left-[3%] top-[19%] sm:top-[16%] max-w-[134px] sm:max-w-[205px] xl:max-w-[235px]">
             <ThoughtBubble accent={accent} delay={0.28} floatAmp={5} floatDur={2.6} isInView={isInView} reducedMotion={reducedMotion} className="px-2.5 py-2 sm:px-4 sm:py-2.5">
               <div className="flex items-center gap-1.5 text-[10.5px] sm:text-xs font-medium text-[#F5F3FF]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#F472B6] animate-pulse flex-shrink-0" />
@@ -207,7 +209,7 @@ export default function MindThoughtsOverlay({
             <ThoughtTrail accent={accent} align="left" className="mt-1 ml-5 sm:ml-7" />
           </div>
 
-          <div className="absolute left-1/2 -translate-x-1/2 top-[0%] sm:top-[1%] max-w-[165px] sm:max-w-[235px]">
+          <div className="absolute left-1/2 -translate-x-1/2 top-[0%] sm:top-[1%] max-w-[165px] sm:max-w-[235px] xl:max-w-[260px]">
             <ThoughtBubble accent="#A855F7" delay={0.38} floatAmp={4} floatDur={3.0} isInView={isInView} reducedMotion={reducedMotion} className="px-2.5 py-1.5 sm:px-4 sm:py-2">
               <div className="text-center text-[10.5px] sm:text-xs font-medium text-[#F5F3FF]">
                 {step.mindThoughts[1].text}
@@ -216,7 +218,7 @@ export default function MindThoughtsOverlay({
             <ThoughtTrail accent="#A855F7" align="center" className="mt-1" />
           </div>
 
-          <div className="absolute right-[1%] sm:right-[3%] top-[15%] sm:top-[17%] max-w-[134px] sm:max-w-[200px]">
+          <div className="absolute right-[1%] sm:right-[3%] top-[20%] sm:top-[17%] max-w-[134px] sm:max-w-[200px] xl:max-w-[235px]">
             <ThoughtBubble accent={accent} delay={0.48} floatAmp={5} floatDur={2.8} isInView={isInView} reducedMotion={reducedMotion} className="px-2.5 py-2 sm:px-4 sm:py-2.5">
               <div className="flex items-center gap-1.5 text-[10.5px] sm:text-xs font-medium text-[#F5F3FF]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#F472B6] animate-pulse flex-shrink-0" />
@@ -230,7 +232,7 @@ export default function MindThoughtsOverlay({
 
       {activeStep === 1 && step.mindThoughts && (
         <>
-          <div className="absolute left-[1%] sm:left-[3%] top-[13%] sm:top-[15%] max-w-[140px] sm:max-w-[215px]">
+          <div className="absolute left-[1%] sm:left-[3%] top-[19%] sm:top-[15%] max-w-[140px] sm:max-w-[215px] xl:max-w-[245px]">
             <ThoughtBubble accent={accent} delay={0.28} floatAmp={5} floatDur={2.9} isInView={isInView} reducedMotion={reducedMotion} className="px-2.5 py-2 sm:px-4 sm:py-2.5">
               <div className="flex items-center gap-1.5 text-[10.5px] sm:text-xs text-[#F5F3FF]">
                 <Search className="h-3 w-3 sm:h-3.5 sm:w-3.5 flex-shrink-0 text-[#A855F7]" />
@@ -240,7 +242,7 @@ export default function MindThoughtsOverlay({
             <ThoughtTrail accent={accent} align="left" className="mt-1 ml-6 sm:ml-8" />
           </div>
 
-          <div className="absolute left-1/2 -translate-x-1/2 top-[0%] sm:top-[1%] max-w-[175px] sm:max-w-[245px]">
+          <div className="absolute left-1/2 -translate-x-1/2 top-[0%] sm:top-[1%] max-w-[175px] sm:max-w-[245px] xl:max-w-[270px]">
             <ThoughtBubble accent="#F472B6" delay={0.38} floatAmp={4} floatDur={3.2} isInView={isInView} reducedMotion={reducedMotion} className="px-2.5 py-1.5 sm:px-4 sm:py-2">
               <div className="text-center text-[10.5px] sm:text-xs text-[#F5F3FF]">
                 {step.mindThoughts[1].text}
@@ -249,7 +251,7 @@ export default function MindThoughtsOverlay({
             <ThoughtTrail accent="#F472B6" align="center" className="mt-1" />
           </div>
 
-          <div className="absolute right-[1%] sm:right-[3%] top-[14%] sm:top-[16%] max-w-[140px] sm:max-w-[215px]">
+          <div className="absolute right-[1%] sm:right-[3%] top-[20%] sm:top-[16%] max-w-[140px] sm:max-w-[215px] xl:max-w-[245px]">
             <ThoughtBubble accent={accent} delay={0.48} floatAmp={5} floatDur={3.0} isInView={isInView} reducedMotion={reducedMotion} className="px-2.5 py-2 sm:px-4 sm:py-2.5">
               <div className="text-[10.5px] sm:text-xs text-[#F5F3FF]">
                 {step.mindThoughts[2].text}
@@ -387,7 +389,7 @@ export default function MindThoughtsOverlay({
 
       {activeStep === 5 && step.checklist && (
         <>
-          <div className="absolute left-[1%] sm:left-[3%] top-[14%] sm:top-[16%] max-w-[140px] sm:max-w-[215px]">
+          <div className="absolute left-[1%] sm:left-[3%] top-[19%] sm:top-[16%] max-w-[140px] sm:max-w-[215px] xl:max-w-[245px]">
             <ThoughtBubble accent="#FACC15" delay={0.28} floatAmp={4} floatDur={3.4} isInView={isInView} reducedMotion={reducedMotion} className="px-2.5 py-2 sm:px-4 sm:py-2.5">
               <div className="flex items-center gap-1.5 text-[10.5px] sm:text-xs font-medium text-[#F5F3FF]">
                 <CheckCircle2 className="h-3.5 w-3.5 flex-shrink-0 text-[#FACC15]" />
@@ -397,7 +399,7 @@ export default function MindThoughtsOverlay({
             <ThoughtTrail accent="#FACC15" align="left" className="mt-1 ml-6 sm:ml-8" />
           </div>
 
-          <div className="absolute left-1/2 -translate-x-1/2 top-[0%] sm:top-[1%] max-w-[168px] sm:max-w-[240px]">
+          <div className="absolute left-1/2 -translate-x-1/2 top-[0%] sm:top-[1%] max-w-[168px] sm:max-w-[240px] xl:max-w-[265px]">
             <ThoughtBubble accent="#5EEAD4" delay={0.38} floatAmp={4} floatDur={3.8} isInView={isInView} reducedMotion={reducedMotion} className="px-2.5 py-1.5 sm:px-4 sm:py-2">
               <div className="flex items-center justify-center gap-1.5 text-[10.5px] sm:text-xs font-semibold text-[#F5F3FF]">
                 <CheckCircle2 className="h-3.5 w-3.5 flex-shrink-0 text-[#5EEAD4]" />
@@ -407,7 +409,7 @@ export default function MindThoughtsOverlay({
             <ThoughtTrail accent="#5EEAD4" align="center" className="mt-1" />
           </div>
 
-          <div className="absolute right-[1%] sm:right-[3%] top-[14%] sm:top-[16%] max-w-[140px] sm:max-w-[215px]">
+          <div className="absolute right-[1%] sm:right-[3%] top-[19%] sm:top-[16%] max-w-[140px] sm:max-w-[215px] xl:max-w-[245px]">
             <ThoughtBubble accent="#FACC15" delay={0.48} floatAmp={4} floatDur={3.5} isInView={isInView} reducedMotion={reducedMotion} className="px-2.5 py-2 sm:px-4 sm:py-2.5">
               <div className="flex items-center gap-1.5 text-[10.5px] sm:text-xs font-medium text-[#F5F3FF]">
                 <CheckCircle2 className="h-3.5 w-3.5 flex-shrink-0 text-[#FACC15]" />

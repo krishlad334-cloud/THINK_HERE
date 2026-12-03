@@ -41,9 +41,9 @@ export default function Footer({ onNavigate }) {
   return (
     <footer
       id="footer"
-      className="relative z-10 border-t border-[#4C4585]/40 bg-[#0A0816]/95 py-10 px-5 sm:px-8 lg:px-12"
+      className="relative z-10 border-t border-[#4C4585]/40 bg-[#0A0816]/95 py-10"
     >
-      <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-between gap-6 md:flex-row">
+      <div className="landing-container flex flex-col items-center justify-between gap-6 md:flex-row">
         <button
           type="button"
           onClick={() => onNavigate?.('#hero')}
@@ -55,7 +55,7 @@ export default function Footer({ onNavigate }) {
 
         <nav
           aria-label="Footer"
-          className="flex flex-wrap items-center justify-center gap-6 text-xs text-[#A9A4C8]"
+          className="flex flex-wrap items-center justify-center gap-5 sm:gap-6 text-xs sm:text-sm text-[#A9A4C8]"
         >
           <button type="button" onClick={() => onNavigate?.('#how-it-works')} className="hover:text-[#F5F3FF]">
             How it works
@@ -93,46 +93,48 @@ export default function Footer({ onNavigate }) {
         </div>
       </div>
 
-      <div className="mx-auto mt-6 max-w-[1400px] border-t border-[#4C4585]/25 pt-5 flex flex-col items-center justify-between gap-4 sm:flex-row">
-        <div className="text-xs text-[#A9A4C8]">
-          &copy; {CURRENT_YEAR} OverThink Platform. Developed by{' '}
-          <span className="font-bold text-[#F5F3FF]">Krish Lad</span>.
-        </div>
-
-        <form onSubmit={handleSubscribe} className="w-full sm:w-auto flex flex-col items-center sm:items-end gap-1.5">
-          <div className="flex w-full sm:w-auto items-center gap-2">
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (status) setStatus(null);
-              }}
-              placeholder="Subscribe for clarity updates..."
-              aria-label="Newsletter email address"
-              className="w-full sm:w-64 rounded-xl border border-[#4C4585]/60 bg-[#15122B]/80 px-3.5 py-2 text-xs text-[#F5F3FF] placeholder:text-[#A9A4C8]/70 focus:border-[#5EEAD4] focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#5EEAD4] px-3.5 py-2 text-xs font-bold text-[#0A0816] transition hover:opacity-95 disabled:opacity-60 cursor-pointer flex-shrink-0"
-            >
-              <span>{isSubmitting ? 'Joining...' : 'Subscribe'}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+      <div className="landing-container mt-6">
+        <div className="border-t border-[#4C4585]/25 pt-5 flex flex-col items-center justify-between gap-4 sm:flex-row">
+          <div className="text-xs sm:text-sm text-[#A9A4C8] text-center sm:text-left">
+            &copy; {CURRENT_YEAR} OverThink Platform. Developed by{' '}
+            <span className="font-bold text-[#F5F3FF]">Krish Lad</span>.
           </div>
-          {status && (
-            <p
-              className={`text-[11px] flex items-center gap-1 ${
-                status.type === 'error' ? 'text-rose-300' : 'text-[#5EEAD4]'
-              }`}
-            >
-              {status.type === 'success' && <CheckCircle2 className="h-3 w-3" />}
-              <span>{status.text}</span>
-            </p>
-          )}
-        </form>
+
+          <form onSubmit={handleSubscribe} className="w-full sm:w-auto flex flex-col items-center sm:items-end gap-1.5">
+            <div className="flex w-full sm:w-auto items-center gap-2">
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (status) setStatus(null);
+                }}
+                placeholder="Subscribe for clarity updates..."
+                aria-label="Newsletter email address"
+                className="min-w-0 flex-1 sm:w-64 md:w-72 rounded-xl border border-[#4C4585]/60 bg-[#15122B]/80 px-3.5 py-2 text-xs text-[#F5F3FF] placeholder:text-[#A9A4C8]/70 focus:border-[#5EEAD4] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#5EEAD4] px-3.5 py-2 text-xs font-bold text-[#0A0816] transition hover:opacity-95 disabled:opacity-60 cursor-pointer flex-shrink-0"
+              >
+                <span>{isSubmitting ? 'Joining...' : 'Subscribe'}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {status && (
+              <p
+                className={`text-[11px] flex items-center gap-1 ${
+                  status.type === 'error' ? 'text-rose-300' : 'text-[#5EEAD4]'
+                }`}
+              >
+                {status.type === 'success' && <CheckCircle2 className="h-3 w-3" />}
+                <span>{status.text}</span>
+              </p>
+            )}
+          </form>
+        </div>
       </div>
     </footer>
   );

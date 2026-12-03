@@ -69,8 +69,8 @@ export default function LandingPage({
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
       >
         <div className="landing-dot-grid absolute inset-0 opacity-70" />
-        <div className="absolute -top-44 left-1/4 h-[580px] w-[580px] rounded-full bg-[#A855F7]/12 blur-[140px]" />
-        <div className="absolute top-1/3 -right-32 h-[520px] w-[520px] rounded-full bg-[#5EEAD4]/10 blur-[140px]" />
+        <div className="absolute -top-44 left-[18%] h-[360px] w-[360px] sm:h-[520px] sm:w-[520px] xl:h-[42vw] xl:w-[42vw] max-h-[760px] max-w-[760px] rounded-full bg-[#A855F7]/12 blur-[140px]" />
+        <div className="absolute top-1/3 -right-24 h-[340px] w-[340px] sm:h-[480px] sm:w-[480px] xl:h-[38vw] xl:w-[38vw] max-h-[700px] max-w-[700px] rounded-full bg-[#5EEAD4]/10 blur-[140px]" />
         <div className="landing-grain absolute inset-0" />
       </div>
 

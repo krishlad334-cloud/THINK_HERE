@@ -1,12 +1,13 @@
 const normalizeApiBaseUrl = (rawUrl) => {
-  const trimmed = String(rawUrl || '').trim().replace(/\/+$/, '');
+  const trimmed = String(rawUrl || '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/\/+$/, '');
   if (!trimmed) return '';
   return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
 };
 
-const DEFAULT_API_URL = import.meta.env.PROD
-  ? 'https://think-backend-2ren.onrender.com/api'
-  : 'http://localhost:5000/api';
+const DEFAULT_API_URL = 'https://think-backend-2ren.onrender.com';
 
 export const API_BASE_URL = normalizeApiBaseUrl(
   import.meta.env.VITE_API_URL || DEFAULT_API_URL
@@ -34,6 +35,9 @@ export function resolveAssetUrl(pathOrUrl = '') {
   }
   if (trimmed.startsWith('/uploads/')) {
     return API_BASE_URL ? `${API_BASE_URL}${trimmed}` : trimmed;
+  }
+  if (trimmed.startsWith('uploads/')) {
+    return API_BASE_URL ? `${API_BASE_URL}/${trimmed}` : `/${trimmed}`;
   }
   return trimmed;
 }

@@ -97,6 +97,16 @@
   background-size: 28px 28px;
 }
 
+@layer components {
+  .landing-container {
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: clamp(1rem, 3.2vw, 5.5rem);
+    padding-right: clamp(1rem, 3.2vw, 5.5rem);
+  }
+}
+
 .gradient-border-brand {
   position: relative;
 }

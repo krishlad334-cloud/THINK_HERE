@@ -53,6 +53,14 @@ export default function Navbar({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const handleLink = (target) => {
     setMobileOpen(false);
     setActiveTarget(target);
@@ -70,24 +78,27 @@ export default function Navbar({
           : 'border-[#4C4585]/20 bg-[#0A0816]/45 backdrop-blur-md'
       }`}
     >
-      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-6 px-5 py-3.5 sm:px-8 lg:px-12">
+      <div className="landing-container flex items-center justify-between gap-3 sm:gap-6 py-3 sm:py-3.5">
         <button
           type="button"
           onClick={() => handleLink('#hero')}
-          className="rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4]"
+          className="min-w-0 shrink-0 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4]"
           aria-label="OverThink Home"
         >
           <div className="hidden sm:block">
             <Logo size="md" showTagline={true} dark={true} />
           </div>
-          <div className="sm:hidden">
+          <div className="hidden min-[420px]:block sm:hidden">
             <Logo size="sm" showTagline={true} dark={true} />
+          </div>
+          <div className="min-[420px]:hidden">
+            <Logo size="sm" showTagline={false} dark={true} />
           </div>
         </button>
 
         <nav
           aria-label="Primary"
-          className="hidden lg:flex items-center gap-7"
+          className="hidden lg:flex items-center gap-7 xl:gap-9 2xl:gap-11"
         >
           {NAV_LINKS.map((item) => {
             const isActive = activeTarget === item.target;
@@ -175,9 +186,9 @@ export default function Navbar({
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden border-t border-[#4C4585]/40 bg-[#0A0816]/95 px-4 py-4 backdrop-blur-2xl lg:hidden"
+            className="overflow-hidden border-t border-[#4C4585]/40 bg-[#0A0816]/95 backdrop-blur-2xl lg:hidden"
           >
-            <div className="flex flex-col gap-1.5">
+            <div className="landing-container flex flex-col gap-1.5 py-4">
               {NAV_LINKS.map((item) => (
                 <button
                   key={item.target}

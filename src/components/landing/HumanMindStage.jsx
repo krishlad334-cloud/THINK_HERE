@@ -80,7 +80,7 @@ export default function HumanMindStage({
       ref={stageRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="relative mx-auto h-[340px] w-full max-w-[760px] sm:h-[440px] lg:h-[500px]"
+      className="relative mx-auto h-[380px] w-full max-w-[780px] lg:max-w-[920px] xl:max-w-[1000px] sm:h-[450px] lg:h-[470px] xl:h-[530px] 2xl:h-[570px]"
     >
       <div
         aria-hidden="true"
@@ -141,7 +141,7 @@ export default function HumanMindStage({
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center">
         <div
-          className="relative w-[240px] sm:w-[320px] lg:w-[380px] transition-transform duration-300 ease-out"
+          className="relative w-[220px] min-[400px]:w-[245px] sm:w-[310px] lg:w-[320px] xl:w-[375px] 2xl:w-[410px] transition-transform duration-300 ease-out"
           style={{
             transform: `perspective(1000px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
             maskImage: 'linear-gradient(to bottom, black 0%, black 85%, transparent 100%)',

@@ -18,15 +18,15 @@ const HEADLINE_WORDS = [
 ];
 
 const CHAOTIC_WINDOWS = [
-  { id: 'w1', variant: 'article', title: 'startup-advice.blog', x: '2%', y: '6%', mx: '1%', my: '4%', w: 'w-32 sm:w-44 lg:w-48', rot: -6, depth: 1.2, z: 'z-10' },
-  { id: 'w2', variant: 'analytics', title: 'metrics-overload.io', x: '46%', y: '4%', mx: '54%', my: '4%', w: 'w-32 sm:w-44 lg:w-48', rot: 5, depth: 1.0, z: 'z-0' },
-  { id: 'w3', variant: 'video', title: '10x-founder-talk.mp4', x: '24%', y: '30%', mx: '26%', my: '27%', w: 'w-36 sm:w-48 lg:w-52', rot: -2, depth: 1.5, z: 'z-20' },
-  { id: 'w4', variant: 'grid', title: 'competitor-research', x: '54%', y: '48%', mx: '52%', my: '52%', w: 'w-32 sm:w-44 lg:w-48', rot: 6, depth: 1.3, z: 'z-10' },
-  { id: 'w5', variant: 'article', title: 'reddit-thread-492', x: '0%', y: '44%', mx: '0%', my: '39%', w: 'w-32 sm:w-40 lg:w-44', rot: 7, depth: 1.35, z: 'z-10' },
-  { id: 'w6', variant: 'analytics', title: 'pricing-calculator', x: '12%', y: '64%', mx: '6%', my: '66%', w: 'w-32 sm:w-44 lg:w-48', rot: -5, depth: 1.15, z: 'z-20' },
-  { id: 'w7', variant: 'sticky', title: '', x: '56%', y: '74%', mx: '52%', my: '78%', w: '!w-28 sm:!w-36', rot: -7, depth: 1.65, z: 'z-20' },
-  { id: 'w8', variant: 'papers', title: '', x: '30%', y: '4%', mx: '31%', my: '0%', w: '!w-28 sm:!w-36', rot: 7, depth: 1.45, z: 'z-10' },
-  { id: 'w9', variant: 'camera', title: '', x: '62%', y: '28%', mx: '58%', my: '29%', w: 'scale-90 sm:scale-100', rot: -4, depth: 1.75, z: 'z-30' },
+  { id: 'w1', variant: 'article', title: 'startup-advice.blog', x: '1%', y: '6%', mx: '1%', my: '4%', w: 'w-28 min-[400px]:w-32 sm:w-44 lg:w-40 xl:w-48 2xl:w-56', rot: -6, depth: 1.2, z: 'z-10' },
+  { id: 'w2', variant: 'analytics', title: 'metrics-overload.io', r: '1%', y: '4%', mr: '1%', my: '4%', w: 'w-28 min-[400px]:w-32 sm:w-44 lg:w-40 xl:w-48 2xl:w-56', rot: 5, depth: 1.0, z: 'z-0' },
+  { id: 'w3', variant: 'video', title: '10x-founder-talk.mp4', x: '27%', y: '30%', mx: '26%', my: '27%', w: 'w-32 min-[400px]:w-36 sm:w-48 lg:w-44 xl:w-52 2xl:w-60', rot: -2, depth: 1.5, z: 'z-20' },
+  { id: 'w4', variant: 'grid', title: 'competitor-research', r: '2%', y: '47%', mr: '1%', my: '51%', w: 'w-28 min-[400px]:w-32 sm:w-44 lg:w-40 xl:w-48 2xl:w-56', rot: 6, depth: 1.3, z: 'z-10' },
+  { id: 'w5', variant: 'article', title: 'reddit-thread-492', x: '0%', y: '42%', mx: '0%', my: '38%', w: 'w-28 min-[400px]:w-32 sm:w-40 lg:w-40 xl:w-44 2xl:w-52', rot: 7, depth: 1.35, z: 'z-10' },
+  { id: 'w6', variant: 'analytics', title: 'pricing-calculator', x: '14%', y: '65%', mx: '8%', my: '65%', w: 'w-28 min-[400px]:w-32 sm:w-44 lg:w-40 xl:w-48 2xl:w-56', rot: -5, depth: 1.15, z: 'z-20' },
+  { id: 'w7', variant: 'sticky', title: '', r: '6%', y: '75%', mr: '4%', my: '77%', w: '!w-24 min-[400px]:!w-28 sm:!w-36 xl:!w-40 2xl:!w-44', rot: -7, depth: 1.65, z: 'z-20' },
+  { id: 'w8', variant: 'papers', title: '', x: '34%', y: '2%', mx: '33%', my: '0%', w: '!w-24 min-[400px]:!w-28 sm:!w-36 xl:!w-40 2xl:!w-44', rot: 7, depth: 1.45, z: 'z-10' },
+  { id: 'w9', variant: 'camera', title: '', r: '0%', y: '30%', mr: '0%', my: '29%', w: 'scale-90 sm:scale-100 xl:scale-110', rot: -4, depth: 1.75, z: 'z-30' },
 ];
 
 export default function Hero({
@@ -114,13 +114,13 @@ export default function Hero({
     <section
       id="hero"
       ref={sectionRef}
-      className="relative flex min-h-[88vh] lg:min-h-screen flex-col justify-center pt-24 pb-12 sm:pt-28 sm:pb-16 overflow-hidden"
+      className="relative flex min-h-[100dvh] flex-col justify-between pt-20 pb-6 sm:pt-24 sm:pb-8 lg:pt-24 lg:pb-7 overflow-hidden"
     >
-      <div className="mx-auto grid w-full max-w-[1400px] grid-cols-1 items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-12 lg:px-12">
-        <div className="relative z-20 space-y-6 lg:col-span-6">
-          <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight text-[#F5F3FF] sm:text-6xl xl:text-[4rem]">
+      <div className="landing-container my-auto grid grid-cols-1 items-center gap-8 sm:gap-10 py-4 sm:py-6 lg:grid-cols-12 lg:gap-10 xl:gap-14">
+        <div className="relative z-20 space-y-5 sm:space-y-6 lg:col-span-6">
+          <h1 className="font-display text-[2.15rem] font-bold leading-[1.06] tracking-tight text-[#F5F3FF] sm:text-5xl md:text-[3.5rem] lg:text-[clamp(2.85rem,4.1vw,4.85rem)]">
             {HEADLINE_WORDS.map((w, idx) => (
-              <span key={w.text} className="mr-3 inline-block overflow-hidden align-bottom pb-1">
+              <span key={w.text} className="mr-2.5 sm:mr-3 xl:mr-3.5 inline-block overflow-hidden align-bottom pb-1">
                 <motion.span
                   initial={reducedMotion ? false : { y: '115%', opacity: 0 }}
                   animate={{ y: '0%', opacity: 1 }}
@@ -145,7 +145,7 @@ export default function Hero({
             initial={reducedMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.45 }}
-            className="max-w-xl text-base leading-relaxed text-[#A9A4C8] sm:text-lg"
+            className="max-w-xl xl:max-w-2xl text-sm leading-relaxed text-[#A9A4C8] sm:text-base md:text-lg xl:text-xl"
           >
             Share any thought, question, problem, business idea, or career
             challenge—and get clear, meaningful solutions from vetted human
@@ -158,7 +158,7 @@ export default function Hero({
             initial={reducedMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.58 }}
-            className="flex flex-wrap items-center gap-4 pt-2"
+            className="flex flex-wrap items-center gap-3 sm:gap-4 pt-2"
           >
             <MagneticButton
               reducedMotion={reducedMotion}
@@ -178,14 +178,14 @@ export default function Hero({
           </motion.div>
         </div>
 
-        <div className="relative flex min-h-[380px] sm:min-h-[440px] lg:col-span-6 lg:min-h-[500px] items-center justify-center overflow-visible">
+        <div className="relative flex min-h-[340px] min-[420px]:min-h-[380px] sm:min-h-[440px] md:min-h-[470px] lg:col-span-6 lg:min-h-[470px] xl:min-h-[540px] 2xl:min-h-[590px] items-center justify-center overflow-visible">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0"
           >
-            <div className="absolute left-10 top-10 h-32 w-32 rounded-full bg-[#A855F7]/25 blur-2xl animate-float-slow" />
-            <div className="absolute right-10 bottom-14 h-36 w-36 rounded-full bg-[#5EEAD4]/22 blur-2xl animate-float-slow" />
-            <div className="absolute left-1/2 top-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-radial from-[#A855F7]/28 via-[#5EEAD4]/14 to-transparent blur-2xl" />
+            <div className="absolute left-10 top-10 h-32 w-32 xl:h-44 xl:w-44 rounded-full bg-[#A855F7]/25 blur-2xl animate-float-slow" />
+            <div className="absolute right-10 bottom-14 h-36 w-36 xl:h-48 xl:w-48 rounded-full bg-[#5EEAD4]/22 blur-2xl animate-float-slow" />
+            <div className="absolute left-1/2 top-1/2 h-56 w-56 xl:h-72 xl:w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-radial from-[#A855F7]/28 via-[#5EEAD4]/14 to-transparent blur-2xl" />
           </div>
 
           {visibleWindows.map((win, idx) => (
@@ -198,6 +198,7 @@ export default function Hero({
               data-rot={win.rot}
               style={{
                 left: isMobile ? win.mx : win.x,
+                right: isMobile ? win.mr : win.r,
                 top: isMobile ? win.my : win.y,
                 transform: `rotate(${win.rot}deg)`,
                 willChange: 'transform',
@@ -217,7 +218,7 @@ export default function Hero({
       <button
         type="button"
         onClick={() => onExplore?.('#how-it-works')}
-        className="mt-6 lg:mt-0 lg:absolute lg:bottom-5 lg:left-1/2 z-20 lg:-translate-x-1/2 flex flex-col items-center gap-1 self-center text-[11px] font-medium uppercase tracking-[0.2em] text-[#A9A4C8] transition hover:text-[#5EEAD4]"
+        className="relative z-20 mx-auto mt-4 lg:mt-2 flex flex-col items-center gap-1 self-center text-[11px] font-medium uppercase tracking-[0.2em] text-[#A9A4C8] transition hover:text-[#5EEAD4]"
       >
         <span>Scroll to clear the noise</span>
         <ChevronDown className="h-4 w-4 animate-bounce text-[#5EEAD4]" />

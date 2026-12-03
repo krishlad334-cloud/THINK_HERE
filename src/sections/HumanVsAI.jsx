@@ -33,32 +33,32 @@ export default function HumanVsAI({ reducedMotion = false }) {
       ref={containerRef}
       className="relative py-14 sm:py-16 lg:py-20"
     >
-      <div className="mx-auto max-w-[1400px] px-5 sm:px-8 lg:px-12">
+      <div className="landing-container">
         <motion.div
           initial={reducedMotion ? false : { opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.35 }}
           transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-          className="mx-auto mb-10 sm:mb-12 max-w-3xl text-center space-y-3"
+          className="mx-auto mb-10 sm:mb-12 max-w-3xl xl:max-w-4xl text-center space-y-3"
         >
-          <h2 className="font-display text-3xl font-bold tracking-tight text-[#F5F3FF] sm:text-5xl">
+          <h2 className="font-display text-3xl font-bold tracking-tight text-[#F5F3FF] sm:text-5xl xl:text-[3.25rem]">
             Human Empathy Meets{' '}
             <span className="bg-gradient-to-r from-[#A855F7] to-[#5EEAD4] bg-clip-text text-transparent">
               24/7 AI Speed
             </span>
           </h2>
-          <p className="text-sm text-[#A9A4C8] sm:text-base">
+          <p className="text-sm text-[#A9A4C8] sm:text-base xl:text-lg">
             Use AI for instant structure, human consultants for nuanced
             decisions, or combine both in one workspace.
           </p>
         </motion.div>
 
-        <div className="relative grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-5">
+        <div className="relative grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[1fr_auto_1fr] lg:gap-8 xl:gap-12">
+          <div>
             <TiltCard
               reducedMotion={reducedMotion}
               glowColor="rgba(94, 234, 212, 0.25)"
-              className="h-full p-7 sm:p-9"
+              className="h-full p-6 sm:p-8 lg:p-9 xl:p-11"
             >
               <div className="flex h-full flex-col justify-between space-y-6">
                 <div className="space-y-4">
@@ -69,17 +69,17 @@ export default function HumanVsAI({ reducedMotion = false }) {
                     <span className="text-xs font-semibold uppercase tracking-wider text-[#5EEAD4]">
                       Empathy &amp; Experience
                     </span>
-                    <h3 className="mt-1 font-display text-2xl font-bold text-[#F5F3FF]">
+                    <h3 className="mt-1 font-display text-2xl xl:text-3xl font-bold text-[#F5F3FF]">
                       Human Consultants
                     </h3>
                   </div>
-                  <p className="text-sm leading-relaxed text-[#A9A4C8]">
+                  <p className="text-sm xl:text-base leading-relaxed text-[#A9A4C8]">
                     Seasoned founders, principal engineers, and career mentors
                     who bring lived judgment to high-stakes crossroads.
                   </p>
                 </div>
 
-                <ul className="space-y-3 border-t border-[#4C4585]/40 pt-5 text-sm text-[#F5F3FF]">
+                <ul className="space-y-3 border-t border-[#4C4585]/40 pt-5 text-sm xl:text-base text-[#F5F3FF]">
                   {HUMAN_POINTS.map((item) => (
                     <li key={item} className="flex items-start gap-2.5">
                       <Check className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#5EEAD4]" />
@@ -91,8 +91,8 @@ export default function HumanVsAI({ reducedMotion = false }) {
             </TiltCard>
           </div>
 
-          <div className="relative flex items-center justify-center lg:col-span-2 min-h-[80px]">
-            <div className="relative flex h-16 w-full items-center justify-center lg:h-full lg:w-12">
+          <div className="relative flex items-center justify-center min-h-[64px] lg:min-h-0 lg:w-12">
+            <div className="relative flex h-14 w-full items-center justify-center lg:h-full lg:w-12">
               <motion.div
                 style={reducedMotion ? {} : { scaleY: dividerScale }}
                 className="hidden h-full w-0.5 origin-center rounded-full bg-gradient-to-b from-[#A855F7]/30 via-[#5EEAD4]/70 to-[#A855F7]/30 lg:block"
@@ -110,11 +110,11 @@ export default function HumanVsAI({ reducedMotion = false }) {
             </div>
           </div>
 
-          <div className="lg:col-span-5">
+          <div>
             <TiltCard
               reducedMotion={reducedMotion}
               glowColor="rgba(168, 85, 247, 0.28)"
-              className="h-full p-7 sm:p-9"
+              className="h-full p-6 sm:p-8 lg:p-9 xl:p-11"
             >
               <div className="flex h-full flex-col justify-between space-y-6">
                 <div className="space-y-4">
@@ -125,17 +125,17 @@ export default function HumanVsAI({ reducedMotion = false }) {
                     <span className="text-xs font-semibold uppercase tracking-wider text-[#A855F7]">
                       Speed &amp; 24/7 Availability
                     </span>
-                    <h3 className="mt-1 font-display text-2xl font-bold text-[#F5F3FF]">
+                    <h3 className="mt-1 font-display text-2xl xl:text-3xl font-bold text-[#F5F3FF]">
                       AI Solutions
                     </h3>
                   </div>
-                  <p className="text-sm leading-relaxed text-[#A9A4C8]">
+                  <p className="text-sm xl:text-base leading-relaxed text-[#A9A4C8]">
                     Always-on structured reasoning that untangles scattered
                     notes into clear options whenever inspiration strikes.
                   </p>
                 </div>
 
-                <ul className="space-y-3 border-t border-[#4C4585]/40 pt-5 text-sm text-[#F5F3FF]">
+                <ul className="space-y-3 border-t border-[#4C4585]/40 pt-5 text-sm xl:text-base text-[#F5F3FF]">
                   {AI_POINTS.map((item) => (
                     <li key={item} className="flex items-start gap-2.5">
                       <Sparkles className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#A855F7]" />

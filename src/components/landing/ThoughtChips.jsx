@@ -38,14 +38,14 @@ export default function ThoughtChips({ reducedMotion = false }) {
                   }
             }
             transition={{ duration: 0.35 }}
-            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-medium backdrop-blur-md transition-colors ${
+            className={`inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 sm:px-3.5 sm:py-2 text-left text-[11px] sm:text-xs xl:text-sm font-medium backdrop-blur-md transition-colors ${
               isActive
                 ? 'bg-[#15122B]/85 text-[#F5F3FF] shadow-[0_0_20px_rgba(94,234,212,0.22)]'
                 : 'bg-[#15122B]/50 text-[#A9A4C8] hover:text-[#F5F3FF]'
             }`}
           >
             <span
-              className={`h-2 w-2 rounded-full transition-all ${
+              className={`h-2 w-2 shrink-0 rounded-full transition-all ${
                 isActive
                   ? 'bg-[#5EEAD4] shadow-[0_0_10px_#5EEAD4] scale-110'
                   : 'bg-[#5EEAD4]/40'

@@ -64,9 +64,9 @@ export default function TwentyFourHour({ reducedMotion = false }) {
 
   return (
     <section id="promise-24h" ref={sectionRef} className="relative py-14 sm:py-16 lg:py-20">
-      <div className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-12 px-5 sm:px-8 lg:grid-cols-12 lg:px-12">
+      <div className="landing-container grid grid-cols-1 items-center gap-10 sm:gap-12 lg:grid-cols-12 xl:gap-16">
         <div className="flex justify-center lg:col-span-5">
-          <div className="relative flex h-64 w-64 sm:h-72 sm:w-72 items-center justify-center rounded-full border border-[#4C4585]/60 bg-[#15122B]/70 shadow-[0_0_80px_rgba(250,204,21,0.16)] backdrop-blur-xl">
+          <div className="relative flex h-56 w-56 min-[400px]:h-64 min-[400px]:w-64 sm:h-72 sm:w-72 xl:h-80 xl:w-80 2xl:h-96 2xl:w-96 items-center justify-center rounded-full border border-[#4C4585]/60 bg-[#15122B]/70 shadow-[0_0_80px_rgba(250,204,21,0.16)] backdrop-blur-xl">
             <svg className="h-full w-full -rotate-90" viewBox="0 0 240 240">
               <defs>
                 <linearGradient id="promise24Grad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -99,7 +99,7 @@ export default function TwentyFourHour({ reducedMotion = false }) {
 
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
               <Clock className="mb-1.5 h-5 w-5 text-[#FACC15]" />
-              <div className="font-display text-5xl font-bold text-[#F5F3FF]">
+              <div className="font-display text-4xl sm:text-5xl xl:text-6xl font-bold text-[#F5F3FF]">
                 {String(hours).padStart(2, '0')}h
               </div>
               <div className="mt-1 text-[11px] uppercase tracking-[0.2em] text-[#5EEAD4]">
@@ -109,37 +109,37 @@ export default function TwentyFourHour({ reducedMotion = false }) {
           </div>
         </div>
 
-        <div className="space-y-6 lg:col-span-7">
-          <h2 className="font-display text-3xl font-bold tracking-tight text-[#F5F3FF] sm:text-5xl">
+        <div className="space-y-6 lg:col-span-7 text-center lg:text-left">
+          <h2 className="font-display text-3xl font-bold tracking-tight text-[#F5F3FF] sm:text-5xl xl:text-[3.25rem]">
             Clarity Before Tomorrow Ends.
           </h2>
-          <p className="text-sm leading-relaxed text-[#A9A4C8] sm:text-base">
+          <p className="mx-auto lg:mx-0 max-w-2xl text-sm leading-relaxed text-[#A9A4C8] sm:text-base xl:text-lg">
             No waiting weeks for calendar invites. Submit once and get a
             focused, practical solution within 24 hours.
           </p>
 
-          <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-3">
-            <div className="rounded-2xl border border-[#4C4585]/50 bg-[#15122B]/65 p-5 backdrop-blur-md">
-              <div className="font-display text-3xl font-bold text-[#FACC15]">
+          <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-3 text-left">
+            <div className="rounded-2xl border border-[#4C4585]/50 bg-[#15122B]/65 p-5 xl:p-6 backdrop-blur-md">
+              <div className="font-display text-2xl sm:text-3xl xl:text-4xl font-bold text-[#FACC15]">
                 {hours}h
               </div>
-              <div className="mt-1 text-xs text-[#A9A4C8]">
+              <div className="mt-1 text-xs xl:text-sm text-[#A9A4C8]">
                 Guaranteed solution turnaround
               </div>
             </div>
-            <div className="rounded-2xl border border-[#4C4585]/50 bg-[#15122B]/65 p-5 backdrop-blur-md">
-              <div className="font-display text-3xl font-bold text-[#5EEAD4]">
+            <div className="rounded-2xl border border-[#4C4585]/50 bg-[#15122B]/65 p-5 xl:p-6 backdrop-blur-md">
+              <div className="font-display text-2xl sm:text-3xl xl:text-4xl font-bold text-[#5EEAD4]">
                 {solved.toLocaleString()}+
               </div>
-              <div className="mt-1 text-xs text-[#A9A4C8]">
+              <div className="mt-1 text-xs xl:text-sm text-[#A9A4C8]">
                 Thoughts solved cleanly
               </div>
             </div>
-            <div className="rounded-2xl border border-[#4C4585]/50 bg-[#15122B]/65 p-5 backdrop-blur-md">
-              <div className="font-display text-3xl font-bold text-[#A855F7]">
+            <div className="rounded-2xl border border-[#4C4585]/50 bg-[#15122B]/65 p-5 xl:p-6 backdrop-blur-md">
+              <div className="font-display text-2xl sm:text-3xl xl:text-4xl font-bold text-[#A855F7]">
                 {clarity}%
               </div>
-              <div className="mt-1 text-xs text-[#A9A4C8]">
+              <div className="mt-1 text-xs xl:text-sm text-[#A9A4C8]">
                 Users report immediate clarity
               </div>
             </div>
