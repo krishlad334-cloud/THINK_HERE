@@ -147,7 +147,7 @@ export default function NewThoughtModal() {
         setAttachments([]);
         setValidationError('');
         setActiveChatThoughtId(created.id);
-        setActiveTab('my_thoughts');
+        setActiveTab('chat');
       }
     } finally {
       setIsSubmitting(false);

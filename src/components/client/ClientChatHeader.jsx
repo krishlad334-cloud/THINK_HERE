@@ -43,7 +43,7 @@ export default function ClientChatHeader({
     <div className="px-3 sm:px-6 py-2 sm:py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-white flex-shrink-0 z-10 w-full">
       <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
         <span className="font-mono text-xs font-extrabold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
-          #{activeThought.id}
+          {activeThought.isOptimistic ? 'Sending...' : `#${activeThought.id}`}
         </span>
 
         <span className="px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#ecfeff] text-[#020617] flex-shrink-0">
@@ -152,11 +152,16 @@ export default function ClientChatHeader({
 
         <button
           type="button"
-          onClick={onToggleSave}
-          className={`p-2 rounded-xl border transition-colors cursor-pointer ${
-            activeThought.isSaved
-              ? 'bg-amber-50 text-amber-600 border-amber-200'
-              : 'text-slate-400 hover:text-slate-700 border-slate-200'
+          disabled={Boolean(activeThought.isOptimistic)}
+          onClick={() => {
+            if (!activeThought.isOptimistic) onToggleSave();
+          }}
+          className={`p-2 rounded-xl border transition-colors ${
+            activeThought.isOptimistic
+              ? 'text-slate-300 border-slate-200 cursor-not-allowed'
+              : activeThought.isSaved
+                ? 'bg-amber-50 text-amber-600 border-amber-200 cursor-pointer'
+                : 'text-slate-400 hover:text-slate-700 border-slate-200 cursor-pointer'
           }`}
           title={activeThought.isSaved ? 'Saved' : 'Save OverThink'}
         >

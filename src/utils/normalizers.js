@@ -57,7 +57,7 @@ export function mapUrgencyToBackend(urgency) {
   return 'Standard';
 }
 
-export function mapCategoryForDisplay(rawCategory, tags = []) {
+function mapCategoryForDisplay(rawCategory, tags = []) {
   if (Array.isArray(tags)) {
     for (const tag of tags) {
       if (typeof tag !== 'string') continue;

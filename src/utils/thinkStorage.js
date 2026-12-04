@@ -10,10 +10,6 @@ import {
   normalizeUser,
 } from './normalizers';
 
-export const STORAGE_KEYS = {
-  JWT_TOKEN: 'overthink_jwt_token',
-};
-
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 function readFileAsDataUrl(file) {
@@ -25,7 +21,7 @@ function readFileAsDataUrl(file) {
   });
 }
 
-export async function uploadAttachmentFile(file) {
+async function uploadAttachmentFile(file) {
   if (!file) throw new Error('No file selected.');
   if (file.size > MAX_UPLOAD_BYTES) {
     throw new Error(`"${file.name}" exceeds the 5 MB limit.`);
@@ -208,17 +204,6 @@ export async function toggleSavedThoughtOnServer(thoughtId) {
   };
 }
 
-export async function toggleMuteThoughtOnServer(thoughtId) {
-  const res = await apiRequest(`/thoughts/${thoughtId}/mute`, {
-    method: 'PATCH',
-    body: {},
-  });
-  return {
-    isMuted: Boolean(res.data?.isMuted),
-    mutedThoughtIds: res.data?.mutedThoughtIds || [],
-  };
-}
-
 export async function createReply({
   thoughtId,
   message,
@@ -345,11 +330,6 @@ export async function applyJobOnServer(jobId, payload) {
     application: res.data?.application || null,
     applicantsCount: res.data?.applicantsCount ?? null,
   };
-}
-
-export async function getCallsFromServer() {
-  const res = await apiRequest('/calls');
-  return res.data?.calls || [];
 }
 
 export async function startCallOnServer(payload) {

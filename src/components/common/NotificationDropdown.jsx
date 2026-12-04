@@ -29,9 +29,10 @@ export default function NotificationDropdown() {
 
   const handleNotificationClick = (notif) => {
     markNotificationRead(notif.id);
-    const targetThinkId = notif.thinkId || notif.linkThoughtId;
-    if (targetThinkId) {
-      openChatWithThought(targetThinkId);
+    const targetThinkId = notif.thinkId || notif.linkThoughtId || null;
+    const targetConvId = notif.conversationId || null;
+    if (targetThinkId || targetConvId) {
+      openChatWithThought(targetThinkId, targetConvId);
     }
     setIsOpen(false);
   };

@@ -23,7 +23,6 @@ export default function LoginForm({
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isDemoLoggingIn, setIsDemoLoggingIn] = useState(false);
@@ -52,8 +51,7 @@ export default function LoginForm({
     try {
       const response = await login(
         cleanIdentifier,
-        password,
-        { rememberMe }
+        password
       );
 
       if (!response?.success) {
@@ -66,7 +64,7 @@ export default function LoginForm({
       }
 
       if (onSuccess) {
-        onSuccess(response.user, false);
+        onSuccess(response.user, false, response.session?.sid);
       }
     } catch (err) {
       console.error('Login error:', err);
@@ -97,7 +95,7 @@ export default function LoginForm({
         return;
       }
       if (onSuccess) {
-        onSuccess(response.user, false);
+        onSuccess(response.user, false, response.session?.sid);
       }
     } catch (err) {
       setError(err?.message || 'Unable to connect to the server for Demo Consultant.');
@@ -227,21 +225,12 @@ export default function LoginForm({
           </div>
         </div>
 
-        {/* Remember Me */}
-        <div className="flex items-center">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              disabled={isLoggingIn}
-              className="w-4 h-4 text-[#020617] rounded border-slate-300 focus:ring-[#020617] focus:ring-offset-0 cursor-pointer"
-            />
-
-            <span className="text-xs text-slate-600 font-medium">
-              Remember this browser session
-            </span>
-          </label>
+        {/* Active Tab Session Policy Notice */}
+        <div className="flex items-start gap-2 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2 text-[11px] text-slate-600 leading-snug">
+          <Lock className="w-3.5 h-3.5 text-[#0891b2] flex-shrink-0 mt-0.5" />
+          <span>
+            <strong className="text-slate-800">Active-tab session:</strong> You stay signed in while on OverThink. Leaving, going back, or pasting this link in another tab/browser requires signing in again.
+          </span>
         </div>
 
         {/* Submit */}

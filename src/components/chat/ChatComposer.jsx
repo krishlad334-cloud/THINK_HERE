@@ -24,7 +24,7 @@ export default function ChatComposer({
   }, [inputMessage]);
 
   return (
-    <div className="px-2.5 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:p-4 bg-white border-t border-slate-200/90 flex-shrink-0 z-10 shadow-xs">
+    <div className="relative z-10 px-2.5 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:p-4 bg-white border-t border-slate-200/90 flex-shrink-0 shadow-xs">
       <div className="max-w-3xl sm:max-w-4xl mx-auto w-full space-y-1.5 sm:space-y-2">
         {attachments.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-1">
@@ -102,15 +102,16 @@ export default function ChatComposer({
             <button
               type="submit"
               disabled={!inputMessage.trim() && attachments.length === 0}
+              onMouseDown={(e) => e.preventDefault()}
               aria-label="Send message"
-              className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:px-3 sm:py-2 rounded-xl transition-all cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[44px] sm:min-h-[38px] sm:min-w-[40px] px-4 py-2 sm:px-3.5 sm:py-2 rounded-xl transition-all select-none touch-manipulation flex-shrink-0 relative z-10 ${
                 inputMessage.trim() || attachments.length > 0
-                  ? 'bg-[#020617] hover:bg-[#091528] text-white shadow-xs transform active:scale-95'
+                  ? 'bg-[#020617] hover:bg-[#091528] text-white shadow-xs transform active:scale-95 cursor-pointer'
                   : 'bg-slate-200 text-slate-400 cursor-not-allowed'
               }`}
             >
-              <Send className="w-4 h-4 text-[#0891b2]" />
-              <span className="text-xs font-bold sm:hidden">Send</span>
+              <Send className="w-4 h-4 text-[#0891b2] pointer-events-none" />
+              <span className="text-xs font-bold sm:hidden pointer-events-none">Send</span>
             </button>
           </div>
         </form>

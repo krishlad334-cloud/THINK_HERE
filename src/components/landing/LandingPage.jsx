@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -33,7 +33,6 @@ export default function LandingPage({
   const reducedMotion = useReducedMotion();
   const isMobile = useIsMobile(768);
   const isCompact = useIsMobile(1024);
-  const [, setReady] = useState(skipLoader);
 
   const { scrollTo } = useSmoothScroll({ disabled: reducedMotion });
 
@@ -50,9 +49,7 @@ export default function LandingPage({
 
   return (
     <div className="relative min-h-screen w-full overflow-x-clip bg-[#0A0816] font-sans text-[#F5F3FF] antialiased selection:bg-[#A855F7]/30 selection:text-[#F5F3FF]">
-      {!skipLoader && (
-        <Loader reducedMotion={reducedMotion} onComplete={() => setReady(true)} />
-      )}
+      {!skipLoader && <Loader reducedMotion={reducedMotion} />}
 
       <Cursor disabled={isMobile || reducedMotion} />
       <ScrollProgressBar reducedMotion={reducedMotion} />

@@ -30,11 +30,6 @@ export default function ThoughtDetailModal() {
     triggerAIFallback,
   } = useApp();
 
-  const [replyMessage, setReplyMessage] = useState('');
-  const [checklistText, setChecklistText] = useState('');
-  const [isSubmittingReply, setIsSubmittingReply] = useState(false);
-  const [isTriggeringAI, setIsTriggeringAI] = useState(false);
-
   const isModalVisible =
     Boolean(selectedThoughtId) && activeTab !== 'chat' && activeTab !== 'messages';
 
@@ -53,6 +48,36 @@ export default function ThoughtDetailModal() {
 
   if (!thought) return null;
 
+  return (
+    <ThoughtDetailModalContent
+      key={thought.id}
+      thought={thought}
+      activeUser={activeUser}
+      toggleSaveThought={toggleSaveThought}
+      acceptThink={acceptThink}
+      openChatWithThought={openChatWithThought}
+      submitReply={submitReply}
+      triggerAIFallback={triggerAIFallback}
+      onClose={() => setSelectedThoughtId(null)}
+    />
+  );
+}
+
+function ThoughtDetailModalContent({
+  thought,
+  activeUser,
+  toggleSaveThought,
+  acceptThink,
+  openChatWithThought,
+  submitReply,
+  triggerAIFallback,
+  onClose,
+}) {
+  const [replyMessage, setReplyMessage] = useState('');
+  const [checklistText, setChecklistText] = useState('');
+  const [isSubmittingReply, setIsSubmittingReply] = useState(false);
+  const [isTriggeringAI, setIsTriggeringAI] = useState(false);
+
   const isPending = thought.status === 'pending' || thought.status === 'pending_human';
   const isConsultantOrAdmin =
     activeUser?.role === 'consultant' || activeUser?.role === 'admin';
@@ -60,7 +85,7 @@ export default function ThoughtDetailModal() {
 
   const handleOpenChat = () => {
     openChatWithThought(thought.id);
-    setSelectedThoughtId(null);
+    onClose();
   };
 
   const printSolution = () => {
@@ -126,7 +151,7 @@ export default function ThoughtDetailModal() {
               <button
                 onClick={async () => {
                   await acceptThink(thought.id);
-                  setSelectedThoughtId(null);
+                  onClose();
                 }}
                 className="px-3.5 py-1.5 rounded-xl bg-[#020617] hover:bg-[#091528] text-white text-xs font-bold cursor-pointer transition-all shadow-xs"
               >
@@ -162,7 +187,7 @@ export default function ThoughtDetailModal() {
               <Printer className="w-4 h-4" />
             </button>
             <button
-              onClick={() => setSelectedThoughtId(null)}
+              onClick={onClose}
               className="p-1.5 sm:p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 border border-slate-200 cursor-pointer"
             >
               <X className="w-4 h-4" />

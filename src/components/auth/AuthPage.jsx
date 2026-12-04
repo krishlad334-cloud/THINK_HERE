@@ -6,9 +6,19 @@ import LoginForm from './LoginForm';
 import RegisterForm from './RegisterForm';
 import ForgotPasswordModal from './ForgotPasswordModal';
 
-export default function AuthPage({ initialMode = 'login', onBackToLanding, onSuccess }) {
+export default function AuthPage({
+  initialMode = 'login',
+  onModeChange,
+  onBackToLanding,
+  onSuccess,
+}) {
   const [mode, setMode] = useState(initialMode);
   const [showForgotModal, setShowForgotModal] = useState(false);
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    onModeChange?.(nextMode);
+  };
 
   return (
     <div className="app-min-h-dvh w-full flex bg-[#fafbfc] text-slate-800 font-sans antialiased selection:bg-[#020617]/10 selection:text-[#020617] overflow-x-hidden">
@@ -37,7 +47,7 @@ export default function AuthPage({ initialMode = 'login', onBackToLanding, onSuc
           <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl border border-slate-200/80 mb-6 select-none">
             <button
               type="button"
-              onClick={() => setMode('login')}
+              onClick={() => switchMode('login')}
               className={`py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all cursor-pointer text-center ${
                 mode === 'login'
                   ? 'bg-white text-slate-900 shadow-xs font-bold'
@@ -48,7 +58,7 @@ export default function AuthPage({ initialMode = 'login', onBackToLanding, onSuc
             </button>
             <button
               type="button"
-              onClick={() => setMode('register')}
+              onClick={() => switchMode('register')}
               className={`py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all cursor-pointer text-center ${
                 mode === 'register'
                   ? 'bg-white text-slate-900 shadow-xs font-bold'
@@ -62,20 +72,20 @@ export default function AuthPage({ initialMode = 'login', onBackToLanding, onSuc
           {mode === 'login' ? (
             <LoginForm
               onSuccess={onSuccess}
-              onSwitchToRegister={() => setMode('register')}
+              onSwitchToRegister={() => switchMode('register')}
               onOpenForgotModal={() => setShowForgotModal(true)}
             />
           ) : (
             <RegisterForm
               onSuccess={onSuccess}
-              onSwitchToLogin={() => setMode('login')}
+              onSwitchToLogin={() => switchMode('login')}
             />
           )}
         </div>
 
         <div className="w-full max-w-lg mx-auto text-center pt-6 flex-shrink-0 space-y-1.5">
           <p className="text-[11px] text-slate-400 font-medium">
-            Protected by OverThink JWT Authentication
+            Protected by Single-Tab Session &amp; OverThink JWT Authentication
           </p>
           <div className="text-xs text-slate-400 font-medium select-none">
             Developed by <span className="font-semibold text-slate-600">Krish Lad</span>

@@ -78,7 +78,7 @@ export default function RegisterForm({
         return;
       }
       if (onSuccess) {
-        onSuccess(response.user, false);
+        onSuccess(response.user, false, response.session?.sid);
       }
     } catch (err) {
       setError(err?.message || 'Unable to connect to the server for Demo Consultant.');
@@ -176,7 +176,7 @@ export default function RegisterForm({
       }
 
       if (onSuccess) {
-        onSuccess(response.user || { role }, true);
+        onSuccess(response.user || { role }, true, response.session?.sid);
       }
     } catch (err) {
       console.error('Registration error:', err);

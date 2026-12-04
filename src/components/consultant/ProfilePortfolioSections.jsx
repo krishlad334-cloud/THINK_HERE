@@ -23,88 +23,88 @@ export default function ProfilePortfolioSections({
   const certifications = consultantUser.certifications || [];
   const portfolio = consultantUser.portfolio || [];
 
-  const handleAddService = async (e) => {
-    e.preventDefault();
-    if (!serviceDraft.title.trim() || !onSaveSection) return;
-    const next = [
-      ...services,
-      {
-        id: `srv-${Date.now()}`,
-        title: serviceDraft.title.trim(),
-        price: Number(serviceDraft.price) || 150,
-        duration: serviceDraft.duration.trim() || '60 min Consultation',
-      },
-    ];
-    const ok = await onSaveSection({ services: next });
-    if (ok) {
-      setServiceDraft({ title: '', price: hourlyRate || 150, duration: '60 min Consultation' });
-      setActiveAdder(null);
-    }
-  };
-
-  const handleRemoveService = async (id) => {
+  const saveAndReset = async (payload, resetDraft) => {
     if (!onSaveSection) return;
-    await onSaveSection({ services: services.filter((s) => s.id !== id) });
-  };
-
-  const handleAddExperience = async (e) => {
-    e.preventDefault();
-    if (!expDraft.role.trim() || !expDraft.company.trim() || !onSaveSection) return;
-    const next = [
-      ...experience,
-      {
-        id: `exp-${Date.now()}`,
-        role: expDraft.role.trim(),
-        company: expDraft.company.trim(),
-        period: expDraft.period.trim(),
-        description: expDraft.description.trim(),
-      },
-    ];
-    const ok = await onSaveSection({ experience: next });
+    const ok = await onSaveSection(payload);
     if (ok) {
-      setExpDraft({ role: '', company: '', period: '', description: '' });
+      resetDraft();
       setActiveAdder(null);
     }
   };
 
-  const handleRemoveExperience = async (id) => {
+  const removeById = async (field, list, id) => {
     if (!onSaveSection) return;
-    await onSaveSection({ experience: experience.filter((item) => item.id !== id) });
+    await onSaveSection({ [field]: list.filter((item) => item.id !== id) });
   };
 
-  const handleAddEducation = async (e) => {
+  const handleAddService = (e) => {
     e.preventDefault();
-    if (!eduDraft.school.trim() || !eduDraft.degree.trim() || !onSaveSection) return;
-    const next = [
-      ...education,
+    if (!serviceDraft.title.trim()) return;
+    saveAndReset(
       {
-        id: `edu-${Date.now()}`,
-        school: eduDraft.school.trim(),
-        degree: eduDraft.degree.trim(),
-        year: eduDraft.year.trim(),
+        services: [
+          ...services,
+          {
+            id: `srv-${Date.now()}`,
+            title: serviceDraft.title.trim(),
+            price: Number(serviceDraft.price) || 150,
+            duration: serviceDraft.duration.trim() || '60 min Consultation',
+          },
+        ],
       },
-    ];
-    const ok = await onSaveSection({ education: next });
-    if (ok) {
-      setEduDraft({ school: '', degree: '', year: '' });
-      setActiveAdder(null);
-    }
+      () => setServiceDraft({ title: '', price: hourlyRate || 150, duration: '60 min Consultation' })
+    );
   };
 
-  const handleRemoveEducation = async (id) => {
-    if (!onSaveSection) return;
-    await onSaveSection({ education: education.filter((item) => item.id !== id) });
-  };
+  const handleRemoveService = (id) => removeById('services', services, id);
 
-  const handleAddCertification = async (e) => {
+  const handleAddExperience = (e) => {
     e.preventDefault();
-    if (!certDraft.trim() || !onSaveSection) return;
-    const next = [...certifications, certDraft.trim()];
-    const ok = await onSaveSection({ certifications: next });
-    if (ok) {
-      setCertDraft('');
-      setActiveAdder(null);
-    }
+    if (!expDraft.role.trim() || !expDraft.company.trim()) return;
+    saveAndReset(
+      {
+        experience: [
+          ...experience,
+          {
+            id: `exp-${Date.now()}`,
+            role: expDraft.role.trim(),
+            company: expDraft.company.trim(),
+            period: expDraft.period.trim(),
+            description: expDraft.description.trim(),
+          },
+        ],
+      },
+      () => setExpDraft({ role: '', company: '', period: '', description: '' })
+    );
+  };
+
+  const handleRemoveExperience = (id) => removeById('experience', experience, id);
+
+  const handleAddEducation = (e) => {
+    e.preventDefault();
+    if (!eduDraft.school.trim() || !eduDraft.degree.trim()) return;
+    saveAndReset(
+      {
+        education: [
+          ...education,
+          {
+            id: `edu-${Date.now()}`,
+            school: eduDraft.school.trim(),
+            degree: eduDraft.degree.trim(),
+            year: eduDraft.year.trim(),
+          },
+        ],
+      },
+      () => setEduDraft({ school: '', degree: '', year: '' })
+    );
+  };
+
+  const handleRemoveEducation = (id) => removeById('education', education, id);
+
+  const handleAddCertification = (e) => {
+    e.preventDefault();
+    if (!certDraft.trim()) return;
+    saveAndReset({ certifications: [...certifications, certDraft.trim()] }, () => setCertDraft(''));
   };
 
   const handleRemoveCertification = async (index) => {
@@ -112,29 +112,26 @@ export default function ProfilePortfolioSections({
     await onSaveSection({ certifications: certifications.filter((_, idx) => idx !== index) });
   };
 
-  const handleAddPortfolio = async (e) => {
+  const handleAddPortfolio = (e) => {
     e.preventDefault();
-    if (!portDraft.title.trim() || !onSaveSection) return;
-    const next = [
-      ...portfolio,
+    if (!portDraft.title.trim()) return;
+    saveAndReset(
       {
-        id: `port-${Date.now()}`,
-        title: portDraft.title.trim(),
-        tag: portDraft.tag.trim() || 'Case Study',
-        description: portDraft.description.trim(),
+        portfolio: [
+          ...portfolio,
+          {
+            id: `port-${Date.now()}`,
+            title: portDraft.title.trim(),
+            tag: portDraft.tag.trim() || 'Case Study',
+            description: portDraft.description.trim(),
+          },
+        ],
       },
-    ];
-    const ok = await onSaveSection({ portfolio: next });
-    if (ok) {
-      setPortDraft({ title: '', tag: 'Case Study', description: '' });
-      setActiveAdder(null);
-    }
+      () => setPortDraft({ title: '', tag: 'Case Study', description: '' })
+    );
   };
 
-  const handleRemovePortfolio = async (id) => {
-    if (!onSaveSection) return;
-    await onSaveSection({ portfolio: portfolio.filter((item) => item.id !== id) });
-  };
+  const handleRemovePortfolio = (id) => removeById('portfolio', portfolio, id);
 
   return (
     <>

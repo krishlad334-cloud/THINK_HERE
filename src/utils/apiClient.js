@@ -1,3 +1,14 @@
+import {
+  clearTabSession,
+  debugSessionLog,
+  getOrCreateTabSecret,
+  getTabAuthToken,
+  getTabSecret,
+  getTabSessionId,
+  scrubLegacyPersistentTokens,
+  setTabSession,
+} from './sessionSecurity';
+
 const normalizeApiBaseUrl = (rawUrl) => {
   const trimmed = String(rawUrl || '')
     .trim()
@@ -12,8 +23,7 @@ const DEFAULT_API_URL = 'https://think-backend-2ren.onrender.com';
 export const API_BASE_URL = normalizeApiBaseUrl(
   import.meta.env.VITE_API_URL || DEFAULT_API_URL
 );
-export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
-export const JWT_TOKEN_KEY = 'overthink_jwt_token';
+const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 
 const WAKEUP_NOTICE_DELAY_MS = 3500;
 const WAKEUP_RETRY_DELAY_MS = 7000;
@@ -99,39 +109,29 @@ const fetchWithTimeout = async (url, fetchOptions) => {
 };
 
 export function getAuthToken() {
-  try {
-    return (
-      localStorage.getItem(JWT_TOKEN_KEY) ||
-      sessionStorage.getItem(JWT_TOKEN_KEY) ||
-      ''
-    );
-  } catch {
-    return '';
-  }
+  scrubLegacyPersistentTokens();
+  return getTabAuthToken();
 }
 
-export function setAuthToken(token, remember = true) {
-  try {
-    localStorage.removeItem(JWT_TOKEN_KEY);
-    sessionStorage.removeItem(JWT_TOKEN_KEY);
-    if (!token) return;
-    if (remember) {
-      localStorage.setItem(JWT_TOKEN_KEY, token);
-    } else {
-      sessionStorage.setItem(JWT_TOKEN_KEY, token);
-    }
-  } catch (err) {
-    console.error('[apiClient] Failed to store auth token:', err);
+export function setAuthToken(token, sessionMeta = {}) {
+  if (!token) {
+    clearTabSession({ rotateSecret: true });
+    return;
+  }
+  const sid = typeof sessionMeta === 'object' ? sessionMeta?.sid : null;
+  const userId = typeof sessionMeta === 'object' ? sessionMeta?.userId : null;
+  const expiresAt = typeof sessionMeta === 'object' ? sessionMeta?.expiresAt : null;
+  const tabSecret =
+    (typeof sessionMeta === 'object' ? sessionMeta?.tabSecret : null) ||
+    getOrCreateTabSecret();
+
+  if (sid) {
+    setTabSession({ token, sid, tabSecret, userId, expiresAt });
   }
 }
 
 export function clearAuthToken() {
-  try {
-    localStorage.removeItem(JWT_TOKEN_KEY);
-    sessionStorage.removeItem(JWT_TOKEN_KEY);
-  } catch (err) {
-    console.error('[apiClient] Failed to clear auth token:', err);
-  }
+  clearTabSession({ rotateSecret: true });
 }
 
 export async function apiRequest(endpoint, options = {}) {
@@ -144,9 +144,17 @@ export async function apiRequest(endpoint, options = {}) {
 
   const requestHeaders = { ...headers };
   const token = !skipAuth ? getAuthToken() : '';
+  const tabSecret = !skipAuth ? getTabSecret() : getOrCreateTabSecret();
+  const sid = !skipAuth ? getTabSessionId() : '';
 
   if (token && !requestHeaders.Authorization) {
     requestHeaders.Authorization = `Bearer ${token}`;
+  }
+  if (tabSecret && !requestHeaders['X-Tab-Secret']) {
+    requestHeaders['X-Tab-Secret'] = tabSecret;
+  }
+  if (sid && !requestHeaders['X-Session-Id']) {
+    requestHeaders['X-Session-Id'] = sid;
   }
 
   let requestBody = body;
@@ -242,6 +250,7 @@ export async function apiRequest(endpoint, options = {}) {
     const err = new Error(errorMessage);
     err.status = response.status;
     err.data = payload?.data || null;
+    err.code = payload?.data?.code || null;
     err.errors = payload?.data?.errors || null;
 
     if (
@@ -250,9 +259,20 @@ export async function apiRequest(endpoint, options = {}) {
       token &&
       !normalizedEndpoint.startsWith('/auth/login') &&
       !normalizedEndpoint.startsWith('/auth/register') &&
-      !normalizedEndpoint.startsWith('/auth/reset-password')
+      !normalizedEndpoint.startsWith('/auth/reset-password') &&
+      !normalizedEndpoint.startsWith('/auth/logout') &&
+      !normalizedEndpoint.startsWith('/auth/session/verify')
     ) {
-      window.dispatchEvent(new CustomEvent('overthink_unauthorized'));
+      debugSessionLog(
+        'API_UNAUTHORIZED_401',
+        { endpoint: normalizedEndpoint, code: err.code },
+        'warn'
+      );
+      window.dispatchEvent(
+        new CustomEvent('overthink_unauthorized', {
+          detail: { code: err.code, message: errorMessage },
+        })
+      );
     }
 
     throw err;

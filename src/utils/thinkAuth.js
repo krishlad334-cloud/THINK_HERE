@@ -1,20 +1,35 @@
 import { apiRequest, clearAuthToken, getAuthToken, setAuthToken } from './apiClient';
 import { normalizeUser } from './normalizers';
+import {
+  clearTabSession,
+  debugSessionLog,
+  getOrCreateTabSecret,
+  readStoredTabSession,
+  revokeSessionOnServer,
+} from './sessionSecurity';
 
 export function isAuthenticated() {
   return Boolean(getAuthToken());
 }
 
 export async function getCurrentUser() {
-  if (!getAuthToken()) return null;
+  if (!getAuthToken()) return { user: null, authError: null };
   try {
     const res = await apiRequest('/auth/me');
-    return normalizeUser(res.data?.user);
+    return { user: normalizeUser(res.data?.user), authError: null };
   } catch (err) {
-    if (err.status === 401) {
+    if (err.status === 401 || err.status === 403) {
       clearAuthToken();
+      return {
+        user: null,
+        authError: {
+          status: err.status,
+          code: err.code || 'SESSION_EXPIRED',
+          message: err.message || 'Your session has expired. Please sign in again.',
+        },
+      };
     }
-    return null;
+    return { user: null, authError: null };
   }
 }
 
@@ -126,22 +141,31 @@ export async function registerUser(userData) {
   }
 
   try {
+    const tabSecret = getOrCreateTabSecret();
     const res = await apiRequest('/auth/register', {
       method: 'POST',
-      body: payload,
+      body: { ...payload, tabSecret },
+      headers: tabSecret ? { 'X-Tab-Secret': tabSecret } : {},
       skipAuth: true,
     });
 
     const token = res.data?.token;
-    if (token) {
-      setAuthToken(token, true);
-    }
-
+    const session = res.data?.session;
     const user = normalizeUser(res.data?.user);
+
+    if (token && session?.sid) {
+      setAuthToken(token, {
+        sid: session.sid,
+        expiresAt: session.expiresAt,
+        tabSecret,
+        userId: user?.id || null,
+      });
+    }
 
     return {
       success: true,
       token,
+      session,
       user,
       role: user?.role || role,
       redirectTo: redirectByRole(user?.role || role),
@@ -154,9 +178,7 @@ export async function registerUser(userData) {
   }
 }
 
-export async function loginUser(identifier, password, options = {}) {
-  const { rememberMe = true } = options;
-
+export async function loginUser(identifier, password) {
   if (!identifier || !identifier.trim()) {
     return { success: false, error: 'Please enter your registered email address or mobile number.' };
   }
@@ -165,25 +187,35 @@ export async function loginUser(identifier, password, options = {}) {
   }
 
   try {
+    const tabSecret = getOrCreateTabSecret();
     const res = await apiRequest('/auth/login', {
       method: 'POST',
       body: {
         identifier: identifier.trim(),
         password,
+        tabSecret,
       },
+      headers: tabSecret ? { 'X-Tab-Secret': tabSecret } : {},
       skipAuth: true,
     });
 
     const token = res.data?.token;
-    if (token) {
-      setAuthToken(token, rememberMe);
-    }
-
+    const session = res.data?.session;
     const user = normalizeUser(res.data?.user);
+
+    if (token && session?.sid) {
+      setAuthToken(token, {
+        sid: session.sid,
+        expiresAt: session.expiresAt,
+        tabSecret,
+        userId: user?.id || null,
+      });
+    }
 
     return {
       success: true,
       token,
+      session,
       user,
       role: user?.role || 'client',
       redirectTo: redirectByRole(user?.role || 'client'),
@@ -232,14 +264,19 @@ export async function resetUserPassword({ email, mobile, newPassword }) {
   }
 }
 
-export function logoutUser() {
-  clearAuthToken();
+export function logoutUser(reason = 'manual_logout', { useKeepalive = false } = {}) {
+  const snapshot = readStoredTabSession();
+  clearTabSession({ rotateSecret: true });
+  if (snapshot?.sid || snapshot?.token) {
+    debugSessionLog('CLIENT_LOGOUT', { sid: snapshot.sid, reason });
+    revokeSessionOnServer(snapshot, reason, { useKeepalive });
+  }
   return { success: true };
 }
 
 const DEMO_CONSULTANT_STORAGE_KEY = 'overthink_demo_consultant_creds';
 
-export const DEMO_CONSULTANT_PROFILE = {
+const DEMO_CONSULTANT_PROFILE = {
   role: 'consultant',
   name: 'Demo Consultant',
   email: 'demo.consultant@overthink.app',
@@ -287,7 +324,7 @@ export async function loginDemoConsultantAccount() {
     password: DEMO_CONSULTANT_PROFILE.password,
   };
 
-  let authRes = await loginUser(baseCreds.email, baseCreds.password, { rememberMe: true });
+  let authRes = await loginUser(baseCreds.email, baseCreds.password);
 
   if (!authRes?.success) {
     authRes = await registerUser({

@@ -57,7 +57,6 @@ export default function ChatWorkspace() {
   const [activeMsgMenuId, setActiveMsgMenuId] = useState(null);
   const [copiedMsgId, setCopiedMsgId] = useState(null);
   const [attachments, setAttachments] = useState([]);
-  const [isSending, setIsSending] = useState(false);
 
   if (activeConvId !== prevConvId) {
     setPrevConvId(activeConvId);
@@ -67,6 +66,14 @@ export default function ChatWorkspace() {
   const messagesEndRef = useRef(null);
   const moreMenuRef = useRef(null);
   const statusMenuRef = useRef(null);
+  const sendLockRef = useRef(false);
+  const sendLockTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (sendLockTimerRef.current) clearTimeout(sendLockTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (activeConvId) {
@@ -158,22 +165,28 @@ export default function ChatWorkspace() {
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if ((!inputMessage.trim() && attachments.length === 0) || isSending) return;
+    const trimmedText = inputMessage.trim();
+    const pendingAttachments = attachments;
+    if ((!trimmedText && pendingAttachments.length === 0) || sendLockRef.current) return;
     if (!currentConversation) return;
 
-    setIsSending(true);
-    try {
-      const sent = await sendChatMessage(
-        currentConversation.id,
-        inputMessage.trim(),
-        attachments
-      );
-      if (sent) {
-        setInputMessage('');
-        setAttachments([]);
-      }
-    } finally {
-      setIsSending(false);
+    sendLockRef.current = true;
+    if (sendLockTimerRef.current) clearTimeout(sendLockTimerRef.current);
+    sendLockTimerRef.current = setTimeout(() => {
+      sendLockRef.current = false;
+    }, 120);
+
+    setInputMessage('');
+    setAttachments([]);
+
+    const sent = await sendChatMessage(
+      currentConversation.id,
+      trimmedText,
+      pendingAttachments
+    );
+    if (!sent) {
+      setInputMessage((prev) => (prev ? prev : trimmedText));
+      setAttachments((prev) => (prev.length ? prev : pendingAttachments));
     }
   };
 
@@ -328,7 +341,7 @@ export default function ChatWorkspace() {
             ) : (
               threadMessages.map((msg) => (
                 <MessageBubble
-                  key={msg.id}
+                  key={msg.clientKey || msg.id}
                   msg={msg}
                   isMine={msg.senderId === activeUser?.id}
                   activeUser={activeUser}

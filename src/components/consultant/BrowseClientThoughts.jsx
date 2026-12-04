@@ -15,6 +15,16 @@ import {
   Lock
 } from 'lucide-react';
 
+const STATUS_FILTERS = {
+  Pending: (t) => t.status === 'pending' || t.status === 'pending_human',
+  Accepted: (t) => t.status === 'accepted',
+  'In Progress': (t) => t.status === 'in_progress',
+  Answered: (t) => t.status === 'answered',
+  Resolved: (t) => t.status === 'resolved',
+  'AI Fallback': (t) => t.status === 'ai_fallback',
+  Closed: (t) => t.status === 'closed',
+};
+
 export default function BrowseClientThoughts() {
   const {
     thinks,
@@ -47,22 +57,10 @@ export default function BrowseClientThoughts() {
   const filtered = allThinks.filter((t) => {
     if (!doesCategoryMatchFilter(t, selectedCategory)) return false;
 
-    if (filterStatus === 'Pending') {
-      if (t.status !== 'pending' && t.status !== 'pending_human') return false;
-    } else if (filterStatus === 'Accepted') {
-      if (t.status !== 'accepted') return false;
-    } else if (filterStatus === 'In Progress') {
-      if (t.status !== 'in_progress') return false;
-    } else if (filterStatus === 'Answered') {
-      if (t.status !== 'answered') return false;
-    } else if (filterStatus === 'Resolved') {
-      if (t.status !== 'resolved') return false;
-    } else if (filterStatus === 'AI Fallback') {
-      if (t.status !== 'ai_fallback') return false;
-    } else if (filterStatus === 'Closed') {
-      if (t.status !== 'closed') return false;
-    } else if (filterStatus === 'My Accepted') {
+    if (filterStatus === 'My Accepted') {
       if (!isConsultantThought(t, activeUser)) return false;
+    } else if (STATUS_FILTERS[filterStatus] && !STATUS_FILTERS[filterStatus](t)) {
+      return false;
     }
 
     if (searchQuery) {

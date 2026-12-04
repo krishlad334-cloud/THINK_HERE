@@ -127,9 +127,13 @@ export default function MessageBubble({
             {isMine && (
               <div className="flex items-center justify-end gap-1.5 mt-1 text-[10px] text-slate-500">
                 <span>{timeAgo(msg.createdAt)}</span>
-                <CheckCheck
-                  className={`w-3.5 h-3.5 ${msg.isRead ? 'text-[#0891b2]' : 'text-slate-400'}`}
-                />
+                {msg.isOptimistic ? (
+                  <Check className="w-3.5 h-3.5 text-slate-300" />
+                ) : (
+                  <CheckCheck
+                    className={`w-3.5 h-3.5 ${msg.isRead ? 'text-[#0891b2]' : 'text-slate-400'}`}
+                  />
+                )}
               </div>
             )}
           </div>

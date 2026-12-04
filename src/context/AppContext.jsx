@@ -1,6 +1,26 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { AppContext } from './useApp';
+import { useToastState } from './useToastState';
+import { useCallSession } from './useCallSession';
+import {
+  collectPendingMessageBatches,
+  createLocalMessage,
+  createOptimisticThought,
+  enrichThoughtsFromConversations,
+  mergeWorkspaceConversations,
+  mergeWorkspaceThoughts,
+  reconcileOptimisticMessage,
+  reconcileOptimisticThought,
+  resolveAllowedTab,
+  syncJobsCatalog,
+} from './workspaceHelpers';
 import { getAuthToken } from '../utils/apiClient';
+import {
+  clearTabSession,
+  debugSessionLog,
+  evaluateBootSession,
+  getTabSessionId,
+} from '../utils/sessionSecurity';
 import {
   checkApiHealth,
   getConsultants as apiGetConsultants,
@@ -21,13 +41,9 @@ import {
   markAllNotificationsRead as apiMarkAllNotifsRead,
   subscribeNewsletter as apiSubscribeNewsletter,
   toggleSavedThoughtOnServer as apiToggleSaveThought,
-  toggleMuteThoughtOnServer as apiToggleMuteThought,
   getJobsState as apiGetJobsState,
   toggleSavedJobOnServer as apiToggleSaveJob,
   applyJobOnServer as apiApplyJob,
-  getCallsFromServer as apiGetCalls,
-  startCallOnServer as apiStartCall,
-  endCallOnServer as apiEndCall,
 } from '../utils/thinkStorage';
 import {
   getCurrentUser as authGetCurrentUser,
@@ -44,77 +60,29 @@ import { INITIAL_JOBS } from '../data/mockSeedData';
 import { analyzeThought, generateAISolution } from '../utils/aiEngine';
 import { inspectMessageForPrivacy } from '../utils/contactPrivacy';
 
-function syncJobsCatalog(savedJobIds = [], appliedJobsById = {}, applicantCounts = {}) {
-  const savedSet = new Set(savedJobIds || []);
-  return INITIAL_JOBS.map((seedJob) => {
-    const application = appliedJobsById[seedJob.id] || null;
-    const dbCount = applicantCounts[seedJob.id] || 0;
-    return {
-      ...seedJob,
-      isSaved: savedSet.has(seedJob.id),
-      isApplied: Boolean(application),
-      appliedAt: application?.submittedAt || null,
-      applicationSummary: application,
-      applicantsCount: (seedJob.applicantsCount || 0) + dbCount,
-    };
-  });
-}
-
-function enrichThoughtsFromConversations(thoughtsList, conversationsList) {
-  if (!Array.isArray(thoughtsList) || thoughtsList.length === 0) return thoughtsList || [];
-  const convByThinkId = new Map();
-  (conversationsList || []).forEach((c) => {
-    if (c.thinkId) convByThinkId.set(c.thinkId, c);
-  });
-
-  return thoughtsList.map((t) => {
-    const conv = convByThinkId.get(t.id);
-    if (!conv) return t;
-    return {
-      ...t,
-      assignedConsultantId: t.assignedConsultantId || conv.consultantId || null,
-      consultantId: t.consultantId || conv.consultantId || null,
-      assignedConsultantName: t.assignedConsultantName || conv.consultantName || null,
-      assignedConsultantAvatar: t.assignedConsultantAvatar || conv.consultantAvatar || null,
-      clientName: t.clientName || conv.clientName,
-      clientAvatar: t.clientAvatar || conv.clientAvatar,
-    };
-  });
-}
+const REFRESH_VISIBLE_TABS = new Set([
+  'browse_thoughts',
+  'my_thoughts',
+  'my_consultations',
+  'messages',
+  'find_consultants',
+  'saved_solutions',
+]);
 
 export function AppProvider({ children }) {
   const [activeUser, setActiveUserState] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isAuthLoading, setIsAuthLoading] = useState(() => Boolean(getAuthToken()));
-  const [isDataLoading, setIsDataLoading] = useState(false);
-  const [apiHealth, setApiHealth] = useState(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const [sessionSid, setSessionSid] = useState(() => getTabSessionId() || null);
+  const [linkBlockedInfo, setLinkBlockedInfo] = useState(null);
 
   const [thinks, setThinksState] = useState([]);
   const [conversations, setConversationsState] = useState([]);
   const [notifications, setNotificationsState] = useState([]);
   const [consultants, setConsultants] = useState([]);
 
-  const [toast, setToast] = useState(null);
-  const toastTimerRef = useRef(null);
-  const showToast = useCallback((title, message, type = 'success') => {
-    const id = Date.now() + Math.random();
-    setToast({ title, message, type, id });
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => {
-      setToast((prev) => (prev?.id === id ? null : prev));
-    }, 4000);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, []);
-
-  const closeToast = useCallback(() => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast(null);
-  }, []);
+  const { toast, showToast, closeToast } = useToastState();
+  const { activeCall, startCall, endCall, clearCallState } = useCallSession();
 
   const role = activeUser?.role || 'client';
   const [activeTab, setActiveTab] = useState('chat');
@@ -122,11 +90,7 @@ export function AppProvider({ children }) {
   const [selectedThoughtId, setSelectedThoughtId] = useState(null);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [isNewThoughtModalOpen, setIsNewThoughtModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState('login');
   const [privacyAlert, setPrivacyAlert] = useState(null);
-  const [activeCall, setActiveCall] = useState(null);
-  const [callLogs, setCallLogs] = useState([]);
-  const [mutedThoughtIds, setMutedThoughtIdsState] = useState([]);
 
   const [savedJobIds, setSavedJobIds] = useState([]);
   const [appliedJobsById, setAppliedJobsById] = useState({});
@@ -136,38 +100,29 @@ export function AppProvider({ children }) {
   const conversationsRef = useRef(conversations);
   const thinksRef = useRef(thinks);
   const consultantsRef = useRef(consultants);
-  const activeCallRef = useRef(activeCall);
   const sessionRef = useRef(0);
+  const flushedPendingIdsRef = useRef(new Set());
 
   useEffect(() => {
     activeUserRef.current = activeUser;
     conversationsRef.current = conversations;
     thinksRef.current = thinks;
     consultantsRef.current = consultants;
-    activeCallRef.current = activeCall;
-  }, [activeUser, conversations, thinks, consultants, activeCall]);
+  }, [activeUser, conversations, thinks, consultants]);
 
-  const getNormalizeOpts = useCallback((user = activeUserRef.current, consList = consultantsRef.current) => {
-    const consultantsById = new Map();
-    (consList || []).forEach((c) => {
-      if (c?.id) consultantsById.set(c.id, c);
-    });
-    return {
-      savedIdsSet: new Set(user?.savedThoughts || []),
-      consultantsById,
-    };
-  }, []);
-
-  const checkHealth = useCallback(async () => {
-    try {
-      const health = await checkApiHealth();
-      setApiHealth(health);
-      return health;
-    } catch {
-      setApiHealth({ status: 'offline', database: 'disconnected' });
-      return null;
-    }
-  }, []);
+  const getNormalizeOpts = useCallback(
+    (user = activeUserRef.current, consList = consultantsRef.current) => {
+      const consultantsById = new Map();
+      (consList || []).forEach((c) => {
+        if (c?.id) consultantsById.set(c.id, c);
+      });
+      return {
+        savedIdsSet: new Set(user?.savedThoughts || []),
+        consultantsById,
+      };
+    },
+    []
+  );
 
   const loadConsultants = useCallback(async () => {
     try {
@@ -180,11 +135,32 @@ export function AppProvider({ children }) {
     }
   }, []);
 
+  const flushPendingMessages = useCallback(async (pendingToFlush, session) => {
+    for (const batch of pendingToFlush) {
+      for (const pendingMsg of batch.messages) {
+        if (session !== sessionRef.current) return;
+        try {
+          const { message: savedMsg } = await apiSendMessage(
+            batch.convId,
+            pendingMsg.text,
+            pendingMsg.attachments || []
+          );
+          if (savedMsg) {
+            setConversationsState((prev) =>
+              reconcileOptimisticMessage(prev, batch.convId, pendingMsg.id, savedMsg)
+            );
+          }
+        } catch (err) {
+          console.warn('[AppContext] Failed to flush queued message:', err.message);
+        }
+      }
+    }
+  }, []);
+
   const loadWorkspaceData = useCallback(
     async (userObj = activeUserRef.current, { silent = false } = {}) => {
       if (!userObj || !getAuthToken()) return;
       const session = sessionRef.current;
-      if (!silent) setIsDataLoading(true);
 
       try {
         const isQueueViewer = userObj.role === 'consultant' || userObj.role === 'admin';
@@ -192,21 +168,29 @@ export function AppProvider({ children }) {
         if (session !== sessionRef.current) return;
         const normOpts = getNormalizeOpts(userObj, consList);
 
-        const [thoughtsRes, convsRes, notifsRes, jobsRes, callsRes] = await Promise.allSettled([
+        const [thoughtsRes, convsRes, notifsRes, jobsRes] = await Promise.allSettled([
           isQueueViewer
             ? apiGetAllThoughts({ limit: 100 }, normOpts)
             : apiGetMyThoughts({ limit: 100 }, normOpts),
           apiGetConversations(),
           apiGetNotifications(),
           apiGetJobsState(),
-          apiGetCalls(),
         ]);
         if (session !== sessionRef.current) return;
 
         const fetchedConvs =
           convsRes.status === 'fulfilled' ? convsRes.value : conversationsRef.current;
+
+        const { pendingToFlush, flushedThoughtIds } = collectPendingMessageBatches(
+          thinksRef.current,
+          fetchedConvs,
+          flushedPendingIdsRef.current
+        );
+
         if (convsRes.status === 'fulfilled') {
-          setConversationsState(fetchedConvs);
+          setConversationsState((prev) =>
+            mergeWorkspaceConversations(prev, fetchedConvs, pendingToFlush)
+          );
         }
 
         if (thoughtsRes.status === 'fulfilled') {
@@ -214,7 +198,13 @@ export function AppProvider({ children }) {
             thoughtsRes.value.thoughts || [],
             fetchedConvs
           );
-          setThinksState(enriched);
+          setThinksState((prev) =>
+            mergeWorkspaceThoughts(prev, enriched, flushedThoughtIds)
+          );
+        }
+
+        if (pendingToFlush.length > 0) {
+          flushPendingMessages(pendingToFlush, session);
         }
 
         if (notifsRes.status === 'fulfilled') {
@@ -230,43 +220,75 @@ export function AppProvider({ children }) {
           });
           setAppliedJobsById(appMap);
         }
-
-        if (callsRes.status === 'fulfilled') {
-          setCallLogs(callsRes.value || []);
-        }
       } catch (err) {
         if (!silent && session === sessionRef.current) {
           showToast('Sync Warning', err.message || 'Could not load latest workspace data.', 'error');
         }
-      } finally {
-        if (!silent) setIsDataLoading(false);
       }
     },
-    [getNormalizeOpts, loadConsultants, showToast]
+    [flushPendingMessages, getNormalizeOpts, loadConsultants, showToast]
   );
 
   useEffect(() => {
     let cancelled = false;
 
     async function bootstrap() {
-      checkHealth();
+      checkApiHealth().catch(() => {});
       loadConsultants();
 
       try {
-        if (!getAuthToken()) return;
-        const user = await authGetCurrentUser();
+        const bootResult = await evaluateBootSession();
+        if (cancelled) return;
+
+        if (bootResult.status === 'blocked') {
+          setActiveUserState(null);
+          setIsAuthenticated(false);
+          setSessionSid(null);
+          setLinkBlockedInfo({
+            code: bootResult.code,
+            message: bootResult.message,
+            sid: bootResult.sid || null,
+            timestamp: new Date().toISOString(),
+          });
+          return;
+        }
+
+        if (bootResult.status === 'logged_out' || bootResult.status !== 'active') {
+          setActiveUserState(null);
+          setIsAuthenticated(false);
+          setSessionSid(null);
+          setLinkBlockedInfo(null);
+          if (bootResult.status === 'logged_out' && bootResult.notice) {
+            showToast('Session Ended', bootResult.notice, 'warning');
+          }
+          return;
+        }
+
+        const { user, authError } = await authGetCurrentUser();
         if (cancelled) return;
 
         if (user) {
+          const allowedTab = resolveAllowedTab(user.role, bootResult.tab);
+          setSessionSid(bootResult.sid || getTabSessionId() || null);
+          setLinkBlockedInfo(null);
           setActiveUserState(user);
-          setMutedThoughtIdsState(user.mutedThoughtIds || []);
           setSavedJobIds(user.savedJobIds || []);
           setIsAuthenticated(true);
-          setActiveTab(redirectByRole(user.role));
+          setActiveTab(allowedTab);
           await loadWorkspaceData(user);
         } else {
+          clearTabSession({ rotateSecret: true });
           setActiveUserState(null);
           setIsAuthenticated(false);
+          setSessionSid(null);
+          setLinkBlockedInfo({
+            code: authError?.code || 'SESSION_EXPIRED',
+            message:
+              authError?.message ||
+              'Your session is no longer active or was invalidated. Please sign in again.',
+            sid: bootResult.sid || null,
+            timestamp: new Date().toISOString(),
+          });
         }
       } catch (err) {
         console.warn('[AppContext] Session restore failed:', err.message);
@@ -283,36 +305,55 @@ export function AppProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [checkHealth, loadConsultants, loadWorkspaceData, showToast]);
+  }, [loadConsultants, loadWorkspaceData, showToast]);
 
-  const logoutUser = useCallback(() => {
-    sessionRef.current += 1;
-    authLogoutUser();
-    setIsAuthenticated(false);
-    setActiveUserState(null);
-    setIsDataLoading(false);
-    setThinksState([]);
-    setConversationsState([]);
-    setNotificationsState([]);
-    setSavedJobIds([]);
-    setAppliedJobsById({});
-    setJobApplicantCounts({});
-    setCallLogs([]);
-    setMutedThoughtIdsState([]);
-    setActiveChatThoughtId(null);
-    setActiveConversationId(null);
-    setSelectedThoughtId(null);
-    setIsNewThoughtModalOpen(false);
-    setPrivacyAlert(null);
-    setActiveCall(null);
-    setActiveTab('chat');
-    closeToast();
-  }, [closeToast]);
+  const logoutUser = useCallback(
+    (reason = 'manual_logout', options = {}) => {
+      sessionRef.current += 1;
+      flushedPendingIdsRef.current.clear();
+      thinksRef.current = [];
+      conversationsRef.current = [];
+      authLogoutUser(reason, options);
+      setIsAuthenticated(false);
+      setSessionSid(null);
+      setActiveUserState(null);
+      setThinksState([]);
+      setConversationsState([]);
+      setNotificationsState([]);
+      setSavedJobIds([]);
+      setAppliedJobsById({});
+      setJobApplicantCounts({});
+      setActiveChatThoughtId(null);
+      setActiveConversationId(null);
+      setSelectedThoughtId(null);
+      setIsNewThoughtModalOpen(false);
+      setPrivacyAlert(null);
+      clearCallState();
+      setActiveTab('chat');
+      closeToast();
+    },
+    [clearCallState, closeToast]
+  );
+
+  const clearLinkBlockedInfo = useCallback(() => setLinkBlockedInfo(null), []);
 
   useEffect(() => {
-    const handleUnauthorized = () => {
-      logoutUser();
-      showToast('Session Expired', 'Please sign in again to continue.', 'warning');
+    const handleUnauthorized = (event) => {
+      const code = event?.detail?.code || 'SESSION_EXPIRED';
+      const msg = event?.detail?.message || 'Please sign in again to continue.';
+      debugSessionLog('UNAUTHORIZED_EVENT_LOGOUT', { code }, 'warn');
+      logoutUser('unauthorized_401', { useKeepalive: true });
+      if (['TAB_MISMATCH', 'MISSING_TAB_SECRET', 'SESSION_ID_MISMATCH'].includes(code)) {
+        setLinkBlockedInfo({
+          code,
+          message: msg,
+          sid: null,
+          timestamp: new Date().toISOString(),
+        });
+      } else if (typeof window !== 'undefined') {
+        window.history.replaceState({ view: 'auth', authMode: 'login' }, '', '/login');
+      }
+      showToast('Session Expired', msg, 'warning');
     };
     window.addEventListener('overthink_unauthorized', handleUnauthorized);
     return () => window.removeEventListener('overthink_unauthorized', handleUnauthorized);
@@ -336,8 +377,7 @@ export function AppProvider({ children }) {
   }, [isAuthenticated, activeUser?.id, loadWorkspaceData]);
 
   useEffect(() => {
-    if (!isAuthenticated || !activeUser?.id) return undefined;
-    if (!['browse_thoughts', 'my_thoughts', 'my_consultations', 'messages', 'find_consultants', 'saved_solutions'].includes(activeTab)) {
+    if (!isAuthenticated || !activeUser?.id || !REFRESH_VISIBLE_TABS.has(activeTab)) {
       return undefined;
     }
     const timer = setTimeout(() => {
@@ -347,9 +387,11 @@ export function AppProvider({ children }) {
   }, [activeTab, isAuthenticated, activeUser?.id, loadWorkspaceData]);
 
   const applyAuthenticatedSession = useCallback(
-    async (user, toastTitle, toastMessage) => {
+    async (user, toastTitle, toastMessage, sid = null) => {
+      const resolvedSid = sid || getTabSessionId() || null;
+      setSessionSid(resolvedSid);
+      setLinkBlockedInfo(null);
       setActiveUserState(user);
-      setMutedThoughtIdsState(user?.mutedThoughtIds || []);
       setSavedJobIds(user?.savedJobIds || []);
       setIsAuthenticated(true);
       setActiveTab(redirectByRole(user?.role));
@@ -369,7 +411,8 @@ export function AppProvider({ children }) {
           await applyAuthenticatedSession(
             res.user,
             'Welcome Back',
-            `Signed in successfully as ${res.user.name}.`
+            `Signed in successfully as ${res.user.name}.`,
+            res.session?.sid
           );
         }
         return res;
@@ -389,7 +432,8 @@ export function AppProvider({ children }) {
           await applyAuthenticatedSession(
             res.user,
             'Account Created!',
-            `Welcome to OverThink, ${res.user.name}!`
+            `Welcome to OverThink, ${res.user.name}!`,
+            res.session?.sid
           );
         }
         return res;
@@ -401,10 +445,7 @@ export function AppProvider({ children }) {
     [applyAuthenticatedSession]
   );
 
-  const resetPassword = useCallback(
-    async (payload) => authResetPassword(payload),
-    []
-  );
+  const resetPassword = useCallback((payload) => authResetPassword(payload), []);
 
   const loginDemoConsultant = useCallback(async () => {
     try {
@@ -413,7 +454,8 @@ export function AppProvider({ children }) {
         await applyAuthenticatedSession(
           res.user,
           'Demo Consultant Ready',
-          'Signed in directly to Consultant Workspace (exam skipped for demo).'
+          'Signed in directly to Consultant Workspace (exam skipped for demo).',
+          res.session?.sid
         );
       }
       return res;
@@ -425,7 +467,7 @@ export function AppProvider({ children }) {
 
   const fetchThoughtDetails = useCallback(
     async (thoughtId) => {
-      if (!thoughtId) return null;
+      if (!thoughtId || String(thoughtId).startsWith('temp_')) return null;
       try {
         const normOpts = getNormalizeOpts();
         const [thoughtRes, repliesRes] = await Promise.allSettled([
@@ -443,13 +485,7 @@ export function AppProvider({ children }) {
             ? repliesRes.value
             : fetchedThought.replies || [];
 
-        const mergedThought = normalizeThought(
-          {
-            ...fetchedThought,
-            replies,
-          },
-          normOpts
-        );
+        const mergedThought = normalizeThought({ ...fetchedThought, replies }, normOpts);
 
         setThinksState((prev) => {
           const exists = prev.some((t) => t.id === mergedThought.id);
@@ -483,8 +519,28 @@ export function AppProvider({ children }) {
       }
 
       const user = activeUserRef.current;
-      const aiAnalysis = analyzeThought(title, description, attachments);
+      const trimmedTitle = title.trim();
+      const trimmedDescription = (description || title).trim();
+      const aiAnalysis = analyzeThought(trimmedTitle, trimmedDescription, attachments);
       const assignedCategory = category || aiAnalysis.category || 'General Consultation';
+      const tags = aiAnalysis.tags || [assignedCategory];
+      const tempId = `temp_think_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+      const optimisticThink = createOptimisticThought({
+        tempId,
+        user,
+        title: trimmedTitle,
+        description: trimmedDescription,
+        category: assignedCategory,
+        urgency,
+        solverType,
+        tags,
+        attachments,
+      });
+
+      thinksRef.current = [optimisticThink, ...(thinksRef.current || [])];
+      setThinksState((prev) => [optimisticThink, ...prev]);
+      setActiveChatThoughtId(tempId);
 
       try {
         const normOpts = getNormalizeOpts();
@@ -492,12 +548,12 @@ export function AppProvider({ children }) {
           {
             name: user?.name,
             email: user?.email,
-            title: title.trim(),
-            description: (description || title).trim(),
+            title: trimmedTitle,
+            description: trimmedDescription,
             category: assignedCategory,
             urgency,
             solverType,
-            tags: aiAnalysis.tags || [assignedCategory],
+            tags,
             attachments,
           },
           normOpts
@@ -505,41 +561,42 @@ export function AppProvider({ children }) {
 
         const normalizedWithUser = {
           ...newThink,
+          clientKey: tempId,
           clientId: newThink.clientId || user?.id,
           clientName: newThink.clientName || user?.name,
           clientAvatar: newThink.clientAvatar || user?.profileImage || user?.avatar,
         };
 
-        setThinksState((prev) => [normalizedWithUser, ...prev]);
-        setActiveChatThoughtId(normalizedWithUser.id);
+        thinksRef.current = reconcileOptimisticThought(thinksRef.current, tempId, normalizedWithUser);
+        setThinksState((prev) => reconcileOptimisticThought(prev, tempId, normalizedWithUser));
+        setActiveChatThoughtId((prev) => (prev === tempId ? normalizedWithUser.id : prev));
+        setSelectedThoughtId((prev) => (prev === tempId ? normalizedWithUser.id : prev));
 
         showToast(
           'OverThink Submitted!',
-          `"${normalizedWithUser.title.slice(0, 40)}..." is now live for consultants to review. Status: Pending`,
+          `"${normalizedWithUser.title.slice(0, 40)}..." is now live for consultants to review.`,
           'success'
         );
 
-        loadWorkspaceData(user, { silent: true });
         return normalizedWithUser;
       } catch (err) {
+        thinksRef.current = (thinksRef.current || []).filter((t) => t.id !== tempId);
+        setThinksState((prev) => prev.filter((t) => t.id !== tempId));
+        setActiveChatThoughtId((prev) => (prev === tempId ? null : prev));
+        setSelectedThoughtId((prev) => (prev === tempId ? null : prev));
         showToast('Submission Failed', err.message || 'Could not submit OverThink.', 'error');
         return null;
       }
     },
-    [getNormalizeOpts, loadWorkspaceData, showToast]
+    [getNormalizeOpts, showToast]
   );
-
-  const submitThought = useCallback((params) => submitThink(params), [submitThink]);
 
   const acceptThink = useCallback(
     async (thinkId) => {
       try {
         const user = activeUserRef.current;
         const normOpts = getNormalizeOpts();
-        const { think, conversation, alreadyAccepted } = await apiAcceptThink(
-          thinkId,
-          normOpts
-        );
+        const { think, conversation, alreadyAccepted } = await apiAcceptThink(thinkId, normOpts);
 
         if (think) {
           const enrichedThink = {
@@ -576,19 +633,13 @@ export function AppProvider({ children }) {
           setActiveTab('messages');
         }
 
-        if (alreadyAccepted) {
-          showToast(
-            'Already Accepted',
-            'You have already accepted this OverThink. Opening conversation...',
-            'info'
-          );
-        } else {
-          showToast(
-            'OverThink Accepted!',
-            `Assigned to ${user?.name || 'Consultant'}. Shared conversation created.`,
-            'success'
-          );
-        }
+        showToast(
+          alreadyAccepted ? 'Already Accepted' : 'OverThink Accepted!',
+          alreadyAccepted
+            ? 'You have already accepted this OverThink. Opening conversation...'
+            : `Assigned to ${user?.name || 'Consultant'}. Shared conversation created.`,
+          alreadyAccepted ? 'info' : 'success'
+        );
 
         loadWorkspaceData(user, { silent: true });
         return { think, conversation };
@@ -600,17 +651,11 @@ export function AppProvider({ children }) {
     [getNormalizeOpts, loadWorkspaceData, showToast]
   );
 
-  const claimThought = useCallback((thoughtId) => acceptThink(thoughtId), [acceptThink]);
-
   const updateThinkStatus = useCallback(
     async (thinkId, newStatus, extra = {}) => {
       try {
         const normOpts = getNormalizeOpts();
-        const updated = await apiUpdateThink(
-          thinkId,
-          { status: newStatus, ...extra },
-          normOpts
-        );
+        const updated = await apiUpdateThink(thinkId, { status: newStatus, ...extra }, normOpts);
 
         setThinksState((prev) =>
           prev.map((t) => {
@@ -618,10 +663,8 @@ export function AppProvider({ children }) {
             return {
               ...t,
               ...updated,
-              assignedConsultantName:
-                updated.assignedConsultantName || t.assignedConsultantName,
-              assignedConsultantAvatar:
-                updated.assignedConsultantAvatar || t.assignedConsultantAvatar,
+              assignedConsultantName: updated.assignedConsultantName || t.assignedConsultantName,
+              assignedConsultantAvatar: updated.assignedConsultantAvatar || t.assignedConsultantAvatar,
               replies: updated.replies?.length ? updated.replies : t.replies,
               solutions: updated.solutions?.length ? updated.solutions : t.solutions,
             };
@@ -629,9 +672,7 @@ export function AppProvider({ children }) {
         );
 
         setConversationsState((prev) =>
-          prev.map((c) =>
-            c.thinkId === thinkId ? { ...c, status: newStatus } : c
-          )
+          prev.map((c) => (c.thinkId === thinkId ? { ...c, status: newStatus } : c))
         );
 
         const formattedStatus = String(newStatus).replace('_', ' ').toUpperCase();
@@ -659,31 +700,25 @@ export function AppProvider({ children }) {
           prev.map((t) => {
             if (t.id !== thoughtId) return t;
             const nextReplies = [...(t.replies || []), reply].filter(Boolean);
-            const merged = normalizeThought(
+            return normalizeThought(
               {
                 ...t,
                 ...(thought || {}),
                 replies: nextReplies,
-                assignedConsultantName:
-                  thought?.assignedConsultantName || t.assignedConsultantName,
+                assignedConsultantName: thought?.assignedConsultantName || t.assignedConsultantName,
                 assignedConsultantAvatar:
                   thought?.assignedConsultantAvatar || t.assignedConsultantAvatar,
               },
               getNormalizeOpts()
             );
-            return merged;
           })
         );
 
         setConversationsState((prev) =>
-          prev.map((c) =>
-            c.thinkId === thoughtId ? { ...c, status: 'answered' } : c
-          )
+          prev.map((c) => (c.thinkId === thoughtId ? { ...c, status: 'answered' } : c))
         );
 
-        const emailHint = emailNotification?.sent
-          ? ' Client notified via email.'
-          : '';
+        const emailHint = emailNotification?.sent ? ' Client notified via email.' : '';
         showToast(
           'Solution Reply Delivered!',
           `Your reply has been published and marked as Answered.${emailHint}`,
@@ -698,47 +733,6 @@ export function AppProvider({ children }) {
       }
     },
     [getNormalizeOpts, loadWorkspaceData, showToast]
-  );
-
-  const submitSolution = useCallback(
-    async (thoughtId, solutionData) => {
-      const user = activeUserRef.current;
-      const summary =
-        typeof solutionData === 'string'
-          ? solutionData
-          : solutionData?.executiveSummary ||
-            solutionData?.message ||
-            'Solution delivered.';
-      const checklist = Array.isArray(solutionData?.actionChecklist)
-        ? solutionData.actionChecklist
-        : Array.isArray(solutionData?.actionPlan)
-          ? solutionData.actionPlan.map((s) =>
-              typeof s === 'string' ? s : s.title || s.details
-            )
-          : [];
-
-      let replyRes = null;
-      if (summary && summary.trim().length >= 2) {
-        replyRes = await submitReply(thoughtId, {
-          message: summary.trim(),
-          responderType: user?.role === 'admin' ? 'admin' : 'consultant',
-          actionChecklist: checklist,
-        });
-        if (!replyRes) return null;
-      }
-
-      const statusRes = await updateThinkStatus(thoughtId, 'resolved', {
-        solution: {
-          ...(typeof solutionData === 'object' ? solutionData : { executiveSummary: summary }),
-          submittedAt: new Date().toISOString(),
-          consultantId: user?.id,
-          consultantName: user?.name,
-        },
-      });
-
-      return statusRes || replyRes?.thought || null;
-    },
-    [submitReply, updateThinkStatus]
   );
 
   const triggerAIFallback = useCallback(
@@ -788,24 +782,73 @@ export function AppProvider({ children }) {
         }
       }
 
-      const conv = (conversationsRef.current || []).find(
-        (c) => c.id === targetId || c.thinkId === targetId
-      );
-
-      if (!conv) {
-        showToast(
-          'Awaiting Consultant Acceptance',
-          'Direct 1-on-1 chat opens automatically as soon as a consultant accepts your OverThink.',
-          'info'
-        );
-        return null;
-      }
-
+      const user = activeUserRef.current;
       const textToSend =
         finalText ||
         (attachments?.length > 0
           ? `Shared attachment: ${attachments.map((a) => a.name).join(', ')}`
           : '');
+
+      const conv = (conversationsRef.current || []).find(
+        (c) => c.id === targetId || c.thinkId === targetId
+      );
+
+      if (!conv) {
+        const pendingThink = (thinksRef.current || []).find((t) => t.id === targetId);
+        if (!pendingThink) {
+          showToast(
+            'Awaiting Consultant Acceptance',
+            'Direct 1-on-1 chat opens automatically as soon as a consultant accepts your OverThink.',
+            'info'
+          );
+          return null;
+        }
+
+        const pendingId = `temp_pending_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const pendingMsg = createLocalMessage({
+          id: pendingId,
+          user,
+          text: textToSend,
+          attachments,
+          thoughtId: pendingThink.id,
+          isPendingAcceptance: true,
+        });
+
+        const appendPending = (list) =>
+          (list || []).map((t) =>
+            t.id === pendingThink.id
+              ? { ...t, pendingMessages: [...(t.pendingMessages || []), pendingMsg] }
+              : t
+          );
+
+        thinksRef.current = appendPending(thinksRef.current);
+        setThinksState(appendPending);
+        return pendingMsg;
+      }
+
+      const tempId = `temp_msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const optimisticMsg = createLocalMessage({
+        id: tempId,
+        user,
+        text: textToSend,
+        attachments,
+        conversationId: conv.id,
+        isOptimistic: true,
+      });
+
+      const appendOptimistic = (list) =>
+        (list || []).map((c) =>
+          c.id === conv.id
+            ? {
+                ...c,
+                messages: [...(c.messages || []), optimisticMsg],
+                updatedAt: optimisticMsg.createdAt,
+              }
+            : c
+        );
+
+      conversationsRef.current = appendOptimistic(conversationsRef.current);
+      setConversationsState(appendOptimistic);
 
       try {
         const { message, conversation } = await apiSendMessage(
@@ -814,22 +857,27 @@ export function AppProvider({ children }) {
           attachments
         );
 
-        if (conversation) {
-          setConversationsState((prev) =>
-            prev.map((c) => (c.id === conversation.id ? conversation : c))
-          );
-        } else if (message) {
-          setConversationsState((prev) =>
-            prev.map((c) =>
-              c.id === conv.id
-                ? { ...c, messages: [...(c.messages || []), message] }
-                : c
-            )
-          );
-        }
+        conversationsRef.current = reconcileOptimisticMessage(
+          conversationsRef.current,
+          conv.id,
+          tempId,
+          message,
+          conversation
+        );
+        setConversationsState((prev) =>
+          reconcileOptimisticMessage(prev, conv.id, tempId, message, conversation)
+        );
 
-        return message;
+        return message || optimisticMsg;
       } catch (err) {
+        const removeOptimistic = (list) =>
+          (list || []).map((c) =>
+            c.id === conv.id
+              ? { ...c, messages: (c.messages || []).filter((m) => m.id !== tempId) }
+              : c
+          );
+        conversationsRef.current = removeOptimistic(conversationsRef.current);
+        setConversationsState(removeOptimistic);
         showToast('Message Failed', err.message || 'Could not send message.', 'error');
         return null;
       }
@@ -844,6 +892,22 @@ export function AppProvider({ children }) {
 
   const deleteMessage = useCallback(
     async (messageId, optionalConvId = null) => {
+      const hasPending = (thinksRef.current || []).some((t) =>
+        (t.pendingMessages || []).some((m) => m.id === messageId)
+      );
+      if (hasPending) {
+        const removePending = (list) =>
+          (list || []).map((t) =>
+            (t.pendingMessages || []).some((m) => m.id === messageId)
+              ? { ...t, pendingMessages: t.pendingMessages.filter((m) => m.id !== messageId) }
+              : t
+          );
+        thinksRef.current = removePending(thinksRef.current);
+        setThinksState(removePending);
+        showToast('Message Deleted', 'Message removed.', 'info');
+        return;
+      }
+
       const targetConv = optionalConvId
         ? (conversationsRef.current || []).find((c) => c.id === optionalConvId)
         : (conversationsRef.current || []).find((c) =>
@@ -852,15 +916,23 @@ export function AppProvider({ children }) {
 
       if (!targetConv) return;
 
+      if (String(messageId).startsWith('temp_')) {
+        setConversationsState((prev) =>
+          prev.map((c) =>
+            c.id === targetConv.id
+              ? { ...c, messages: (c.messages || []).filter((m) => m.id !== messageId) }
+              : c
+          )
+        );
+        return;
+      }
+
       try {
         await apiDeleteMessage(targetConv.id, messageId);
         setConversationsState((prev) =>
           prev.map((c) =>
             c.id === targetConv.id
-              ? {
-                  ...c,
-                  messages: (c.messages || []).filter((m) => m.id !== messageId),
-                }
+              ? { ...c, messages: (c.messages || []).filter((m) => m.id !== messageId) }
               : c
           )
         );
@@ -878,11 +950,22 @@ export function AppProvider({ children }) {
       const conv = (conversationsRef.current || []).find(
         (c) => c.id === targetId || c.thinkId === targetId
       );
-      if (!conv) return;
+      if (!conv) {
+        const pendingThink = (thinksRef.current || []).find((t) => t.id === targetId);
+        if (pendingThink?.pendingMessages?.length) {
+          const clearPending = (list) =>
+            (list || []).map((t) => (t.id === targetId ? { ...t, pendingMessages: [] } : t));
+          thinksRef.current = clearPending(thinksRef.current);
+          setThinksState(clearPending);
+          showToast('Chat Cleared', 'Your queued messages were cleared.', 'info');
+        }
+        return;
+      }
 
       const deletable = (conv.messages || []).filter(
         (m) =>
           !m.isProblemPost &&
+          !String(m.id).startsWith('temp_') &&
           (m.senderId === user?.id || user?.role === 'admin')
       );
 
@@ -904,19 +987,18 @@ export function AppProvider({ children }) {
       setConversationsState((prev) =>
         prev.map((c) =>
           c.id === conv.id
-            ? {
-                ...c,
-                messages: (c.messages || []).filter((m) => !deletedSet.has(m.id)),
-              }
+            ? { ...c, messages: (c.messages || []).filter((m) => !deletedSet.has(m.id)) }
             : c
         )
       );
 
-      if (deletedSet.size === deletable.length) {
-        showToast('Chat Cleared', 'Your messages were cleared from the consultation.', 'info');
-      } else {
-        showToast('Clear Incomplete', 'Some messages could not be deleted.', 'error');
-      }
+      showToast(
+        deletedSet.size === deletable.length ? 'Chat Cleared' : 'Clear Incomplete',
+        deletedSet.size === deletable.length
+          ? 'Your messages were cleared from the consultation.'
+          : 'Some messages could not be deleted.',
+        deletedSet.size === deletable.length ? 'info' : 'error'
+      );
     },
     [showToast]
   );
@@ -987,7 +1069,11 @@ export function AppProvider({ children }) {
         if (updatedUser.role === 'consultant') {
           loadConsultants();
         }
-        if (updates.name !== undefined || updates.avatar !== undefined || updates.profileImage !== undefined) {
+        if (
+          updates.name !== undefined ||
+          updates.avatar !== undefined ||
+          updates.profileImage !== undefined
+        ) {
           loadWorkspaceData(updatedUser, { silent: true });
         }
         showToast('Profile Saved', 'Profile details have been permanently saved.', 'success');
@@ -1001,25 +1087,13 @@ export function AppProvider({ children }) {
   );
 
   const updateConsultantProfile = useCallback(
-    async (updates) => updateUserProfile(activeUserRef.current?.id, updates),
-    [updateUserProfile]
-  );
-
-  const setClientUser = useCallback(
-    async (updaterOrObj) => {
-      const current = activeUserRef.current;
-      const nextVal =
-        typeof updaterOrObj === 'function'
-          ? updaterOrObj(current)
-          : { ...current, ...updaterOrObj };
-      return updateUserProfile(current?.id, nextVal);
-    },
+    (updates) => updateUserProfile(activeUserRef.current?.id, updates),
     [updateUserProfile]
   );
 
   const toggleSaveThought = useCallback(
     async (thoughtId) => {
-      if (!thoughtId) return;
+      if (!thoughtId || String(thoughtId).startsWith('temp_')) return;
       try {
         const { isSaved, savedThoughts } = await apiToggleSaveThought(thoughtId);
         setActiveUserState((prev) => (prev ? { ...prev, savedThoughts } : prev));
@@ -1033,44 +1107,12 @@ export function AppProvider({ children }) {
     [showToast]
   );
 
-  const setMutedThoughtIds = useCallback(async (updaterOrIds) => {
-    const nextIds =
-      typeof updaterOrIds === 'function'
-        ? updaterOrIds(activeUserRef.current?.mutedThoughtIds || [])
-        : updaterOrIds;
-    setMutedThoughtIdsState(nextIds);
-    try {
-      const updatedUser = await authUpdateProfile({ mutedThoughtIds: nextIds });
-      if (updatedUser) setActiveUserState(updatedUser);
-    } catch (err) {
-      console.warn('[AppContext] Failed to persist muted thoughts:', err.message);
-    }
-  }, []);
-
-  const toggleMuteThought = useCallback(
-    async (thoughtId) => {
-      if (!thoughtId) return;
-      try {
-        const { mutedThoughtIds: nextMuted } = await apiToggleMuteThought(thoughtId);
-        setMutedThoughtIdsState(nextMuted);
-        setActiveUserState((prev) =>
-          prev ? { ...prev, mutedThoughtIds: nextMuted } : prev
-        );
-      } catch (err) {
-        showToast('Mute Failed', err.message || 'Could not update mute setting.', 'error');
-      }
-    },
-    [showToast]
-  );
-
   const toggleSaveJob = useCallback(
     async (jobId) => {
       try {
         const { isSaved, savedJobIds: nextSaved } = await apiToggleSaveJob(jobId);
         setSavedJobIds(nextSaved);
-        setActiveUserState((prev) =>
-          prev ? { ...prev, savedJobIds: nextSaved } : prev
-        );
+        setActiveUserState((prev) => (prev ? { ...prev, savedJobIds: nextSaved } : prev));
         showToast(
           isSaved ? 'Job Saved' : 'Job Unsaved',
           'Job listing updated permanently in your account.',
@@ -1113,61 +1155,33 @@ export function AppProvider({ children }) {
     [showToast]
   );
 
-  const setConsultantVerification = useCallback(
-    async (consultantId, status) => {
-      const isApproved = status === 'approved';
-      if (activeUserRef.current?.id === consultantId) {
-        await updateUserProfile(consultantId, {
-          isVerified: isApproved,
-          assessmentPassed: isApproved,
-        });
-      } else {
-        setConsultants((prev) =>
-          prev.map((c) =>
-            c.id === consultantId
-              ? { ...c, isVerified: isApproved, assessmentPassed: isApproved }
-              : c
-          )
-        );
-        showToast(
-          'Verification Updated',
-          `Consultant credentials ${isApproved ? 'approved' : 'revoked'}.`,
-          'info'
-        );
-      }
-    },
-    [showToast, updateUserProfile]
-  );
+  const openChatWithThought = useCallback((thoughtId, conversationId = null) => {
+    const conv =
+      (conversationId &&
+        (conversationsRef.current || []).find((c) => c.id === conversationId)) ||
+      (thoughtId &&
+        (conversationsRef.current || []).find((c) => c.thinkId === thoughtId)) ||
+      null;
 
-  const resetAllData = useCallback(() => {
-    loadWorkspaceData(activeUserRef.current);
-    showToast('Workspace Refreshed', 'Synced latest records from server.', 'info');
-  }, [loadWorkspaceData, showToast]);
+    setActiveChatThoughtId(thoughtId || conv?.thinkId || null);
 
-  const openChatWithThought = useCallback(
-    (thoughtId) => {
-      setActiveChatThoughtId(thoughtId);
-      const conv = (conversationsRef.current || []).find(
-        (c) => c.thinkId === thoughtId
-      );
-      if (conv) {
-        setSelectedThoughtId(null);
-        setActiveConversationId(conv.id);
-        setActiveTab('messages');
-      } else {
-        setActiveConversationId(null);
-        const currentRole = activeUserRef.current?.role;
-        if (currentRole === 'consultant' || currentRole === 'admin') {
-          setSelectedThoughtId(thoughtId);
-          setActiveTab('browse_thoughts');
-        } else {
-          setSelectedThoughtId(null);
-          setActiveTab('chat');
-        }
-      }
-    },
-    []
-  );
+    if (conv) {
+      setSelectedThoughtId(null);
+      setActiveConversationId(conv.id);
+      setActiveTab('messages');
+      return;
+    }
+
+    setActiveConversationId(null);
+    const currentRole = activeUserRef.current?.role;
+    if (currentRole === 'consultant' || currentRole === 'admin') {
+      setSelectedThoughtId(thoughtId);
+      setActiveTab('browse_thoughts');
+    } else {
+      setSelectedThoughtId(null);
+      setActiveTab('chat');
+    }
+  }, []);
 
   const startNewChat = useCallback(() => {
     setActiveChatThoughtId(null);
@@ -1177,65 +1191,11 @@ export function AppProvider({ children }) {
     setIsNewThoughtModalOpen(false);
   }, []);
 
-  const startCall = useCallback(
-    async ({ thoughtId, participantName, participantAvatar, callType = 'video' }) => {
-      const startedAt = Date.now();
-      setActiveCall({
-        thoughtId,
-        participantName,
-        participantAvatar,
-        callType,
-        startTime: startedAt,
-        callLogId: null,
-      });
-
-      try {
-        const call = await apiStartCall({
-          thoughtId,
-          participantName,
-          participantAvatar,
-          callType,
-        });
-        if (call?._id) {
-          setCallLogs((prev) => [call, ...prev]);
-          setActiveCall((prev) =>
-            prev && prev.startTime === startedAt ? { ...prev, callLogId: call._id } : prev
-          );
-        }
-      } catch (err) {
-        console.warn('[AppContext] startCall log failed:', err.message);
-      }
-    },
+  const subscribeNewsletter = useCallback(
+    (email, source = 'landing_footer') => apiSubscribeNewsletter(email, source),
     []
   );
 
-  const endCall = useCallback(async () => {
-    const currentCall = activeCallRef.current;
-    setActiveCall(null);
-    if (currentCall?.callLogId) {
-      const durationSeconds = Math.max(
-        0,
-        Math.round((Date.now() - (currentCall.startTime || Date.now())) / 1000)
-      );
-      try {
-        const endedCall = await apiEndCall(currentCall.callLogId, durationSeconds);
-        if (endedCall?._id) {
-          setCallLogs((prev) =>
-            prev.map((c) => (c._id === endedCall._id ? endedCall : c))
-          );
-        }
-      } catch (err) {
-        console.warn('[AppContext] endCall log failed:', err.message);
-      }
-    }
-  }, []);
-
-  const subscribeNewsletter = useCallback(async (email, source = 'landing_footer') => {
-    return apiSubscribeNewsletter(email, source);
-  }, []);
-
-  const currentUser = activeUser;
-  const clientUser = activeUser?.role === 'client' ? activeUser : null;
   const consultantUser =
     activeUser?.role === 'consultant'
       ? activeUser
@@ -1253,16 +1213,10 @@ export function AppProvider({ children }) {
 
   const value = {
     activeUser,
-    currentUser,
-    clientUser,
+    currentUser: activeUser,
     consultantUser,
     role,
-
-    apiHealth,
-    checkHealth,
     isAuthLoading,
-    isDataLoading,
-    refreshData: () => loadWorkspaceData(activeUserRef.current),
 
     thinks,
     thoughts: thinks,
@@ -1272,9 +1226,7 @@ export function AppProvider({ children }) {
 
     fetchThoughtDetails,
     submitThink,
-    submitThought,
     acceptThink,
-    claimThought,
     updateThinkStatus,
     submitReply,
     getRepliesForThought: apiGetRepliesForThought,
@@ -1282,17 +1234,13 @@ export function AppProvider({ children }) {
     sendMessage,
     deleteMessage,
     clearChat,
-    submitSolution,
     triggerAIFallback,
     toggleSaveJob,
     applyJob,
-    setConsultantVerification,
     markConversationRead,
     markNotificationRead,
     markAllNotificationsRead,
-    resetAllData,
     updateConsultantProfile,
-    setClientUser,
     updateUserProfile,
     subscribeNewsletter,
 
@@ -1315,19 +1263,16 @@ export function AppProvider({ children }) {
     closeToast,
 
     activeCall,
-    callLogs,
     startCall,
     endCall,
 
     isAuthenticated,
-    setIsAuthenticated,
-    authMode,
-    setAuthMode,
+    sessionSid,
+    linkBlockedInfo,
+    setLinkBlockedInfo,
+    clearLinkBlockedInfo,
     privacyAlert,
     setPrivacyAlert,
-    mutedThoughtIds,
-    setMutedThoughtIds,
-    toggleMuteThought,
     consultants,
     jobs: syncedJobs,
     logoutUser,

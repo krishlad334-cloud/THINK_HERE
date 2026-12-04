@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AppProvider } from './context/AppContext';
 import { useApp } from './context/useApp';
 import Navbar from './components/common/Navbar';
@@ -9,9 +9,19 @@ import CallModal from './components/common/CallModal';
 import ContactViolationAlert from './components/common/ContactViolationAlert';
 import ToastContainer from './components/common/ToastContainer';
 import AuthPage from './components/auth/AuthPage';
+import LinkValidationBlocked from './components/auth/LinkValidationBlocked';
 import LandingPage from './components/landing/LandingPage';
 import Loader from './components/landing/Loader';
 import { useReducedMotion } from './hooks/useReducedMotion';
+import {
+  buildWorkspaceUrl,
+  debugSessionLog,
+  getTabSessionId,
+  isProtectedRoutePath,
+  markPageLeaveTimestamp,
+  parseAppLocation,
+  readStoredTabSession,
+} from './utils/sessionSecurity';
 
 import ClientChatView from './components/client/ClientChatView';
 import MyThoughtsView from './components/client/MyThoughtsView';
@@ -98,33 +108,65 @@ function AppContent() {
     activeTab,
     setActiveTab,
     isAuthenticated,
+    isAuthLoading,
+    sessionSid,
+    linkBlockedInfo,
+    setLinkBlockedInfo,
+    clearLinkBlockedInfo,
     currentUser,
     toast,
+    showToast,
     closeToast,
     logoutUser,
   } = useApp();
 
   const reducedMotion = useReducedMotion();
+  const [initialLocation] = useState(() => parseAppLocation());
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [currentView, setCurrentView] = useState('landing');
-  const [authInitialMode, setAuthInitialMode] = useState('login');
+  const [currentView, setCurrentView] = useState(() =>
+    initialLocation.view === 'auth' ? 'auth' : 'landing'
+  );
+  const [authInitialMode, setAuthInitialMode] = useState(() => initialLocation.authMode || 'login');
   const [transitionKey, setTransitionKey] = useState(0);
   const [isPageLoading, setIsPageLoading] = useState(false);
+
+  const isAuthenticatedRef = useRef(isAuthenticated);
+  useEffect(() => {
+    isAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated]);
 
   const isConsultantUncertified =
     isAuthenticated && role === 'consultant' && !currentUser?.assessmentPassed;
 
-  // What is actually shown. Protected views are never rendered when logged out.
+  const blockedTabs = isStaffRole(role) ? CLIENT_ONLY_TABS : CONSULTANT_ONLY_TABS;
+  const safeActiveTab =
+    isAuthenticated && blockedTabs.includes(activeTab) ? getHomeTab(role) : activeTab;
+
+  // Derive actual rendered view without needing synchronous setState effects
   let effectiveView = currentView;
   if (!isAuthenticated && PROTECTED_VIEWS.includes(currentView)) {
     effectiveView = 'landing';
-  } else if (currentView === 'app' && isConsultantUncertified) {
-    effectiveView = 'consultant_test';
+  } else if (isAuthenticated) {
+    effectiveView = isConsultantUncertified ? 'consultant_test' : 'app';
   }
 
-  const navigateView = (nextView, authMode) => {
+  const navigateView = (nextView, authMode, { syncHistory = true, fromLanding = false } = {}) => {
+    const resolvedAuthMode = authMode || authInitialMode;
     if (authMode) setAuthInitialMode(authMode);
     if (nextView === 'landing') closeToast();
+
+    if (syncHistory && typeof window !== 'undefined') {
+      if (nextView === 'auth') {
+        const authPath = resolvedAuthMode === 'register' ? '/register' : '/login';
+        window.history.pushState(
+          { view: 'auth', authMode: resolvedAuthMode, fromLanding },
+          '',
+          authPath
+        );
+      } else if (nextView === 'landing') {
+        window.history.pushState({ view: 'landing' }, '', '/');
+      }
+    }
 
     setIsSidebarOpen(false);
     setTransitionKey((key) => key + 1);
@@ -133,44 +175,180 @@ function AppContent() {
     window.scrollTo(0, 0);
   };
 
-  const handleLogout = () => {
-    logoutUser();
-    navigateView('landing');
+  const handleReturnHomeFromApp = () => {
+    logoutUser('back_to_home', { useKeepalive: true });
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({ view: 'landing' }, '', '/');
+    }
+    navigateView('landing', undefined, { syncHistory: false });
+    showToast(
+      'Signed Out',
+      'Session ended when returning to the home page. Please sign in again to continue.',
+      'info'
+    );
   };
 
-  const handleAuthSuccess = (user, isNewRegistration) => {
+  const handleLogout = () => {
+    logoutUser('manual_logout');
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({ view: 'landing' }, '', '/');
+    }
+    navigateView('landing', undefined, { syncHistory: false });
+    showToast('Signed Out', 'You have been signed out successfully.', 'info');
+  };
+
+  const handleAuthSuccess = (user, isNewRegistration, sidFromAuth) => {
     const nextRole = user?.role || role;
     const needsTest =
       nextRole === 'consultant' &&
       (isNewRegistration || !user?.assessmentPassed);
+    const targetView = needsTest ? 'consultant_test' : 'app';
+    const targetTab = needsTest ? safeActiveTab : getHomeTab(nextRole);
+    const resolvedSid = sidFromAuth || sessionSid || getTabSessionId();
 
-    navigateView(needsTest ? 'consultant_test' : 'app');
+    if (typeof window !== 'undefined' && resolvedSid) {
+      const targetUrl = buildWorkspaceUrl(
+        targetView,
+        resolvedSid,
+        targetView === 'app' ? targetTab : null
+      );
+      if (window.history.state?.fromLanding) {
+        window.history.replaceState({ view: targetView, sid: resolvedSid }, '', targetUrl);
+      } else {
+        window.history.replaceState({ view: 'landing', fromDirectAuth: true }, '', '/');
+        window.history.pushState({ view: targetView, sid: resolvedSid }, '', targetUrl);
+      }
+    }
+
+    navigateView(targetView, undefined, { syncHistory: false });
   };
 
-  // Reset to the landing page after logout or session expiry
-  useEffect(() => {
-    if (!isAuthenticated && PROTECTED_VIEWS.includes(currentView)) {
-      setCurrentView('landing');
-      setIsSidebarOpen(false);
-      window.scrollTo(0, 0);
+  const handleBlockedGoToLogin = () => {
+    clearLinkBlockedInfo();
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({ view: 'landing' }, '', '/');
+      window.history.pushState({ view: 'auth', authMode: 'login', fromLanding: true }, '', '/login');
     }
-  }, [isAuthenticated, currentView]);
+    navigateView('auth', 'login', { syncHistory: false });
+  };
 
-  // Keep the active tab valid for the user's role
-  useEffect(() => {
-    if (!isAuthenticated) return;
-
-    const blockedTabs = isStaffRole(role)
-      ? CLIENT_ONLY_TABS
-      : CONSULTANT_ONLY_TABS;
-
-    if (blockedTabs.includes(activeTab)) {
-      setActiveTab(getHomeTab(role));
+  const handleBlockedGoToHome = () => {
+    clearLinkBlockedInfo();
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({ view: 'landing' }, '', '/');
     }
-  }, [role, activeTab, isAuthenticated, setActiveTab]);
+    navigateView('landing', undefined, { syncHistory: false });
+  };
+
+  // Keep browser address bar synced with active tab & sid while inside workspace
+  useEffect(() => {
+    if (isAuthLoading || linkBlockedInfo || !isAuthenticated || typeof window === 'undefined') {
+      return;
+    }
+    const activeSid = sessionSid || getTabSessionId();
+    if (!activeSid) return;
+
+    if (effectiveView === 'app' || effectiveView === 'consultant_test') {
+      const expectedUrl = buildWorkspaceUrl(
+        effectiveView,
+        activeSid,
+        effectiveView === 'app' ? safeActiveTab : null
+      );
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (currentUrl !== expectedUrl) {
+        window.history.replaceState({ view: effectiveView, sid: activeSid }, '', expectedUrl);
+      }
+    }
+  }, [isAuthLoading, linkBlockedInfo, isAuthenticated, effectiveView, sessionSid, safeActiveTab]);
+
+  // Enforce compulsory logout when going back, returning from bfcache, or navigating history into closed workspace
+  useEffect(() => {
+    const handlePopState = () => {
+      const loc = parseAppLocation();
+      const authed = isAuthenticatedRef.current;
+
+      if (authed && !isProtectedRoutePath(loc.pathname)) {
+        debugSessionLog('POPSTATE_BACK_LOGOUT', { targetPath: loc.pathname }, 'warn');
+        logoutUser('browser_back', { useKeepalive: true });
+        setIsSidebarOpen(false);
+        if (loc.view === 'auth') {
+          setAuthInitialMode(loc.authMode);
+          setCurrentView('auth');
+        } else {
+          setCurrentView('landing');
+        }
+        showToast(
+          'Session Ended',
+          'You went back, so your session ended automatically. Please sign in again.',
+          'warning'
+        );
+        return;
+      }
+
+      if (!authed && (isProtectedRoutePath(loc.pathname) || loc.hasSidParam)) {
+        const activeTabSession = readStoredTabSession();
+        if (!activeTabSession || (loc.sid && loc.sid !== activeTabSession.sid)) {
+          debugSessionLog(
+            'POPSTATE_PROTECTED_URL_BLOCKED',
+            { targetPath: loc.pathname, sid: loc.sid },
+            'warn'
+          );
+          setLinkBlockedInfo({
+            code: 'SESSION_ENDED_ON_LEAVE',
+            sid: loc.sid,
+            message:
+              'This workspace link cannot be reopened after going back or logging out. Please sign in again.',
+            timestamp: new Date().toISOString(),
+          });
+          return;
+        }
+      }
+
+      if (!authed) {
+        clearLinkBlockedInfo();
+        if (loc.view === 'auth') {
+          setAuthInitialMode(loc.authMode);
+          setCurrentView('auth');
+        } else {
+          setCurrentView('landing');
+        }
+      }
+    };
+
+    const handlePageHide = () => {
+      if (isAuthenticatedRef.current) {
+        markPageLeaveTimestamp();
+      }
+    };
+
+    const handlePageShow = (event) => {
+      if (event.persisted && isAuthenticatedRef.current) {
+        debugSessionLog('PAGESHOW_BFCACHE_LOGOUT', { path: window.location.pathname }, 'warn');
+        logoutUser('bfcache_return', { useKeepalive: true });
+        window.history.replaceState({ view: 'auth', authMode: 'login' }, '', '/login');
+        setAuthInitialMode('login');
+        setCurrentView('auth');
+        showToast(
+          'Session Ended',
+          'You returned after leaving OverThink. Please sign in again.',
+          'warning'
+        );
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, [clearLinkBlockedInfo, logoutUser, setLinkBlockedInfo, showToast]);
 
   const renderCurrentTab = () => {
-    if (activeTab === 'landing') {
+    if (safeActiveTab === 'landing') {
       return (
         <div className="w-full h-full overflow-y-auto">
           <LandingPage
@@ -182,12 +360,38 @@ function AppContent() {
       );
     }
 
-    if (activeTab === 'messages') return <ChatWorkspace />;
+    if (safeActiveTab === 'messages') return <ChatWorkspace />;
 
     return isStaffRole(role)
-      ? renderConsultantTab(activeTab)
-      : renderClientTab(activeTab);
+      ? renderConsultantTab(safeActiveTab)
+      : renderClientTab(safeActiveTab);
   };
+
+  if (
+    isAuthLoading &&
+    (isProtectedRoutePath(initialLocation.pathname) || initialLocation.hasSidParam)
+  ) {
+    return (
+      <Loader
+        duration={1200}
+        reducedMotion={reducedMotion}
+        onComplete={() => {}}
+      />
+    );
+  }
+
+  if (linkBlockedInfo) {
+    return (
+      <>
+        <LinkValidationBlocked
+          blockedInfo={linkBlockedInfo}
+          onGoToLogin={handleBlockedGoToLogin}
+          onGoToHome={handleBlockedGoToHome}
+        />
+        <ToastContainer toast={toast} onClose={closeToast} />
+      </>
+    );
+  }
 
   const renderShell = () => {
     if (effectiveView === 'landing') {
@@ -197,8 +401,8 @@ function AppContent() {
           currentUser={currentUser}
           skipLoader={transitionKey > 0}
           onGoToApp={() => navigateView('app')}
-          onSignIn={() => navigateView('auth', 'login')}
-          onStartThink={() => navigateView('auth', 'register')}
+          onSignIn={() => navigateView('auth', 'login', { fromLanding: true })}
+          onStartThink={() => navigateView('auth', 'register', { fromLanding: true })}
           onLogout={handleLogout}
         />
       );
@@ -207,7 +411,19 @@ function AppContent() {
     if (effectiveView === 'auth') {
       return (
         <AuthPage
+          key={authInitialMode}
           initialMode={authInitialMode}
+          onModeChange={(nextMode) => {
+            setAuthInitialMode(nextMode);
+            if (typeof window !== 'undefined') {
+              const nextPath = nextMode === 'register' ? '/register' : '/login';
+              window.history.replaceState(
+                { ...(window.history.state || {}), view: 'auth', authMode: nextMode },
+                '',
+                nextPath
+              );
+            }
+          }}
           onBackToLanding={() => navigateView('landing')}
           onSuccess={handleAuthSuccess}
         />
@@ -217,22 +433,30 @@ function AppContent() {
     if (effectiveView === 'consultant_test') {
       return (
         <ConsultantAssessmentView
-          onBackToLanding={() => navigateView('landing')}
+          onBackToLanding={handleReturnHomeFromApp}
           onComplete={() => {
             setActiveTab('browse_thoughts');
-            navigateView('app');
+            const activeSid = sessionSid || getTabSessionId();
+            if (typeof window !== 'undefined' && activeSid) {
+              window.history.replaceState(
+                { view: 'app', sid: activeSid },
+                '',
+                buildWorkspaceUrl('app', activeSid, 'browse_thoughts')
+              );
+            }
+            navigateView('app', undefined, { syncHistory: false });
           }}
         />
       );
     }
 
-    const isEdgeToEdge = activeTab === 'messages' || activeTab === 'chat';
+    const isEdgeToEdge = safeActiveTab === 'messages' || safeActiveTab === 'chat';
 
     return (
       <div className="app-h-dvh w-full bg-[#f8fafc] flex flex-col font-sans text-slate-900 antialiased overflow-hidden">
         <Navbar
           onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
-          onGoToLanding={() => navigateView('landing')}
+          onGoToLanding={handleReturnHomeFromApp}
         />
 
         <div className="flex-1 min-h-0 flex w-full overflow-hidden relative">
@@ -273,9 +497,7 @@ function AppContent() {
 
       {renderShell()}
 
-      {effectiveView !== 'landing' && (
-        <ToastContainer toast={toast} onClose={closeToast} />
-      )}
+      <ToastContainer toast={toast} onClose={closeToast} />
     </>
   );
 }
