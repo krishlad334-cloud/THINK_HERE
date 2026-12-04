@@ -56,8 +56,10 @@ export function enrichThoughtsFromConversations(thoughtsList, conversationsList)
   return thoughtsList.map((t) => {
     const conv = convByThinkId.get(t.id);
     if (!conv) return t;
+    const isPending = t.status === 'pending' || t.status === 'pending_human';
     return {
       ...t,
+      status: isPending && conv.status ? conv.status : t.status,
       assignedConsultantId: t.assignedConsultantId || conv.consultantId || null,
       consultantId: t.consultantId || conv.consultantId || null,
       assignedConsultantName: t.assignedConsultantName || conv.consultantName || null,
@@ -65,6 +67,78 @@ export function enrichThoughtsFromConversations(thoughtsList, conversationsList)
       clientName: t.clientName || conv.clientName,
       clientAvatar: t.clientAvatar || conv.clientAvatar,
     };
+  });
+}
+
+/** Detect whether conversations contain newly assigned consultant or status details for thoughts. */
+export function hasThoughtConversationDiff(thoughtsList, conversationsList) {
+  if (!Array.isArray(thoughtsList) || !Array.isArray(conversationsList)) return false;
+  const convByThinkId = new Map();
+  conversationsList.forEach((c) => {
+    if (c?.thinkId) convByThinkId.set(c.thinkId, c);
+  });
+
+  return thoughtsList.some((t) => {
+    const conv = convByThinkId.get(t.id);
+    if (!conv) return false;
+    const isPending = t.status === 'pending' || t.status === 'pending_human';
+    return (
+      (isPending && Boolean(conv.status) && conv.status !== t.status) ||
+      (!t.assignedConsultantId && Boolean(conv.consultantId)) ||
+      (!t.assignedConsultantName && Boolean(conv.consultantName))
+    );
+  });
+}
+
+const LOCAL_READ_TTL_MS = 60000;
+
+/**
+ * Prevent an older in-flight GET /conversations from reverting incoming messages
+ * that were just marked read via PATCH /read, while trusting the server for outgoing messages.
+ */
+export function reconcileLocallyReadMessages(
+  fetchedConvs,
+  locallyReadMap,
+  fetchStartedAt,
+  activeUserId
+) {
+  if (!Array.isArray(fetchedConvs) || !locallyReadMap || locallyReadMap.size === 0) {
+    return fetchedConvs || [];
+  }
+
+  const now = Date.now();
+  for (const [msgId, markedAt] of locallyReadMap.entries()) {
+    if (now - markedAt > LOCAL_READ_TTL_MS) {
+      locallyReadMap.delete(msgId);
+    }
+  }
+  if (locallyReadMap.size === 0) return fetchedConvs;
+
+  return fetchedConvs.map((c) => {
+    let changed = false;
+    const nextMessages = (c.messages || []).map((m) => {
+      if (!m?.id) return m;
+      const isOutgoing =
+        Boolean(m.senderId && activeUserId) && String(m.senderId) === String(activeUserId);
+      if (isOutgoing) return m;
+
+      if (m.isRead) {
+        locallyReadMap.delete(m.id);
+        return m;
+      }
+
+      const markedAt = locallyReadMap.get(m.id);
+      if (markedAt !== undefined) {
+        if (markedAt >= fetchStartedAt) {
+          changed = true;
+          return { ...m, isRead: true };
+        }
+        locallyReadMap.delete(m.id);
+      }
+      return m;
+    });
+
+    return changed ? { ...c, messages: nextMessages } : c;
   });
 }
 
@@ -256,6 +330,27 @@ export function reconcileOptimisticMessage(
         });
         if (!replaced) {
           nextMsgs = [...nextMsgs, { ...serverMessage, clientKey: tempId }];
+        }
+      }
+
+      if (serverConversation?.messages?.length) {
+        const serverById = new Map(
+          serverConversation.messages.filter((m) => m?.id).map((m) => [m.id, m])
+        );
+        const existingIds = new Set(nextMsgs.map((m) => m.id));
+        const syncedExisting = nextMsgs.map((m) => {
+          const srv = serverById.get(m.id);
+          return srv ? { ...srv, clientKey: m.clientKey || m.id } : m;
+        });
+        const missingServerMsgs = serverConversation.messages.filter(
+          (m) => m?.id && !existingIds.has(m.id)
+        );
+        if (missingServerMsgs.length > 0) {
+          const stillOptimistic = syncedExisting.filter((m) => m.isOptimistic);
+          const persisted = syncedExisting.filter((m) => !m.isOptimistic);
+          nextMsgs = [...persisted, ...missingServerMsgs, ...stillOptimistic];
+        } else {
+          nextMsgs = syncedExisting;
         }
       }
     } else if (serverConversation?.messages) {

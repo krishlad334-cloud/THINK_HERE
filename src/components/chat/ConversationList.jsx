@@ -2,6 +2,7 @@ import React from 'react';
 import { MessageSquare, Search } from 'lucide-react';
 import UserAvatar from '../common/UserAvatar';
 import VerifiedBadge from '../common/VerifiedBadge';
+import MessageReadTick from './MessageReadTick';
 import { timeAgo } from '../../utils/formatters';
 
 export default function ConversationList({
@@ -56,8 +57,17 @@ export default function ConversationList({
               conv.messages && conv.messages.length > 0
                 ? conv.messages[conv.messages.length - 1]
                 : null;
+            const isLastMsgMine = Boolean(
+              lastMsg?.senderId &&
+                activeUserId &&
+                String(lastMsg.senderId) === String(activeUserId)
+            );
             const unreadCount = (conv.messages || []).filter(
-              (m) => m.senderId !== activeUserId && !m.isRead
+              (m) =>
+                m.senderId &&
+                activeUserId &&
+                String(m.senderId) !== String(activeUserId) &&
+                !m.isRead
             ).length;
 
             return (
@@ -92,9 +102,19 @@ export default function ConversationList({
                   </div>
 
                   <div className="flex items-center justify-between gap-2 mt-1">
-                    <p className="text-xs text-slate-500 truncate flex-1">
-                      {lastMsg ? lastMsg.text : 'Conversation started.'}
-                    </p>
+                    <div className="flex items-center gap-1 min-w-0 flex-1">
+                      {isLastMsgMine && (
+                        <MessageReadTick
+                          isOptimistic={lastMsg.isOptimistic}
+                          isRead={lastMsg.isRead}
+                        />
+                      )}
+                      <p className="text-xs text-slate-500 truncate flex-1">
+                        {lastMsg
+                          ? lastMsg.text || (lastMsg.attachments?.length ? 'Shared an attachment' : 'Conversation started.')
+                          : 'Conversation started.'}
+                      </p>
+                    </div>
 
                     {unreadCount > 0 && (
                       <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#0891b2] text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">

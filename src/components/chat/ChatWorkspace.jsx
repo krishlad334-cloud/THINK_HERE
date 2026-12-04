@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle, MessageSquare } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import { uploadAttachmentFiles } from '../../utils/thinkStorage';
+import { useConversationReadReceipt } from '../../hooks/useConversationReadReceipt';
 import ConversationList from './ConversationList';
 import ChatHeader from './ChatHeader';
 import MessageBubble from './MessageBubble';
@@ -57,6 +58,9 @@ export default function ChatWorkspace() {
   const [activeMsgMenuId, setActiveMsgMenuId] = useState(null);
   const [copiedMsgId, setCopiedMsgId] = useState(null);
   const [attachments, setAttachments] = useState([]);
+  const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 768
+  );
 
   if (activeConvId !== prevConvId) {
     setPrevConvId(activeConvId);
@@ -76,10 +80,20 @@ export default function ChatWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (activeConvId) {
-      markConversationRead(activeConvId);
-    }
-  }, [activeConvId, markConversationRead]);
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+    const syncViewport = () => setIsDesktopViewport(mediaQuery.matches);
+    syncViewport();
+    mediaQuery.addEventListener('change', syncViewport);
+    return () => mediaQuery.removeEventListener('change', syncViewport);
+  }, []);
+
+  useConversationReadReceipt({
+    conversation: currentConversation,
+    activeUserId: activeUser?.id,
+    isViewVisible: isDesktopViewport || mobileView === 'chat',
+    markConversationRead,
+  });
 
   const messageCount = currentConversation?.messages?.length || 0;
   useEffect(() => {
@@ -343,7 +357,9 @@ export default function ChatWorkspace() {
                 <MessageBubble
                   key={msg.clientKey || msg.id}
                   msg={msg}
-                  isMine={msg.senderId === activeUser?.id}
+                  isMine={Boolean(
+                    msg.senderId && activeUser?.id && String(msg.senderId) === String(activeUser.id)
+                  )}
                   activeUser={activeUser}
                   partnerAvatar={partnerAvatar}
                   isMenuOpen={activeMsgMenuId === msg.id}

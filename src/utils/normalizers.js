@@ -395,17 +395,18 @@ export function normalizeMessage(raw, conversationId = null) {
   const id = raw._id || raw.id;
   const senderObj =
     raw.sender && typeof raw.sender === 'object' ? raw.sender : null;
-  const senderId =
+  const resolvedSenderId =
     raw.senderId ||
     senderObj?._id ||
     senderObj?.id ||
     (typeof raw.sender === 'string' ? raw.sender : null);
+  const senderId = resolvedSenderId != null ? String(resolvedSenderId) : null;
   const rawSenderRole = raw.senderRole || senderObj?.role || 'client';
   const senderRole = rawSenderRole === 'user' ? 'client' : rawSenderRole;
 
   return {
     ...raw,
-    id,
+    id: id != null ? String(id) : id,
     conversationId: raw.conversationId || conversationId || null,
     senderId,
     senderName: raw.senderName || senderObj?.name || 'Participant',
@@ -414,7 +415,7 @@ export function normalizeMessage(raw, conversationId = null) {
     senderRole,
     isProblemPost: Boolean(raw.isProblemPost),
     attachments: normalizeAttachmentList(raw.attachments),
-    isRead: Boolean(raw.isRead),
+    isRead: Boolean(raw.isRead ?? raw.isSeen ?? raw.seen ?? raw.readAt ?? raw.seenAt),
   };
 }
 

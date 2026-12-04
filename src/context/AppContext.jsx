@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { AppContext } from './useApp';
 import { useToastState } from './useToastState';
 import { useCallSession } from './useCallSession';
@@ -7,8 +7,10 @@ import {
   createLocalMessage,
   createOptimisticThought,
   enrichThoughtsFromConversations,
+  hasThoughtConversationDiff,
   mergeWorkspaceConversations,
   mergeWorkspaceThoughts,
+  reconcileLocallyReadMessages,
   reconcileOptimisticMessage,
   reconcileOptimisticThought,
   resolveAllowedTab,
@@ -65,6 +67,7 @@ const REFRESH_VISIBLE_TABS = new Set([
   'my_thoughts',
   'my_consultations',
   'messages',
+  'chat',
   'find_consultants',
   'saved_solutions',
 ]);
@@ -102,8 +105,11 @@ export function AppProvider({ children }) {
   const consultantsRef = useRef(consultants);
   const sessionRef = useRef(0);
   const flushedPendingIdsRef = useRef(new Set());
+  const markingReadConvIdsRef = useRef(new Set());
+  const locallyReadMsgIdsRef = useRef(new Map());
+  const convRefreshInFlightRef = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     activeUserRef.current = activeUser;
     conversationsRef.current = conversations;
     thinksRef.current = thinks;
@@ -157,6 +163,70 @@ export function AppProvider({ children }) {
     }
   }, []);
 
+  const applyFetchedConversations = useCallback(
+    (fetchedConvs, fetchStartedAt, session, { syncThoughtsFromConvs = false } = {}) => {
+      const userId = activeUserRef.current?.id;
+      const reconciledConvs = reconcileLocallyReadMessages(
+        fetchedConvs,
+        locallyReadMsgIdsRef.current,
+        fetchStartedAt,
+        userId
+      );
+
+      const { pendingToFlush, flushedThoughtIds } = collectPendingMessageBatches(
+        thinksRef.current,
+        reconciledConvs,
+        flushedPendingIdsRef.current
+      );
+
+      setConversationsState((prev) =>
+        mergeWorkspaceConversations(prev, reconciledConvs, pendingToFlush)
+      );
+
+      if (
+        syncThoughtsFromConvs &&
+        (flushedThoughtIds.size > 0 ||
+          hasThoughtConversationDiff(thinksRef.current, reconciledConvs))
+      ) {
+        setThinksState((prev) => {
+          const enriched = enrichThoughtsFromConversations(prev, reconciledConvs);
+          return flushedThoughtIds.size > 0
+            ? mergeWorkspaceThoughts(prev, enriched, flushedThoughtIds)
+            : enriched;
+        });
+      }
+
+      if (pendingToFlush.length > 0) {
+        flushPendingMessages(pendingToFlush, session);
+      }
+
+      return { reconciledConvs, flushedThoughtIds };
+    },
+    [flushPendingMessages]
+  );
+
+  const refreshConversations = useCallback(
+    async (userObj = activeUserRef.current) => {
+      if (!userObj || !getAuthToken() || convRefreshInFlightRef.current) return;
+      const session = sessionRef.current;
+      const fetchStartedAt = Date.now();
+      convRefreshInFlightRef.current = true;
+
+      try {
+        const fetchedConvs = await apiGetConversations();
+        if (session !== sessionRef.current) return;
+        applyFetchedConversations(fetchedConvs, fetchStartedAt, session, {
+          syncThoughtsFromConvs: true,
+        });
+      } catch (err) {
+        console.warn('[AppContext] Silent conversation sync failed:', err.message);
+      } finally {
+        convRefreshInFlightRef.current = false;
+      }
+    },
+    [applyFetchedConversations]
+  );
+
   const loadWorkspaceData = useCallback(
     async (userObj = activeUserRef.current, { silent = false } = {}) => {
       if (!userObj || !getAuthToken()) return;
@@ -167,6 +237,7 @@ export function AppProvider({ children }) {
         const consList = await loadConsultants();
         if (session !== sessionRef.current) return;
         const normOpts = getNormalizeOpts(userObj, consList);
+        const fetchStartedAt = Date.now();
 
         const [thoughtsRes, convsRes, notifsRes, jobsRes] = await Promise.allSettled([
           isQueueViewer
@@ -178,33 +249,27 @@ export function AppProvider({ children }) {
         ]);
         if (session !== sessionRef.current) return;
 
-        const fetchedConvs =
-          convsRes.status === 'fulfilled' ? convsRes.value : conversationsRef.current;
-
-        const { pendingToFlush, flushedThoughtIds } = collectPendingMessageBatches(
-          thinksRef.current,
-          fetchedConvs,
-          flushedPendingIdsRef.current
-        );
+        let activeConvs = conversationsRef.current;
+        let flushedThoughtIds = new Set();
 
         if (convsRes.status === 'fulfilled') {
-          setConversationsState((prev) =>
-            mergeWorkspaceConversations(prev, fetchedConvs, pendingToFlush)
+          const applied = applyFetchedConversations(
+            convsRes.value,
+            fetchStartedAt,
+            session
           );
+          activeConvs = applied.reconciledConvs;
+          flushedThoughtIds = applied.flushedThoughtIds;
         }
 
         if (thoughtsRes.status === 'fulfilled') {
           const enriched = enrichThoughtsFromConversations(
             thoughtsRes.value.thoughts || [],
-            fetchedConvs
+            activeConvs
           );
           setThinksState((prev) =>
             mergeWorkspaceThoughts(prev, enriched, flushedThoughtIds)
           );
-        }
-
-        if (pendingToFlush.length > 0) {
-          flushPendingMessages(pendingToFlush, session);
         }
 
         if (notifsRes.status === 'fulfilled') {
@@ -226,7 +291,7 @@ export function AppProvider({ children }) {
         }
       }
     },
-    [flushPendingMessages, getNormalizeOpts, loadConsultants, showToast]
+    [applyFetchedConversations, getNormalizeOpts, loadConsultants, showToast]
   );
 
   useEffect(() => {
@@ -311,6 +376,9 @@ export function AppProvider({ children }) {
     (reason = 'manual_logout', options = {}) => {
       sessionRef.current += 1;
       flushedPendingIdsRef.current.clear();
+      markingReadConvIdsRef.current.clear();
+      locallyReadMsgIdsRef.current.clear();
+      convRefreshInFlightRef.current = false;
       thinksRef.current = [];
       conversationsRef.current = [];
       authLogoutUser(reason, options);
@@ -369,12 +437,27 @@ export function AppProvider({ children }) {
 
     const intervalId = setInterval(refreshIfVisible, 15000);
     window.addEventListener('focus', refreshIfVisible);
+    document.addEventListener('visibilitychange', refreshIfVisible);
 
     return () => {
       clearInterval(intervalId);
       window.removeEventListener('focus', refreshIfVisible);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
     };
   }, [isAuthenticated, activeUser?.id, loadWorkspaceData]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !activeUser?.id) return undefined;
+    if (activeTab !== 'messages' && activeTab !== 'chat') return undefined;
+
+    const syncActiveChat = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      refreshConversations(activeUserRef.current);
+    };
+
+    const intervalId = setInterval(syncActiveChat, 3000);
+    return () => clearInterval(intervalId);
+  }, [isAuthenticated, activeUser?.id, activeTab, refreshConversations]);
 
   useEffect(() => {
     if (!isAuthenticated || !activeUser?.id || !REFRESH_VISIBLE_TABS.has(activeTab)) {
@@ -1008,23 +1091,37 @@ export function AppProvider({ children }) {
   const markConversationRead = useCallback(
     async (conversationId) => {
       if (!conversationId || !activeUserId) return;
+      if (markingReadConvIdsRef.current.has(conversationId)) return;
+
       const conv = (conversationsRef.current || []).find((c) => c.id === conversationId);
       if (!conv) return;
 
-      const hasUnread = (conv.messages || []).some(
-        (m) => m.senderId !== activeUserId && !m.isRead
+      const unreadIncomingIds = new Set(
+        (conv.messages || [])
+          .filter(
+            (m) =>
+              m.id &&
+              !String(m.id).startsWith('temp_') &&
+              m.senderId &&
+              String(m.senderId) !== String(activeUserId) &&
+              !m.isRead
+          )
+          .map((m) => m.id)
       );
-      if (!hasUnread) return;
+      if (unreadIncomingIds.size === 0) return;
 
+      markingReadConvIdsRef.current.add(conversationId);
       try {
         await apiMarkMessagesRead(conversationId);
+        const markedAt = Date.now();
+        unreadIncomingIds.forEach((id) => locallyReadMsgIdsRef.current.set(id, markedAt));
         setConversationsState((prev) =>
           prev.map((c) =>
             c.id === conversationId
               ? {
                   ...c,
                   messages: (c.messages || []).map((m) =>
-                    m.senderId !== activeUserId ? { ...m, isRead: true } : m
+                    unreadIncomingIds.has(m.id) ? { ...m, isRead: true } : m
                   ),
                 }
               : c
@@ -1032,6 +1129,8 @@ export function AppProvider({ children }) {
         );
       } catch (err) {
         console.warn('[AppContext] markConversationRead failed:', err.message);
+      } finally {
+        markingReadConvIdsRef.current.delete(conversationId);
       }
     },
     [activeUserId]

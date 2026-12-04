@@ -2,13 +2,12 @@ import React from 'react';
 import {
   ArrowRight,
   Check,
-  CheckCheck,
-  Clock,
   Copy,
   MessageSquare,
   MoreVertical,
   Trash2,
 } from 'lucide-react';
+import MessageReadTick from '../chat/MessageReadTick';
 import UserAvatar from '../common/UserAvatar';
 import AttachmentLink from '../common/AttachmentLink';
 import { timeAgo } from '../../utils/formatters';
@@ -136,7 +135,9 @@ export default function ClientChatThread({
       )}
 
       {thoughtMessages.map((msg) => {
-        const isMine = msg.senderId === currentUser?.id;
+        const isMine = Boolean(
+          msg.senderId && currentUser?.id && String(msg.senderId) === String(currentUser.id)
+        );
         const isMenuOpen = activeMsgMenuId === msg.id;
 
         return (
@@ -170,20 +171,11 @@ export default function ClientChatThread({
                 <span className="font-bold text-slate-700">{msg.senderName}</span>
                 <span>{timeAgo(msg.createdAt)}</span>
                 {isMine && (
-                  msg.isPendingAcceptance ? (
-                    <Clock
-                      className="w-3.5 h-3.5 text-amber-500"
-                      title="Queued until consultant accepts"
-                    />
-                  ) : msg.isOptimistic ? (
-                    <Check className="w-3.5 h-3.5 text-slate-300" title="Sending..." />
-                  ) : (
-                    <CheckCheck
-                      className={`w-3.5 h-3.5 ${
-                        msg.isRead ? 'text-[#0891b2]' : 'text-slate-400'
-                      }`}
-                    />
-                  )
+                  <MessageReadTick
+                    isPendingAcceptance={msg.isPendingAcceptance}
+                    isOptimistic={msg.isOptimistic}
+                    isRead={msg.isRead}
+                  />
                 )}
               </div>
 

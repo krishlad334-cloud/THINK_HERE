@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/useApp';
 import { uploadAttachmentFiles } from '../../utils/thinkStorage';
+import { useConversationReadReceipt } from '../../hooks/useConversationReadReceipt';
 import ClientChatHeader from './ClientChatHeader';
 import ClientTopicStarters from './ClientTopicStarters';
 import ClientChatThread from './ClientChatThread';
@@ -25,6 +26,7 @@ export default function ClientChatView() {
     setActiveTab,
     toggleSaveThought,
     startCall,
+    markConversationRead,
     showToast,
   } = useApp();
 
@@ -65,9 +67,16 @@ export default function ClientChatView() {
   }, []);
 
   const activeThought = allThinks.find((t) => t.id === activeChatThoughtId) || null;
-  const currentConversation = conversations.find(
-    (c) => c.thinkId === activeThought?.id || c.id === activeThought?.id
-  );
+  const currentConversation = activeThought?.id
+    ? conversations.find((c) => c.thinkId === activeThought.id || c.id === activeThought.id) || null
+    : null;
+
+  useConversationReadReceipt({
+    conversation: currentConversation,
+    activeUserId: currentUser?.id,
+    isViewVisible: true,
+    markConversationRead,
+  });
 
   const thoughtMessages = currentConversation
     ? (currentConversation.messages || []).filter((m) => !m.isProblemPost)

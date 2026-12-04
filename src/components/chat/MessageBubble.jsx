@@ -1,5 +1,6 @@
 import React from 'react';
-import { Check, CheckCheck, Copy, MoreVertical, Trash2 } from 'lucide-react';
+import { Check, Copy, MoreVertical, Trash2 } from 'lucide-react';
+import MessageReadTick from './MessageReadTick';
 import UserAvatar from '../common/UserAvatar';
 import AttachmentLink from '../common/AttachmentLink';
 import VerifiedBadge from '../common/VerifiedBadge';
@@ -127,13 +128,7 @@ export default function MessageBubble({
             {isMine && (
               <div className="flex items-center justify-end gap-1.5 mt-1 text-[10px] text-slate-500">
                 <span>{timeAgo(msg.createdAt)}</span>
-                {msg.isOptimistic ? (
-                  <Check className="w-3.5 h-3.5 text-slate-300" />
-                ) : (
-                  <CheckCheck
-                    className={`w-3.5 h-3.5 ${msg.isRead ? 'text-[#0891b2]' : 'text-slate-400'}`}
-                  />
-                )}
+                <MessageReadTick isOptimistic={msg.isOptimistic} isRead={msg.isRead} />
               </div>
             )}
           </div>
