@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check, Copy, MoreVertical, Trash2 } from 'lucide-react';
 import MessageReadTick from './MessageReadTick';
+import CallStatusPill from './CallStatusPill';
 import UserAvatar from '../common/UserAvatar';
 import AttachmentLink from '../common/AttachmentLink';
 import VerifiedBadge from '../common/VerifiedBadge';
@@ -29,6 +30,10 @@ export default function MessageBubble({
   onCopyText,
   onDeleteMessage,
 }) {
+  if (msg?.messageType === 'call') {
+    return <CallStatusPill msg={msg} />;
+  }
+
   const emojiOnly = isOnlyEmojis(msg.text);
   const avatarSrc = isMine
     ? msg.senderAvatar || activeUser?.profileImage || activeUser?.avatar

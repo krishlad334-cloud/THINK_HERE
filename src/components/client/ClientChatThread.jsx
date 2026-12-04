@@ -8,6 +8,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import MessageReadTick from '../chat/MessageReadTick';
+import CallStatusPill from '../chat/CallStatusPill';
 import UserAvatar from '../common/UserAvatar';
 import AttachmentLink from '../common/AttachmentLink';
 import { timeAgo } from '../../utils/formatters';
@@ -19,6 +20,7 @@ export default function ClientChatThread({
   thoughtMessages,
   assignedConsName,
   assignedConsAvatar,
+  isPartnerTyping = false,
   activeMsgMenuId,
   copiedMsgId,
   onOpenChatRoom,
@@ -135,6 +137,10 @@ export default function ClientChatThread({
       )}
 
       {thoughtMessages.map((msg) => {
+        if (msg?.messageType === 'call') {
+          return <CallStatusPill key={msg.clientKey || msg.id} msg={msg} />;
+        }
+
         const isMine = Boolean(
           msg.senderId && currentUser?.id && String(msg.senderId) === String(currentUser.id)
         );
@@ -257,6 +263,19 @@ export default function ClientChatThread({
           </div>
         );
       })}
+
+      {isPartnerTyping && (
+        <div className="flex items-center gap-2 text-xs text-slate-500 pl-2">
+          <span className="inline-flex gap-1 items-center bg-white border border-slate-200 px-3 py-1.5 rounded-full shadow-2xs">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce [animation-delay:-0.3s]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce [animation-delay:-0.15s]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce" />
+            <span className="ml-1 font-medium text-slate-600">
+              {assignedConsName || 'Consultant'} is typing...
+            </span>
+          </span>
+        </div>
+      )}
 
       <div ref={messagesEndRef} />
     </div>

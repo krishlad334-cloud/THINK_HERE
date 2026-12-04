@@ -404,15 +404,18 @@ export function normalizeMessage(raw, conversationId = null) {
   const rawSenderRole = raw.senderRole || senderObj?.role || 'client';
   const senderRole = rawSenderRole === 'user' ? 'client' : rawSenderRole;
 
+  const rawAvatar =
+    raw.senderAvatar || senderObj?.avatar || senderObj?.profileImage || null;
+
   return {
     ...raw,
     id: id != null ? String(id) : id,
     conversationId: raw.conversationId || conversationId || null,
     senderId,
     senderName: raw.senderName || senderObj?.name || 'Participant',
-    senderAvatar:
-      raw.senderAvatar || senderObj?.avatar || senderObj?.profileImage || null,
+    senderAvatar: rawAvatar ? resolveAssetUrl(rawAvatar) || rawAvatar : null,
     senderRole,
+    messageType: raw.messageType || (raw.type === 'call' ? 'call' : 'text'),
     isProblemPost: Boolean(raw.isProblemPost),
     attachments: normalizeAttachmentList(raw.attachments),
     isRead: Boolean(raw.isRead ?? raw.isSeen ?? raw.seen ?? raw.readAt ?? raw.seenAt),

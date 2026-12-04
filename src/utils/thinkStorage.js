@@ -340,10 +340,10 @@ export async function startCallOnServer(payload) {
   return res.data?.call || null;
 }
 
-export async function endCallOnServer(callId, durationSeconds) {
-  const res = await apiRequest(`/calls/${callId}/end`, {
+export async function endCallOnServer(callId, durationSeconds, reason = 'hangup') {
+  const res = await apiRequest(`/calls/${encodeURIComponent(callId)}/end`, {
     method: 'PATCH',
-    body: { durationSeconds },
+    body: { durationSeconds, reason },
   });
   return res.data?.call || null;
 }

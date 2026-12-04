@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { AppContext } from './useApp';
 import { useToastState } from './useToastState';
-import { useCallSession } from './useCallSession';
 import {
   collectPendingMessageBatches,
   createLocalMessage,
@@ -57,7 +56,12 @@ import {
   logoutUser as authLogoutUser,
   redirectByRole,
 } from '../utils/thinkAuth';
-import { normalizeThought } from '../utils/normalizers';
+import {
+  normalizeConversation,
+  normalizeMessage,
+  normalizeNotification,
+  normalizeThought,
+} from '../utils/normalizers';
 import { INITIAL_JOBS } from '../data/mockSeedData';
 import { analyzeThought, generateAISolution } from '../utils/aiEngine';
 import { inspectMessageForPrivacy } from '../utils/contactPrivacy';
@@ -85,7 +89,13 @@ export function AppProvider({ children }) {
   const [consultants, setConsultants] = useState([]);
 
   const { toast, showToast, closeToast } = useToastState();
-  const { activeCall, startCall, endCall, clearCallState } = useCallSession();
+  const [activeCall, setActiveCallSnapshot] = useState(null);
+  const [isSocketConnected, setIsSocketConnected] = useState(false);
+  const callControllerRef = useRef({
+    startCall: null,
+    endCall: null,
+    cleanupOnLogout: null,
+  });
 
   const role = activeUser?.role || 'client';
   const [activeTab, setActiveTab] = useState('chat');
@@ -379,10 +389,13 @@ export function AppProvider({ children }) {
       markingReadConvIdsRef.current.clear();
       locallyReadMsgIdsRef.current.clear();
       convRefreshInFlightRef.current = false;
+      callControllerRef.current.cleanupOnLogout?.(reason);
       thinksRef.current = [];
       conversationsRef.current = [];
       authLogoutUser(reason, options);
       setIsAuthenticated(false);
+      setIsSocketConnected(false);
+      setActiveCallSnapshot(null);
       setSessionSid(null);
       setActiveUserState(null);
       setThinksState([]);
@@ -396,11 +409,10 @@ export function AppProvider({ children }) {
       setSelectedThoughtId(null);
       setIsNewThoughtModalOpen(false);
       setPrivacyAlert(null);
-      clearCallState();
       setActiveTab('chat');
       closeToast();
     },
-    [clearCallState, closeToast]
+    [closeToast]
   );
 
   const clearLinkBlockedInfo = useCallback(() => setLinkBlockedInfo(null), []);
@@ -447,7 +459,7 @@ export function AppProvider({ children }) {
   }, [isAuthenticated, activeUser?.id, loadWorkspaceData]);
 
   useEffect(() => {
-    if (!isAuthenticated || !activeUser?.id) return undefined;
+    if (!isAuthenticated || !activeUser?.id || isSocketConnected) return undefined;
     if (activeTab !== 'messages' && activeTab !== 'chat') return undefined;
 
     const syncActiveChat = () => {
@@ -457,7 +469,7 @@ export function AppProvider({ children }) {
 
     const intervalId = setInterval(syncActiveChat, 3000);
     return () => clearInterval(intervalId);
-  }, [isAuthenticated, activeUser?.id, activeTab, refreshConversations]);
+  }, [isAuthenticated, activeUser?.id, activeTab, isSocketConnected, refreshConversations]);
 
   useEffect(() => {
     if (!isAuthenticated || !activeUser?.id || !REFRESH_VISIBLE_TABS.has(activeTab)) {
@@ -1295,6 +1307,235 @@ export function AppProvider({ children }) {
     []
   );
 
+  const handleSocketMessageNew = useCallback(
+    (payload) => {
+      if (!payload) return;
+      const rawConv = payload.conversation || null;
+      const convId =
+        payload.conversationId ||
+        rawConv?._id ||
+        rawConv?.id ||
+        payload.message?.conversationId ||
+        null;
+      const normalizedConv = rawConv ? normalizeConversation(rawConv) : null;
+      const normalizedMsg = payload.message
+        ? normalizeMessage(payload.message, convId || normalizedConv?.id)
+        : null;
+      const targetConvId = normalizedConv?.id || (convId != null ? String(convId) : null);
+      if (!targetConvId) return;
+
+      const currentUserId = activeUserRef.current?.id;
+
+      setConversationsState((prev) => {
+        const list = prev || [];
+        const existingIndex = list.findIndex((c) => String(c.id) === String(targetConvId));
+
+        if (existingIndex === -1) {
+          const baseConv =
+            normalizedConv || {
+              id: targetConvId,
+              messages: normalizedMsg ? [normalizedMsg] : [],
+              updatedAt: normalizedMsg?.createdAt || new Date().toISOString(),
+            };
+          if (
+            normalizedConv &&
+            normalizedMsg &&
+            !(normalizedConv.messages || []).some((m) => String(m.id) === String(normalizedMsg.id))
+          ) {
+            baseConv.messages = [...(normalizedConv.messages || []), normalizedMsg];
+          }
+          const nextList = [baseConv, ...list];
+          conversationsRef.current = nextList;
+          return nextList;
+        }
+
+        const nextList = list.map((c, idx) => {
+          if (idx !== existingIndex) return c;
+          const baseMsgs = c.messages || [];
+          let nextMsgs = baseMsgs;
+
+          if (normalizedMsg) {
+            const alreadyIdx = baseMsgs.findIndex(
+              (m) => m.id && normalizedMsg.id && String(m.id) === String(normalizedMsg.id)
+            );
+            if (alreadyIdx !== -1) {
+              nextMsgs = baseMsgs.map((m, mIdx) =>
+                mIdx === alreadyIdx ? { ...m, ...normalizedMsg, clientKey: m.clientKey || m.id } : m
+              );
+            } else {
+              const isFromMe =
+                currentUserId &&
+                normalizedMsg.senderId &&
+                String(normalizedMsg.senderId) === String(currentUserId);
+              const optMatch = isFromMe
+                ? baseMsgs.find(
+                    (m) =>
+                      m.isOptimistic &&
+                      String(m.text || '').trim() === String(normalizedMsg.text || '').trim() &&
+                      (m.attachments?.length || 0) === (normalizedMsg.attachments?.length || 0)
+                  )
+                : null;
+
+              if (optMatch) {
+                nextMsgs = baseMsgs.map((m) =>
+                  m.id === optMatch.id
+                    ? { ...normalizedMsg, clientKey: optMatch.clientKey || optMatch.id }
+                    : m
+                );
+              } else {
+                nextMsgs = [...baseMsgs, normalizedMsg];
+              }
+            }
+          } else if (normalizedConv?.messages?.length) {
+            const optMsgs = baseMsgs.filter((m) => m.isOptimistic);
+            const srvIds = new Set(normalizedConv.messages.map((m) => m.id));
+            nextMsgs = [
+              ...normalizedConv.messages,
+              ...optMsgs.filter((m) => !srvIds.has(m.id)),
+            ];
+          }
+
+          return {
+            ...c,
+            ...(normalizedConv ? { ...normalizedConv, messages: nextMsgs } : { messages: nextMsgs }),
+            updatedAt:
+              normalizedMsg?.createdAt ||
+              normalizedConv?.updatedAt ||
+              c.updatedAt,
+          };
+        });
+
+        conversationsRef.current = nextList;
+        return nextList;
+      });
+    },
+    []
+  );
+
+  const handleSocketMessageDeleted = useCallback((payload) => {
+    const convId = payload?.conversationId;
+    const messageId = payload?.messageId;
+    if (!convId || !messageId) return;
+
+    setConversationsState((prev) => {
+      const next = (prev || []).map((c) =>
+        String(c.id) === String(convId)
+          ? {
+              ...c,
+              messages: (c.messages || []).filter((m) => String(m.id) !== String(messageId)),
+            }
+          : c
+      );
+      conversationsRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const handleSocketConversationRead = useCallback((payload) => {
+    const convId = payload?.conversationId;
+    const readBy = payload?.readBy;
+    if (!convId) return;
+
+    const markedAt = Date.now();
+    setConversationsState((prev) => {
+      const next = (prev || []).map((c) => {
+        if (String(c.id) !== String(convId)) return c;
+        let changed = false;
+        const nextMessages = (c.messages || []).map((m) => {
+          if (m.isRead) return m;
+          const shouldMark = readBy
+            ? !m.senderId || String(m.senderId) !== String(readBy)
+            : true;
+          if (!shouldMark) return m;
+          changed = true;
+          if (m.id && activeUserRef.current?.id && String(m.senderId) !== String(activeUserRef.current.id)) {
+            locallyReadMsgIdsRef.current.set(m.id, markedAt);
+          }
+          return { ...m, isRead: true };
+        });
+        return changed ? { ...c, messages: nextMessages } : c;
+      });
+      conversationsRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const handleSocketConversationCreated = useCallback(
+    (payload) => {
+      const rawConv = payload?.conversation || payload;
+      const normalized = normalizeConversation(rawConv);
+      if (!normalized?.id) return;
+
+      const session = sessionRef.current;
+      const nextConvs = (() => {
+        const list = conversationsRef.current || [];
+        const exists = list.some((c) => String(c.id) === String(normalized.id));
+        if (exists) {
+          return list.map((c) => (String(c.id) === String(normalized.id) ? normalized : c));
+        }
+        return [normalized, ...list];
+      })();
+
+      applyFetchedConversations(nextConvs, Date.now(), session, {
+        syncThoughtsFromConvs: true,
+      });
+    },
+    [applyFetchedConversations]
+  );
+
+  const handleSocketNotificationNew = useCallback((payload) => {
+    const rawNotif = payload?.notification || payload;
+    const normalized = normalizeNotification(rawNotif);
+    if (!normalized?.id) return;
+
+    setNotificationsState((prev) => {
+      const list = prev || [];
+      if (list.some((n) => String(n.id) === String(normalized.id))) {
+        return list.map((n) => (String(n.id) === String(normalized.id) ? { ...n, ...normalized } : n));
+      }
+      return [normalized, ...list];
+    });
+  }, []);
+
+  const startCall = useCallback(
+    (params) => callControllerRef.current.startCall?.(params),
+    []
+  );
+
+  const endCall = useCallback(
+    (reason) => callControllerRef.current.endCall?.(reason),
+    []
+  );
+
+  const registerCallController = useCallback((controller) => {
+    callControllerRef.current = {
+      startCall: controller?.startCall || null,
+      endCall: controller?.endCall || null,
+      cleanupOnLogout: controller?.cleanupOnLogout || null,
+    };
+  }, []);
+
+  const realtimeHandlers = useMemo(
+    () => ({
+      onMessageNew: handleSocketMessageNew,
+      onMessageDeleted: handleSocketMessageDeleted,
+      onConversationRead: handleSocketConversationRead,
+      onConversationCreated: handleSocketConversationCreated,
+      onNotificationNew: handleSocketNotificationNew,
+      setIsSocketConnected,
+      setActiveCallSnapshot,
+      registerCallController,
+    }),
+    [
+      handleSocketMessageNew,
+      handleSocketMessageDeleted,
+      handleSocketConversationRead,
+      handleSocketConversationCreated,
+      handleSocketNotificationNew,
+      registerCallController,
+    ]
+  );
+
   const consultantUser =
     activeUser?.role === 'consultant'
       ? activeUser
@@ -1364,6 +1605,8 @@ export function AppProvider({ children }) {
     activeCall,
     startCall,
     endCall,
+    isSocketConnected,
+    realtimeHandlers,
 
     isAuthenticated,
     sessionSid,

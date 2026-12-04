@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppProvider } from './context/AppContext';
+import { CallAndSocketProvider } from './context/CallAndSocketContext';
 import { useApp } from './context/useApp';
 import Navbar from './components/common/Navbar';
 import Sidebar from './components/common/Sidebar';
 import NewThoughtModal from './components/client/NewThoughtModal';
 import ThoughtDetailModal from './components/client/ThoughtDetailModal';
 import CallModal from './components/common/CallModal';
+import IncomingCallModal from './components/common/IncomingCallModal';
+import MediaPermissionModal from './components/common/MediaPermissionModal';
 import ContactViolationAlert from './components/common/ContactViolationAlert';
 import ToastContainer from './components/common/ToastContainer';
 import AuthPage from './components/auth/AuthPage';
@@ -478,7 +481,6 @@ function AppContent() {
 
         <NewThoughtModal />
         <ThoughtDetailModal />
-        <CallModal />
         <ContactViolationAlert />
       </div>
     );
@@ -497,6 +499,14 @@ function AppContent() {
 
       {renderShell()}
 
+      {isAuthenticated && (
+        <>
+          <IncomingCallModal />
+          <CallModal />
+          <MediaPermissionModal />
+        </>
+      )}
+
       <ToastContainer toast={toast} onClose={closeToast} />
     </>
   );
@@ -505,7 +515,9 @@ function AppContent() {
 export default function App() {
   return (
     <AppProvider>
-      <AppContent />
+      <CallAndSocketProvider>
+        <AppContent />
+      </CallAndSocketProvider>
     </AppProvider>
   );
 }

@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/useApp';
+import { useCallAndSocket } from '../../context/useCallAndSocket';
 import { uploadAttachmentFiles } from '../../utils/thinkStorage';
 import { useConversationReadReceipt } from '../../hooks/useConversationReadReceipt';
+import { useChatTyping } from '../../hooks/useChatTyping';
 import ClientChatHeader from './ClientChatHeader';
 import ClientTopicStarters from './ClientTopicStarters';
 import ClientChatThread from './ClientChatThread';
@@ -25,14 +27,28 @@ export default function ClientChatView() {
     setActiveConversationId,
     setActiveTab,
     toggleSaveThought,
-    startCall,
     markConversationRead,
     showToast,
   } = useApp();
 
+  const {
+    startCall,
+    activeCall,
+    isUserOnline,
+    checkUserPresence,
+    typingByConv,
+    joinConversation,
+    emitTypingStart,
+    emitTypingStop,
+  } = useCallAndSocket();
+
   const allThinks = thinks || thoughts || [];
 
   const [inputVal, setInputVal] = useState('');
+  const inputValRef = useRef(inputVal);
+  useEffect(() => {
+    inputValRef.current = inputVal;
+  }, [inputVal]);
   const [attachments, setAttachments] = useState([]);
   const [isRecording, setIsRecording] = useState(false);
   const [activeMsgMenuId, setActiveMsgMenuId] = useState(null);
@@ -70,6 +86,28 @@ export default function ClientChatView() {
   const currentConversation = activeThought?.id
     ? conversations.find((c) => c.thinkId === activeThought.id || c.id === activeThought.id) || null
     : null;
+  const currentConvId = currentConversation?.id || null;
+  const consultantId = currentConversation?.consultantId || activeThought?.assignedConsultantId || null;
+  const isPartnerOnline = isUserOnline(consultantId);
+  const isPartnerTyping = Boolean(currentConvId && typingByConv?.[String(currentConvId)]);
+
+  const { handleTypingChange, stopTyping } = useChatTyping({
+    conversationId: currentConvId,
+    emitTypingStart,
+    emitTypingStop,
+  });
+
+  useEffect(() => {
+    if (currentConvId) {
+      joinConversation(currentConvId);
+    }
+  }, [currentConvId, joinConversation]);
+
+  useEffect(() => {
+    if (consultantId) {
+      checkUserPresence(consultantId);
+    }
+  }, [consultantId, checkUserPresence]);
 
   useConversationReadReceipt({
     conversation: currentConversation,
@@ -176,6 +214,7 @@ export default function ClientChatView() {
       sendLockRef.current = false;
     }, 120);
 
+    stopTyping();
     setInputVal('');
     setAttachments([]);
 
@@ -221,13 +260,19 @@ export default function ClientChatView() {
           activeThought={activeThought}
           hasConversation={Boolean(currentConversation)}
           hasMessages={thoughtMessages.length > 0}
+          isPartnerOnline={isPartnerOnline}
+          isPartnerTyping={isPartnerTyping}
+          hasActiveCall={Boolean(activeCall)}
           onClearChat={() => setShowClearConfirm(true)}
           onOpenChatRoom={openFullChatRoom}
           onStartCall={(callType) =>
             startCall({
+              conversationId: currentConversation?.id || null,
               thoughtId: activeThought.id,
+              calleeId: consultantId,
               participantName: assignedConsName,
               participantAvatar: assignedConsAvatar,
+              participantRole: 'consultant',
               callType,
             })
           }
@@ -250,6 +295,7 @@ export default function ClientChatView() {
             thoughtMessages={thoughtMessages}
             assignedConsName={assignedConsName}
             assignedConsAvatar={assignedConsAvatar}
+            isPartnerTyping={isPartnerTyping}
             activeMsgMenuId={activeMsgMenuId}
             copiedMsgId={copiedMsgId}
             onOpenChatRoom={openFullChatRoom}
@@ -267,7 +313,12 @@ export default function ClientChatView() {
       <ClientChatComposer
         activeThought={activeThought}
         inputVal={inputVal}
-        onInputChange={setInputVal}
+        onInputChange={(val) => {
+          const next = typeof val === 'function' ? val(inputValRef.current) : val;
+          inputValRef.current = next;
+          setInputVal(next);
+          handleTypingChange(next);
+        }}
         attachments={attachments}
         onRemoveAttachment={(idx) =>
           setAttachments((prev) => prev.filter((_, i) => i !== idx))

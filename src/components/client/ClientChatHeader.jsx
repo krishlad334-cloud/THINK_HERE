@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
   Bookmark,
-  ChevronDown,
   MessageSquare,
   PhoneCall,
   Trash2,
@@ -15,27 +14,14 @@ export default function ClientChatHeader({
   activeThought,
   hasConversation,
   hasMessages = false,
+  isPartnerOnline = false,
+  isPartnerTyping = false,
+  hasActiveCall = false,
   onClearChat,
   onOpenChatRoom,
   onStartCall,
   onToggleSave,
 }) {
-  const [showCallMenu, setShowCallMenu] = useState(false);
-  const callMenuRef = useRef(null);
-
-  useEffect(() => {
-    if (!showCallMenu) return undefined;
-
-    const handleClickOutside = (event) => {
-      if (callMenuRef.current && !callMenuRef.current.contains(event.target)) {
-        setShowCallMenu(false);
-      }
-    };
-
-    document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, [showCallMenu]);
-
   const assignedConsName = activeThought.assignedConsultantName;
   const assignedConsAvatar = activeThought.assignedConsultantAvatar;
 
@@ -63,11 +49,27 @@ export default function ClientChatHeader({
               name={assignedConsName}
               role="consultant"
               size="xs"
+              showOnline={isPartnerOnline}
             />
             <span className="truncate flex items-center gap-1">
               <span className="hidden sm:inline text-slate-400">Consultant: </span>
               <span className="font-bold text-slate-800 truncate">{assignedConsName}</span>
               <VerifiedBadge size="xs" />
+              <span className="hidden md:inline-flex items-center gap-1 ml-1 text-[10px]">
+                {isPartnerTyping ? (
+                  <span className="text-[#0891b2] font-semibold animate-pulse">Typing...</span>
+                ) : isPartnerOnline ? (
+                  <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    Online
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-slate-400 font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                    Offline
+                  </span>
+                )}
+              </span>
             </span>
           </span>
         )}
@@ -88,65 +90,30 @@ export default function ClientChatHeader({
         )}
 
         {assignedConsName && (
-          <div className="relative" ref={callMenuRef}>
+          <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setShowCallMenu((prev) => !prev)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#020617] hover:bg-[#091528] text-white text-xs font-bold shadow-xs transition-all cursor-pointer group select-none"
-              title="Call Consultant"
+              disabled={hasActiveCall}
+              onClick={() => onStartCall('audio')}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold shadow-2xs transition-all cursor-pointer disabled:opacity-40"
+              title={hasActiveCall ? 'Call already in progress' : 'Start Audio Call'}
+              aria-label="Start Audio Call"
             >
               <PhoneCall className="w-3.5 h-3.5 text-[#0891b2]" />
-              <span>Call</span>
-              <ChevronDown
-                className={`w-3 h-3 text-white/70 transition-transform duration-150 ${
-                  showCallMenu ? 'rotate-180' : ''
-                }`}
-              />
+              <span className="hidden sm:inline">Audio</span>
             </button>
 
-            {showCallMenu && (
-              <div className="absolute right-0 top-full pt-1 z-50 w-48 animate-in fade-in zoom-in-95 duration-100">
-                <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/95 p-1.5 space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onStartCall('video');
-                      setShowCallMenu(false);
-                    }}
-                    className="w-full px-3 py-2 text-xs font-semibold rounded-xl text-slate-800 hover:bg-[#ecfeff] hover:text-[#020617] flex items-center gap-2.5 transition-colors cursor-pointer text-left"
-                  >
-                    <div className="p-1.5 rounded-lg bg-[#ecfeff] text-[#020617]">
-                      <Video className="w-3.5 h-3.5 text-[#0891b2]" />
-                    </div>
-                    <div>
-                      <span className="block font-bold">Live Video Call</span>
-                      <span className="text-[10px] text-slate-400 font-normal">
-                        HD Screen & Camera
-                      </span>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onStartCall('audio');
-                      setShowCallMenu(false);
-                    }}
-                    className="w-full px-3 py-2 text-xs font-semibold rounded-xl text-slate-800 hover:bg-[#ecfeff] hover:text-[#020617] flex items-center gap-2.5 transition-colors cursor-pointer text-left"
-                  >
-                    <div className="p-1.5 rounded-lg bg-slate-100 text-slate-700">
-                      <PhoneCall className="w-3.5 h-3.5 text-[#020617]" />
-                    </div>
-                    <div>
-                      <span className="block font-bold">Audio Call</span>
-                      <span className="text-[10px] text-slate-400 font-normal">
-                        Encrypted Voice
-                      </span>
-                    </div>
-                  </button>
-                </div>
-              </div>
-            )}
+            <button
+              type="button"
+              disabled={hasActiveCall}
+              onClick={() => onStartCall('video')}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#020617] hover:bg-[#091528] text-white text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-40"
+              title={hasActiveCall ? 'Call already in progress' : 'Start Video Call'}
+              aria-label="Start Video Call"
+            >
+              <Video className="w-3.5 h-3.5 text-[#0891b2]" />
+              <span className="hidden sm:inline">Video</span>
+            </button>
           </div>
         )}
 

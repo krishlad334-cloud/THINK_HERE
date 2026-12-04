@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/useApp';
+import { useCallAndSocket } from '../../context/useCallAndSocket';
 import UserAvatar from '../common/UserAvatar';
 import StatusBadge from '../common/StatusBadge';
 import { isConsultantThought } from '../../utils/thoughtFilters';
@@ -7,30 +8,36 @@ import { timeAgo } from '../../utils/formatters';
 import {
   FolderKanban,
   MessageSquare,
-  PhoneCall
+  PhoneCall,
+  Video
 } from 'lucide-react';
 
 export default function MyConsultations() {
   const {
     thinks,
     thoughts,
+    conversations,
     activeUser,
     setSelectedThoughtId,
     setActiveTab,
-    startCall,
     openChatWithThought
   } = useApp();
+  const { startCall, activeCall } = useCallAndSocket();
 
   const allThinks = thinks || thoughts || [];
 
   const myConsultations = allThinks.filter((t) => isConsultantThought(t, activeUser));
 
-  const handleStartCall = (thought) => {
+  const handleStartCall = (thought, callType = 'video') => {
+    const conv = (conversations || []).find((c) => c.thinkId === thought.id);
     startCall({
+      conversationId: conv?.id || null,
       thoughtId: thought.id,
+      calleeId: thought.clientId || conv?.clientId || null,
       participantName: thought.clientName,
       participantAvatar: thought.clientAvatar,
-      callType: 'video'
+      participantRole: 'client',
+      callType
     });
   };
 
@@ -114,10 +121,20 @@ export default function MyConsultations() {
                   </button>
 
                   <button
-                    onClick={() => handleStartCall(thought)}
-                    className="px-3.5 py-2 rounded-xl bg-[#0891b2] hover:bg-[#0e7490] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                    disabled={Boolean(activeCall)}
+                    onClick={() => handleStartCall(thought, 'audio')}
+                    className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer disabled:opacity-40"
                   >
-                    <PhoneCall className="w-3.5 h-3.5" />
+                    <PhoneCall className="w-3.5 h-3.5 text-[#0891b2]" />
+                    <span>Audio</span>
+                  </button>
+
+                  <button
+                    disabled={Boolean(activeCall)}
+                    onClick={() => handleStartCall(thought, 'video')}
+                    className="px-3.5 py-2 rounded-xl bg-[#0891b2] hover:bg-[#0e7490] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-40"
+                  >
+                    <Video className="w-3.5 h-3.5" />
                     <span>Video Call</span>
                   </button>
 

@@ -23,7 +23,7 @@ const DEFAULT_API_URL = 'https://think-backend-2ren.onrender.com';
 export const API_BASE_URL = normalizeApiBaseUrl(
   import.meta.env.VITE_API_URL || DEFAULT_API_URL
 );
-const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
+export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 
 const WAKEUP_NOTICE_DELAY_MS = 3500;
 const WAKEUP_RETRY_DELAY_MS = 7000;
@@ -132,6 +132,23 @@ export function setAuthToken(token, sessionMeta = {}) {
 
 export function clearAuthToken() {
   clearTabSession({ rotateSecret: true });
+}
+
+export function getSessionId() {
+  return getTabSessionId();
+}
+
+export { getTabSecret };
+
+export function getSocketConfig() {
+  return {
+    url: API_ORIGIN,
+    auth: {
+      token: getAuthToken(),
+      sid: getSessionId(),
+      tabSecret: getTabSecret(),
+    },
+  };
 }
 
 export async function apiRequest(endpoint, options = {}) {

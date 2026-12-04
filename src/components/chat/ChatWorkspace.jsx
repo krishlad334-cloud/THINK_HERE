@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle, MessageSquare } from 'lucide-react';
 import { useApp } from '../../context/useApp';
+import { useCallAndSocket } from '../../context/useCallAndSocket';
 import { uploadAttachmentFiles } from '../../utils/thinkStorage';
 import { useConversationReadReceipt } from '../../hooks/useConversationReadReceipt';
+import { useChatTyping } from '../../hooks/useChatTyping';
 import ConversationList from './ConversationList';
 import ChatHeader from './ChatHeader';
 import MessageBubble from './MessageBubble';
@@ -23,11 +25,21 @@ export default function ChatWorkspace() {
     setActiveChatThoughtId,
     selectedThoughtId,
     setSelectedThoughtId,
-    startCall,
     markConversationRead,
     setActiveTab,
     showToast,
   } = useApp();
+
+  const {
+    startCall,
+    activeCall,
+    isUserOnline,
+    checkUserPresence,
+    typingByConv,
+    joinConversation,
+    emitTypingStart,
+    emitTypingStop,
+  } = useCallAndSocket();
 
   const allThinks = thinks || thoughts || [];
 
@@ -47,6 +59,32 @@ export default function ChatWorkspace() {
 
   const activeConvId = currentConversation?.id || null;
   const activeThought = allThinks.find((t) => t.id === currentConversation?.thinkId) || null;
+  const isClientRole = activeUser?.role === 'client';
+  const partnerId = currentConversation
+    ? isClientRole
+      ? currentConversation.consultantId
+      : currentConversation.clientId
+    : null;
+  const isPartnerOnline = isUserOnline(partnerId);
+  const isPartnerTyping = Boolean(activeConvId && typingByConv?.[String(activeConvId)]);
+
+  const { handleTypingChange, stopTyping } = useChatTyping({
+    conversationId: activeConvId,
+    emitTypingStart,
+    emitTypingStop,
+  });
+
+  useEffect(() => {
+    if (activeConvId) {
+      joinConversation(activeConvId);
+    }
+  }, [activeConvId, joinConversation]);
+
+  useEffect(() => {
+    if (partnerId) {
+      checkUserPresence(partnerId);
+    }
+  }, [partnerId, checkUserPresence]);
 
   const [inputMessage, setInputMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -153,7 +191,6 @@ export default function ChatWorkspace() {
     );
   }
 
-  const isClientRole = activeUser?.role === 'client';
   const partnerName = isClientRole
     ? currentConversation.consultantName
     : currentConversation.clientName;
@@ -190,6 +227,7 @@ export default function ChatWorkspace() {
       sendLockRef.current = false;
     }, 120);
 
+    stopTyping();
     setInputMessage('');
     setAttachments([]);
 
@@ -216,9 +254,12 @@ export default function ChatWorkspace() {
   const handleStartCall = (callType) => {
     if (!currentConversation) return;
     startCall({
+      conversationId: currentConversation.id,
       thoughtId: currentConversation.thinkId,
+      calleeId: partnerId,
       participantName: partnerName,
       participantAvatar: partnerAvatar,
+      participantRole: isClientRole ? 'consultant' : 'client',
       callType,
     });
   };
@@ -286,6 +327,8 @@ export default function ChatWorkspace() {
           setMobileView('chat');
         }}
         mobileView={mobileView}
+        isUserOnline={isUserOnline}
+        typingByConv={typingByConv}
       />
 
       <div
@@ -325,6 +368,9 @@ export default function ChatWorkspace() {
           onStartCall={handleStartCall}
           onStatusChange={handleStatusChange}
           canChangeStatus={activeUser?.role === 'consultant' || activeUser?.role === 'admin'}
+          isPartnerOnline={isPartnerOnline}
+          isPartnerTyping={isPartnerTyping}
+          hasActiveCall={Boolean(activeCall)}
         />
 
         <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-5 bg-[#f8fafc]/90">
@@ -375,13 +421,26 @@ export default function ChatWorkspace() {
                 />
               ))
             )}
+            {isPartnerTyping && (
+              <div className="flex items-center gap-2 text-xs text-slate-500 pl-2">
+                <span className="inline-flex gap-1 items-center bg-white border border-slate-200 px-3 py-1.5 rounded-full shadow-2xs">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce [animation-delay:-0.3s]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce [animation-delay:-0.15s]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce" />
+                  <span className="ml-1 font-medium text-slate-600">{partnerName} is typing...</span>
+                </span>
+              </div>
+            )}
             <div ref={messagesEndRef} />
           </div>
         </div>
 
         <ChatComposer
           inputMessage={inputMessage}
-          onInputChange={setInputMessage}
+          onInputChange={(val) => {
+            setInputMessage(val);
+            handleTypingChange(val);
+          }}
           attachments={attachments}
           onAddAttachments={handleFileUpload}
           onRemoveAttachment={(attId) =>

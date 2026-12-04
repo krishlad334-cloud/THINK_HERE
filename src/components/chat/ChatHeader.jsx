@@ -36,6 +36,9 @@ export default function ChatHeader({
   onStartCall,
   onStatusChange,
   canChangeStatus = true,
+  isPartnerOnline = false,
+  isPartnerTyping = false,
+  hasActiveCall = false,
 }) {
   const [copiedThinkId, setCopiedThinkId] = useState(false);
   const statusConfig = getChatStatusConfig(currentStatus);
@@ -72,7 +75,7 @@ export default function ChatHeader({
               name={partnerName}
               role={partnerRoleLabel?.toLowerCase().includes('consultant') ? 'consultant' : 'client'}
               size="md"
-              showOnline={true}
+              showOnline={isPartnerOnline}
             />
           </div>
 
@@ -86,11 +89,24 @@ export default function ChatHeader({
               )}
             </div>
             <p className="text-[11px] sm:text-xs text-slate-500 truncate flex items-center gap-1.5 mt-0.5">
-              <span className="relative flex h-2 w-2 flex-shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-              </span>
-              <span className="text-emerald-600 font-semibold leading-none">Online</span>
+              {isPartnerTyping ? (
+                <span className="text-[#0891b2] font-semibold leading-none animate-pulse">
+                  Typing...
+                </span>
+              ) : isPartnerOnline ? (
+                <>
+                  <span className="relative flex h-2 w-2 flex-shrink-0">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                  </span>
+                  <span className="text-emerald-600 font-semibold leading-none">Online</span>
+                </>
+              ) : (
+                <>
+                  <span className="inline-flex rounded-full h-2 w-2 bg-slate-300 flex-shrink-0" />
+                  <span className="text-slate-400 font-medium leading-none">Offline</span>
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -98,9 +114,10 @@ export default function ChatHeader({
         <div className="flex items-center gap-0.5 sm:gap-1.5 flex-shrink-0">
           <button
             type="button"
+            disabled={hasActiveCall}
             onClick={() => onStartCall('video')}
-            className="p-2 sm:px-3 sm:py-2 rounded-full sm:rounded-xl text-slate-700 hover:text-[#020617] hover:bg-slate-100 active:bg-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer"
-            title="Start Live Video Call"
+            className="p-2 sm:px-3 sm:py-2 rounded-full sm:rounded-xl text-slate-700 hover:text-[#020617] hover:bg-slate-100 active:bg-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            title={hasActiveCall ? 'Call already in progress' : 'Start Live Video Call'}
             aria-label="Start Live Video Call"
           >
             <Video className="w-5 h-5 text-slate-700 hover:text-[#020617]" />
@@ -109,13 +126,14 @@ export default function ChatHeader({
 
           <button
             type="button"
+            disabled={hasActiveCall}
             onClick={() => onStartCall('audio')}
-            className="p-2 sm:px-3 sm:py-2 rounded-full sm:rounded-xl text-slate-700 hover:text-[#020617] hover:bg-slate-100 active:bg-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer"
-            title="Start Voice Call"
-            aria-label="Start Voice Call"
+            className="p-2 sm:px-3 sm:py-2 rounded-full sm:rounded-xl text-slate-700 hover:text-[#020617] hover:bg-slate-100 active:bg-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            title={hasActiveCall ? 'Call already in progress' : 'Start Audio Call'}
+            aria-label="Start Audio Call"
           >
             <PhoneCall className="w-4.5 h-4.5 text-slate-700 hover:text-[#020617]" />
-            <span className="hidden lg:inline text-xs font-semibold text-slate-700">Call</span>
+            <span className="hidden lg:inline text-xs font-semibold text-slate-700">Audio</span>
           </button>
 
           <div className="relative hidden md:block" ref={statusMenuRef}>

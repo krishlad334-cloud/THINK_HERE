@@ -1,5 +1,5 @@
 import React from 'react';
-import { MessageSquare, Search } from 'lucide-react';
+import { MessageSquare, PhoneCall, Search, Video } from 'lucide-react';
 import UserAvatar from '../common/UserAvatar';
 import VerifiedBadge from '../common/VerifiedBadge';
 import MessageReadTick from './MessageReadTick';
@@ -14,6 +14,8 @@ export default function ConversationList({
   onSearchChange,
   onSelectConversation,
   mobileView,
+  isUserOnline,
+  typingByConv = {},
 }) {
   return (
     <div
@@ -51,19 +53,26 @@ export default function ConversationList({
         ) : (
           conversations.map((conv) => {
             const isSelected = conv.id === activeConvId;
+            const contactId = isClientRole ? conv.consultantId : conv.clientId;
             const contactName = isClientRole ? conv.consultantName : conv.clientName;
             const contactAvatar = isClientRole ? conv.consultantAvatar : conv.clientAvatar;
+            const isOnline = Boolean(isUserOnline?.(contactId));
+            const isTyping = Boolean(typingByConv?.[String(conv.id)]);
             const lastMsg =
               conv.messages && conv.messages.length > 0
                 ? conv.messages[conv.messages.length - 1]
                 : null;
+            const isCallMsg = lastMsg?.messageType === 'call';
+            const isVideoCallMsg = isCallMsg && /video/i.test(lastMsg?.text || '');
             const isLastMsgMine = Boolean(
-              lastMsg?.senderId &&
+              !isCallMsg &&
+                lastMsg?.senderId &&
                 activeUserId &&
                 String(lastMsg.senderId) === String(activeUserId)
             );
             const unreadCount = (conv.messages || []).filter(
               (m) =>
+                m.messageType !== 'call' &&
                 m.senderId &&
                 activeUserId &&
                 String(m.senderId) !== String(activeUserId) &&
@@ -85,7 +94,7 @@ export default function ConversationList({
                     src={contactAvatar}
                     name={contactName}
                     size="md"
-                    showOnline={true}
+                    showOnline={isOnline}
                     className="ring-2 ring-white shadow-xs"
                   />
                 </div>
@@ -103,16 +112,29 @@ export default function ConversationList({
 
                   <div className="flex items-center justify-between gap-2 mt-1">
                     <div className="flex items-center gap-1 min-w-0 flex-1">
-                      {isLastMsgMine && (
+                      {!isTyping && isLastMsgMine && (
                         <MessageReadTick
                           isOptimistic={lastMsg.isOptimistic}
                           isRead={lastMsg.isRead}
                         />
                       )}
-                      <p className="text-xs text-slate-500 truncate flex-1">
-                        {lastMsg
-                          ? lastMsg.text || (lastMsg.attachments?.length ? 'Shared an attachment' : 'Conversation started.')
-                          : 'Conversation started.'}
+                      {!isTyping && isCallMsg && (
+                        isVideoCallMsg ? (
+                          <Video className="w-3 h-3 text-[#0891b2] flex-shrink-0" />
+                        ) : (
+                          <PhoneCall className="w-3 h-3 text-emerald-600 flex-shrink-0" />
+                        )
+                      )}
+                      <p
+                        className={`text-xs truncate flex-1 ${
+                          isTyping ? 'text-emerald-600 font-semibold' : 'text-slate-500'
+                        }`}
+                      >
+                        {isTyping
+                          ? 'Typing...'
+                          : lastMsg
+                            ? lastMsg.text || (lastMsg.attachments?.length ? 'Shared an attachment' : 'Conversation started.')
+                            : 'Conversation started.'}
                       </p>
                     </div>
 
