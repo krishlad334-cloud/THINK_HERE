@@ -44,7 +44,7 @@ export default function RegisterForm({
   onSuccess,
   onSwitchToLogin,
 }) {
-  const { register } = useApp();
+  const { register, loginDemoConsultant } = useApp();
 
   const [step, setStep] = useState(1);
   const [role, setRole] = useState('client');
@@ -61,9 +61,30 @@ export default function RegisterForm({
 
   const [error, setError] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
+  const [isDemoLoggingIn, setIsDemoLoggingIn] = useState(false);
 
   const clearError = () => {
     if (error) setError('');
+  };
+
+  const handleDemoConsultant = async () => {
+    if (isDemoLoggingIn || isRegistering) return;
+    setError('');
+    setIsDemoLoggingIn(true);
+    try {
+      const response = await loginDemoConsultant();
+      if (!response?.success) {
+        setError(response?.error || response?.message || 'Could not enter Demo Consultant mode.');
+        return;
+      }
+      if (onSuccess) {
+        onSuccess(response.user, false);
+      }
+    } catch (err) {
+      setError(err?.message || 'Unable to connect to the server for Demo Consultant.');
+    } finally {
+      setIsDemoLoggingIn(false);
+    }
   };
 
   // STEP 1: Select Account Type
@@ -277,11 +298,35 @@ export default function RegisterForm({
           <button
             type="button"
             onClick={handleStep1Next}
-            className="w-full mt-3 py-3 px-4 bg-[#020617] hover:bg-[#082f49] text-white rounded-xl text-sm font-bold shadow-md shadow-[#020617]/20 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer transform active:scale-98"
+            disabled={isDemoLoggingIn}
+            className="w-full mt-3 py-3 px-4 bg-[#020617] hover:bg-[#082f49] text-white rounded-xl text-sm font-bold shadow-md shadow-[#020617]/20 hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer transform active:scale-98 disabled:opacity-60"
           >
             <span>Continue to Personal Details</span>
             <ArrowRight className="w-4 h-4 text-[#0891b2]" />
           </button>
+
+          {role === 'consultant' && (
+            <button
+              type="button"
+              onClick={handleDemoConsultant}
+              disabled={isDemoLoggingIn}
+              className="w-full p-3.5 rounded-2xl border border-[#0891b2]/35 bg-[#ecfeff]/70 hover:bg-[#ecfeff] hover:border-[#0891b2] transition-all flex items-center justify-between gap-3 text-left cursor-pointer disabled:opacity-60 group"
+            >
+              <div className="min-w-0">
+                <span className="text-xs font-bold text-slate-900 block">
+                  {isDemoLoggingIn ? 'Opening Demo Consultant...' : 'Skip Form & Exam -> Enter Demo Consultant'}
+                </span>
+                <span className="text-[11px] text-slate-600 block mt-0.5">
+                  Instant verified access to the Consultant Workspace
+                </span>
+              </div>
+              {isDemoLoggingIn ? (
+                <RotateCcw className="w-4 h-4 text-[#0891b2] animate-spin flex-shrink-0" />
+              ) : (
+                <ArrowRight className="w-4 h-4 text-[#0891b2] flex-shrink-0 group-hover:translate-x-0.5 transition-transform" />
+              )}
+            </button>
+          )}
         </div>
       )}
 

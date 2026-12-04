@@ -34,6 +34,7 @@ import {
   updateCurrentUserProfile as authUpdateProfile,
   registerUser as authRegisterUser,
   loginUser as authLoginUser,
+  loginDemoConsultantAccount as authLoginDemoConsultant,
   resetUserPassword as authResetPassword,
   logoutUser as authLogoutUser,
   redirectByRole,
@@ -404,6 +405,23 @@ export function AppProvider({ children }) {
     async (payload) => authResetPassword(payload),
     []
   );
+
+  const loginDemoConsultant = useCallback(async () => {
+    try {
+      const res = await authLoginDemoConsultant();
+      if (res.success && res.user) {
+        await applyAuthenticatedSession(
+          res.user,
+          'Demo Consultant Ready',
+          'Signed in directly to Consultant Workspace (exam skipped for demo).'
+        );
+      }
+      return res;
+    } catch (err) {
+      const message = err.message || 'Could not sign in as Demo Consultant.';
+      return { success: false, error: message, message };
+    }
+  }, [applyAuthenticatedSession]);
 
   const fetchThoughtDetails = useCallback(
     async (thoughtId) => {
@@ -1315,6 +1333,7 @@ export function AppProvider({ children }) {
     logoutUser,
     loginUser,
     login: loginUser,
+    loginDemoConsultant,
     register,
     resetPassword,
   };

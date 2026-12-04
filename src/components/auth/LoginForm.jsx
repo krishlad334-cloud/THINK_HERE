@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  Briefcase,
   Eye,
   EyeOff,
   Lock,
@@ -17,7 +18,7 @@ export default function LoginForm({
   onSwitchToRegister,
   onOpenForgotModal,
 }) {
-  const { login } = useApp();
+  const { login, loginDemoConsultant } = useApp();
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -25,6 +26,7 @@ export default function LoginForm({
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isDemoLoggingIn, setIsDemoLoggingIn] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -83,6 +85,28 @@ export default function LoginForm({
   const clearError = () => {
     if (error) setError('');
   };
+
+  const handleDemoConsultant = async () => {
+    if (isLoggingIn || isDemoLoggingIn) return;
+    setError('');
+    setIsDemoLoggingIn(true);
+    try {
+      const response = await loginDemoConsultant();
+      if (!response?.success) {
+        setError(response?.error || response?.message || 'Could not enter Demo Consultant mode.');
+        return;
+      }
+      if (onSuccess) {
+        onSuccess(response.user, false);
+      }
+    } catch (err) {
+      setError(err?.message || 'Unable to connect to the server for Demo Consultant.');
+    } finally {
+      setIsDemoLoggingIn(false);
+    }
+  };
+
+  const isBusy = isLoggingIn || isDemoLoggingIn;
 
   return (
     <div className="space-y-6">
@@ -223,7 +247,7 @@ export default function LoginForm({
         {/* Submit */}
         <button
           type="submit"
-          disabled={isLoggingIn}
+          disabled={isBusy}
           className="w-full py-3 px-4 bg-[#020617] hover:bg-[#082f49] text-white rounded-xl text-sm font-bold shadow-md shadow-[#020617]/20 hover:shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer transform active:scale-98"
         >
           {isLoggingIn ? (
@@ -240,13 +264,50 @@ export default function LoginForm({
         </button>
       </form>
 
+      {/* Temporary Demo Consultant Quick Access */}
+      <div className="pt-1 space-y-3">
+        <div className="relative flex items-center justify-center">
+          <div className="border-t border-slate-200 w-full" />
+          <span className="bg-[#fafbfc] px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+            Quick Demo Access
+          </span>
+          <div className="border-t border-slate-200 w-full" />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleDemoConsultant}
+          disabled={isBusy}
+          className="w-full p-3.5 rounded-2xl border border-[#0891b2]/35 bg-[#ecfeff]/70 hover:bg-[#ecfeff] hover:border-[#0891b2] transition-all flex items-center justify-between gap-3 text-left cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#020617] text-[#22d3ee] flex items-center justify-center flex-shrink-0 shadow-xs">
+              {isDemoLoggingIn ? (
+                <RotateCcw className="w-4 h-4 animate-spin" />
+              ) : (
+                <Briefcase className="w-4 h-4" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <span className="text-xs sm:text-sm font-bold text-slate-900 block leading-tight">
+                {isDemoLoggingIn ? 'Opening Demo Consultant...' : 'Demo Consultant (Instant Access)'}
+              </span>
+              <span className="text-[11px] text-slate-600 block mt-0.5 leading-snug">
+                Skip login form &amp; qualification exam — enter Consultant Panel directly
+              </span>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-[#0891b2] flex-shrink-0 group-hover:translate-x-0.5 transition-transform" />
+        </button>
+      </div>
+
       {/* Register Link */}
-      <div className="text-center text-xs text-slate-500 pt-2">
-        Don't have an account?{' '}
+      <div className="text-center text-xs text-slate-500 pt-1">
+        Don&apos;t have an account?{' '}
         <button
           type="button"
           onClick={onSwitchToRegister}
-          disabled={isLoggingIn}
+          disabled={isBusy}
           className="text-[#020617] font-bold hover:underline cursor-pointer disabled:opacity-50"
         >
           Create an account

@@ -236,3 +236,112 @@ export function logoutUser() {
   clearAuthToken();
   return { success: true };
 }
+
+const DEMO_CONSULTANT_STORAGE_KEY = 'overthink_demo_consultant_creds';
+
+export const DEMO_CONSULTANT_PROFILE = {
+  role: 'consultant',
+  name: 'Demo Consultant',
+  email: 'demo.consultant@overthink.app',
+  mobile: '9999900001',
+  password: 'DemoConsultant@2026',
+  headline: 'Verified Strategy & Tech Consultant (Demo)',
+  bio: 'Pre-verified demo consultant account for testing OverThink client submissions, live consultation chat, and solution delivery.',
+  location: 'Remote',
+  hourlyRate: 150,
+  skills: ['System Architecture', 'Career Transition', 'Go-To-Market', 'Product Strategy'],
+};
+
+function readStoredDemoConsultantCreds() {
+  try {
+    const raw = localStorage.getItem(DEMO_CONSULTANT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.email && parsed?.password) return parsed;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function saveStoredDemoConsultantCreds(creds) {
+  try {
+    localStorage.setItem(
+      DEMO_CONSULTANT_STORAGE_KEY,
+      JSON.stringify({
+        email: creds.email,
+        mobile: creds.mobile,
+        password: creds.password,
+      })
+    );
+  } catch {
+    // Ignore storage errors in restricted browsers
+  }
+}
+
+export async function loginDemoConsultantAccount() {
+  const stored = readStoredDemoConsultantCreds();
+  const baseCreds = stored || {
+    email: DEMO_CONSULTANT_PROFILE.email,
+    mobile: DEMO_CONSULTANT_PROFILE.mobile,
+    password: DEMO_CONSULTANT_PROFILE.password,
+  };
+
+  let authRes = await loginUser(baseCreds.email, baseCreds.password, { rememberMe: true });
+
+  if (!authRes?.success) {
+    authRes = await registerUser({
+      ...DEMO_CONSULTANT_PROFILE,
+      email: baseCreds.email,
+      mobile: baseCreds.mobile,
+      password: baseCreds.password,
+    });
+
+    if (authRes?.success) {
+      saveStoredDemoConsultantCreds(baseCreds);
+    } else if (/exist|already|duplicate|registered|taken/i.test(authRes?.error || '')) {
+      const suffix = `${Date.now().toString(36)}${Math.floor(10 + Math.random() * 90)}`;
+      const uniqueCreds = {
+        email: `demo.consultant.${suffix}@overthink.app`,
+        mobile: `99${String(Math.floor(10000000 + Math.random() * 89999999))}`,
+        password: DEMO_CONSULTANT_PROFILE.password,
+      };
+      authRes = await registerUser({
+        ...DEMO_CONSULTANT_PROFILE,
+        ...uniqueCreds,
+      });
+      if (authRes?.success) {
+        saveStoredDemoConsultantCreds(uniqueCreds);
+      }
+    }
+  }
+
+  if (!authRes?.success || !authRes?.user) {
+    return authRes || { success: false, error: 'Could not open demo consultant session.' };
+  }
+
+  let verifiedUser = authRes.user;
+  if (!verifiedUser.assessmentPassed || !verifiedUser.isVerified) {
+    try {
+      const updated = await updateCurrentUserProfile({
+        assessmentPassed: true,
+        isVerified: true,
+        assessmentScore: '10/10',
+      });
+      if (updated) verifiedUser = updated;
+    } catch (err) {
+      console.warn('[thinkAuth] Demo consultant verification patch failed:', err.message);
+    }
+  }
+
+  if (!verifiedUser.assessmentPassed) {
+    verifiedUser = { ...verifiedUser, assessmentPassed: true, isVerified: true };
+  }
+
+  return {
+    ...authRes,
+    user: verifiedUser,
+    role: verifiedUser.role || 'consultant',
+    redirectTo: redirectByRole(verifiedUser.role || 'consultant'),
+  };
+}
