@@ -45,7 +45,7 @@ export default function JobFiltersBar({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search roles, skills, or companies..."
-            className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617]"
+            className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-base sm:text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617]"
           />
           {searchQuery && (
             <button
@@ -107,7 +107,7 @@ export default function JobFiltersBar({
                 id="job-industry-filter"
                 value={selectedIndustry}
                 onChange={(e) => onSelectIndustry(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] cursor-pointer"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] cursor-pointer"
               >
                 {JOB_INDUSTRIES.map((industry) => (
                   <option key={industry} value={industry}>
@@ -128,7 +128,7 @@ export default function JobFiltersBar({
                 id="job-mode-filter"
                 value={selectedType}
                 onChange={(e) => onSelectType(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] cursor-pointer"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] cursor-pointer"
               >
                 {WORK_MODE_FILTERS.filter((mode) => hasResume || mode !== 'Recommended').map(
                   (mode) => (

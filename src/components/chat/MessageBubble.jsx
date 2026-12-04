@@ -141,8 +141,8 @@ export default function MessageBubble({
               onToggleMenu();
             }}
             className={`absolute top-2 ${
-              isMine ? '-left-7' : '-right-7'
-            } p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 opacity-0 group-hover/bubble:opacity-100 transition-opacity cursor-pointer`}
+              isMine ? '-left-6 sm:-left-7' : '-right-6 sm:-right-7'
+            } p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 opacity-70 sm:opacity-0 sm:group-hover/bubble:opacity-100 focus:opacity-100 transition-opacity cursor-pointer`}
             title="Message options"
           >
             <MoreVertical className="w-3.5 h-3.5" />

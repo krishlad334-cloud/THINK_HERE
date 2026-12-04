@@ -31,7 +31,7 @@ export default function ToastContainer({ toast, onClose }) {
   };
 
   return (
-    <div className="fixed top-20 right-4 z-[9999] max-w-sm w-full animate-in fade-in slide-in-from-top-4 duration-200 select-none pointer-events-auto">
+    <div className="fixed top-[4.25rem] sm:top-20 left-3 right-3 sm:left-auto sm:right-4 z-[9999] sm:max-w-sm sm:w-full animate-in fade-in slide-in-from-top-4 duration-200 select-none pointer-events-auto">
       <div className={`p-4 rounded-2xl border shadow-xl backdrop-blur-md flex items-start gap-3 ${getBorderColor()}`}>
         {getIcon()}
         <div className="flex-1 min-w-0">

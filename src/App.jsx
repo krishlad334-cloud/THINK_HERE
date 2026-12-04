@@ -226,10 +226,10 @@ function AppContent() {
       );
     }
 
-    const isEdgeToEdge = activeTab === 'messages';
+    const isEdgeToEdge = activeTab === 'messages' || activeTab === 'chat';
 
     return (
-      <div className="h-screen h-[100dvh] w-full bg-[#f8fafc] flex flex-col font-sans text-slate-900 antialiased overflow-hidden">
+      <div className="app-h-dvh w-full bg-[#f8fafc] flex flex-col font-sans text-slate-900 antialiased overflow-hidden">
         <Navbar
           onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
           onGoToLanding={() => navigateView('landing')}
@@ -245,7 +245,7 @@ function AppContent() {
             className={`flex-1 min-w-0 h-full flex flex-col ${
               isEdgeToEdge
                 ? 'p-0 bg-white overflow-hidden'
-                : 'p-3.5 sm:p-6 lg:p-8 bg-slate-50/60 overflow-y-auto overflow-x-hidden'
+                : 'p-3.5 sm:p-6 lg:p-8 bg-slate-50/60 overflow-y-auto overflow-x-hidden overscroll-contain'
             }`}
           >
             {renderCurrentTab()}

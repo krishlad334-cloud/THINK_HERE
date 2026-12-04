@@ -253,7 +253,7 @@ export default function ChatHeader({
       </div>
 
       {showContextDrawer && activeThought && (
-        <div className="bg-white border-b border-slate-200 p-4 sm:p-5 animate-in slide-in-from-top-2 duration-150 space-y-3 shadow-xs">
+        <div className="bg-white border-b border-slate-200 p-4 sm:p-5 max-h-[45dvh] overflow-y-auto animate-in slide-in-from-top-2 duration-150 space-y-3 shadow-xs">
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">

@@ -260,7 +260,7 @@ export default function NewThoughtModal() {
               <select
                 value={urgency}
                 onChange={(e) => setUrgency(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617]"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617]"
               >
                 <option value="Standard">Standard (24h Window)</option>
                 <option value="Priority">Priority (Fast Track)</option>

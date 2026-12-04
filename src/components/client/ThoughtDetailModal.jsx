@@ -366,7 +366,7 @@ export default function ThoughtDetailModal() {
                 value={replyMessage}
                 onChange={(e) => setReplyMessage(e.target.value)}
                 placeholder="Write a clear, actionable solution for the client (marks this thought as Answered and notifies the client)..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617]"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617]"
               />
 
               <textarea
@@ -374,7 +374,7 @@ export default function ThoughtDetailModal() {
                 value={checklistText}
                 onChange={(e) => setChecklistText(e.target.value)}
                 placeholder="Optional action checklist (one step per line)..."
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617]"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617]"
               />
 
               <div className="flex justify-end">

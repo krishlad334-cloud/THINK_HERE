@@ -73,16 +73,17 @@ export default function ClientChatHeader({
         )}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
         {hasConversation && (
           <button
             type="button"
             onClick={onOpenChatRoom}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition-colors"
             title="Open full consultation chat room"
           >
             <MessageSquare className="w-3.5 h-3.5 text-[#020617]" />
-            <span>Open Chat Room</span>
+            <span className="sm:hidden">Chat</span>
+            <span className="hidden sm:inline">Open Chat Room</span>
           </button>
         )}
 

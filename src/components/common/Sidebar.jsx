@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { FileSearch, LogOut, Plus, X } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import UserAvatar from './UserAvatar';
@@ -19,6 +19,15 @@ export default function Sidebar({ isOpen, onClose }) {
     currentUser,
     logoutUser,
   } = useApp();
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   const closeOnMobile = () => {
     if (onClose) onClose();
@@ -77,7 +86,7 @@ export default function Sidebar({ isOpen, onClose }) {
             : '-translate-x-full pointer-events-none lg:pointer-events-auto lg:translate-x-0'
         }`}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 lg:hidden bg-slate-50/80 flex-shrink-0">
+        <div className="flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-slate-100 lg:hidden bg-slate-50/80 flex-shrink-0">
           <div className="flex items-center gap-2">
             <img
               src="/logo.svg"
@@ -158,7 +167,7 @@ export default function Sidebar({ isOpen, onClose }) {
           onSelectThought={handleSelectThought}
         />
 
-        <div className="p-3 border-t border-slate-200/80 bg-slate-50/90 lg:hidden flex-shrink-0">
+        <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-slate-200/80 bg-slate-50/90 lg:hidden flex-shrink-0">
           <button
             type="button"
             onClick={handleLogout}

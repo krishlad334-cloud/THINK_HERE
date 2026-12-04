@@ -104,7 +104,7 @@ export default function MyConsultations() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2.5 self-end md:self-center flex-shrink-0">
+                <div className="flex flex-wrap items-center justify-end gap-2 w-full md:w-auto md:self-center flex-shrink-0">
                   <button
                     onClick={() => handleOpenChat(thought.id)}
                     className="px-3.5 py-2 rounded-xl bg-[#020617] hover:bg-[#091528] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"

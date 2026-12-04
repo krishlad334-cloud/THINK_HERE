@@ -91,7 +91,7 @@ export default function MyThoughtsView({ filterMode = 'all' }) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search your thoughts, roadmaps & questions by title, keyword, category, or #ID..."
-              className="w-full pl-10 sm:pl-12 pr-10 py-2.5 sm:py-3.5 bg-white border border-slate-200/90 rounded-2xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 shadow-xs focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all font-medium"
+              className="w-full pl-10 sm:pl-12 pr-10 py-2.5 sm:py-3.5 bg-white border border-slate-200/90 rounded-2xl text-base sm:text-sm text-slate-900 placeholder:text-slate-400 shadow-xs focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all font-medium"
             />
             {searchQuery && (
               <button
@@ -241,7 +241,7 @@ export default function MyThoughtsView({ filterMode = 'all' }) {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 self-end md:self-center flex-shrink-0">
+                <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end md:self-center flex-shrink-0">
                   {thought.assignedConsultantName && (
                     <button
                       onClick={() => openChatWithThought(thought.id)}

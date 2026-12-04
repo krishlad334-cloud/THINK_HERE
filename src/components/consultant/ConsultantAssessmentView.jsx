@@ -112,7 +112,7 @@ export default function ConsultantAssessmentView({
   };
 
   return (
-    <div className="min-h-screen min-h-[100dvh] w-full bg-[#f8fafc] text-slate-900 font-sans antialiased flex flex-col justify-between selection:bg-cyan-500/20 selection:text-cyan-950 overflow-x-hidden">
+    <div className="app-min-h-dvh w-full bg-[#f8fafc] text-slate-900 font-sans antialiased flex flex-col justify-between selection:bg-cyan-500/20 selection:text-cyan-950 overflow-x-hidden">
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] h-16 px-4 sm:px-8 lg:px-12 w-full flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <Logo size="sm" showTagline={false} />
@@ -232,15 +232,16 @@ export default function ConsultantAssessmentView({
                 </div>
               </div>
 
-              <div className="px-4 sm:px-7 py-3.5 sm:py-4 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-2 sm:gap-3">
+              <div className="px-3.5 sm:px-7 py-3.5 sm:py-4 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-2 sm:gap-3">
                 <button
                   type="button"
                   disabled={currentIndex === 0}
                   onClick={handlePrev}
-                  className="px-3.5 sm:px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 disabled:opacity-30 disabled:pointer-events-none font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95"
+                  className="px-3 sm:px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 disabled:opacity-30 disabled:pointer-events-none font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95"
                 >
                   <ArrowLeft className="w-4 h-4 text-slate-500" />
-                  <span>Previous</span>
+                  <span className="sm:hidden">Prev</span>
+                  <span className="hidden sm:inline">Previous</span>
                 </button>
 
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
@@ -259,9 +260,10 @@ export default function ConsultantAssessmentView({
                   <button
                     type="button"
                     onClick={handleNext}
-                    className="px-4 sm:px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0891b2] to-[#0e7490] hover:from-[#06b6d4] hover:to-[#0891b2] text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-md shadow-cyan-900/15 cursor-pointer transition-all active:scale-95"
+                    className="px-3.5 sm:px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0891b2] to-[#0e7490] hover:from-[#06b6d4] hover:to-[#0891b2] text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-md shadow-cyan-900/15 cursor-pointer transition-all active:scale-95"
                   >
-                    <span>Next Question</span>
+                    <span className="sm:hidden">Next</span>
+                    <span className="hidden sm:inline">Next Question</span>
                     <ArrowRight className="w-4 h-4 text-white" />
                   </button>
                 ) : (
@@ -271,9 +273,10 @@ export default function ConsultantAssessmentView({
                       clearAutoAdvance();
                       setShowReviewModal(true);
                     }}
-                    className="px-4 sm:px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm flex items-center gap-2 shadow-md shadow-emerald-900/20 cursor-pointer transition-all active:scale-95"
+                    className="px-3.5 sm:px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-md shadow-emerald-900/20 cursor-pointer transition-all active:scale-95"
                   >
-                    <span>Submit Exam</span>
+                    <span>Submit</span>
+                    <span className="hidden sm:inline">Exam</span>
                     <CheckCircle2 className="w-4 h-4 text-white" />
                   </button>
                 )}

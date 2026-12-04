@@ -262,7 +262,7 @@ export default function ClientSettings() {
 
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-7 space-y-5 shadow-xs">
-            <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+            <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <User className="w-4 h-4 text-[#020617]" />
                 <span>Personal Profile Information</span>
@@ -277,7 +277,7 @@ export default function ClientSettings() {
                   type="text"
                   value={name}
                   onChange={(e) => updateField('name', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base sm:text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
                 />
               </div>
 
@@ -287,7 +287,7 @@ export default function ClientSettings() {
                   type="email"
                   value={email}
                   onChange={(e) => updateField('email', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base sm:text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
                 />
               </div>
             </div>
@@ -300,7 +300,7 @@ export default function ClientSettings() {
                   value={mobile}
                   onChange={(e) => updateField('mobile', e.target.value)}
                   placeholder="10-digit mobile"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base sm:text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
                 />
               </div>
 
@@ -311,7 +311,7 @@ export default function ClientSettings() {
                   value={title}
                   onChange={(e) => updateField('title', e.target.value)}
                   placeholder="e.g. Startup Founder"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base sm:text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
                 />
               </div>
 
@@ -322,7 +322,7 @@ export default function ClientSettings() {
                   value={location}
                   onChange={(e) => updateField('location', e.target.value)}
                   placeholder="e.g. Mumbai, India"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base sm:text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all"
                 />
               </div>
             </div>
@@ -334,7 +334,7 @@ export default function ClientSettings() {
                 value={bio}
                 onChange={(e) => updateField('bio', e.target.value)}
                 placeholder="Tell consultants about your background, goals, or focus areas..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all leading-relaxed"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-base sm:text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all leading-relaxed"
               />
               <p className="text-[10px] text-slate-400 mt-1">Brief summary displayed within OverThink consultations.</p>
             </div>

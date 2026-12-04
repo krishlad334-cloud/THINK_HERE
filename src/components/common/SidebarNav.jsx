@@ -99,7 +99,7 @@ export default function SidebarNav({
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
                   isActive
                     ? 'bg-[#ecfeff] text-[#020617] font-bold'
                     : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
@@ -173,7 +173,7 @@ export default function SidebarNav({
           </span>
           <button
             onClick={() => onSelectTab('settings')}
-            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
               activeTab === 'settings'
                 ? 'bg-[#ecfeff] text-[#020617] font-bold'
                 : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'

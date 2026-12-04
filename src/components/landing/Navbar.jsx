@@ -216,7 +216,7 @@ export default function Navbar({
                     onStartThink?.();
                   }
                 }}
-                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#5EEAD4] py-2.5 text-xs font-bold text-[#0A0816]"
+                className="mt-2 inline-flex sm:hidden w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#5EEAD4] py-2.5 text-xs font-bold text-[#0A0816]"
               >
                 <span>{isAuthenticated ? 'Open Workspace' : 'Share your thought'}</span>
                 <ArrowRight className="h-3.5 w-3.5" />

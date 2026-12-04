@@ -146,7 +146,7 @@ export default function EasyApplyQuestionsStep({
             max="50"
             value={yearsExp}
             onChange={(event) => onYearsExpChange(event.target.value)}
-            className="w-full sm:w-40 px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617]"
+            className="w-full sm:w-40 px-3.5 py-2 rounded-xl border border-slate-200 text-base sm:text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617]"
           />
         </div>
 
@@ -178,7 +178,7 @@ export default function EasyApplyQuestionsStep({
             value={coverNote}
             onChange={(event) => onCoverNoteChange(event.target.value)}
             placeholder="Briefly highlight why you are a great fit for this role..."
-            className="w-full p-3 rounded-xl border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617]"
+            className="w-full p-3 rounded-xl border border-slate-200 text-base sm:text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617]"
           />
         </div>
       </div>

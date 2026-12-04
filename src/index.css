@@ -130,6 +130,27 @@
   opacity: 1;
 }
 
+@layer utilities {
+  .app-h-dvh {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .app-min-h-dvh {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee-left,
   .animate-marquee-right,

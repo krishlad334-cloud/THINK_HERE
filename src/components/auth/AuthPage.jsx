@@ -11,7 +11,7 @@ export default function AuthPage({ initialMode = 'login', onBackToLanding, onSuc
   const [showForgotModal, setShowForgotModal] = useState(false);
 
   return (
-    <div className="min-h-screen min-h-[100dvh] w-full flex bg-[#fafbfc] text-slate-800 font-sans antialiased selection:bg-[#020617]/10 selection:text-[#020617] overflow-x-hidden">
+    <div className="app-min-h-dvh w-full flex bg-[#fafbfc] text-slate-800 font-sans antialiased selection:bg-[#020617]/10 selection:text-[#020617] overflow-x-hidden">
       <AuthBrandSidebar />
 
       <div className="flex-1 flex flex-col justify-between p-4 sm:p-8 lg:p-12 xl:p-16 overflow-y-auto overflow-x-hidden max-w-full">

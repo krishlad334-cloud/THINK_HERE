@@ -105,7 +105,7 @@ export default function ProfileDropdown({ onGoToLanding }) {
       {isOpen && (
         <div
           role="menu"
-          className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 max-w-sm ml-auto bg-white rounded-2xl shadow-xl border border-slate-200/90 py-2 z-50"
+          className="fixed inset-x-3 top-14 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 max-w-sm ml-auto max-h-[calc(100dvh-4.5rem)] overflow-y-auto sm:max-h-none sm:overflow-visible bg-white rounded-2xl shadow-xl border border-slate-200/90 py-2 z-50"
         >
           <div className="px-4 py-3.5 border-b border-slate-100 bg-slate-50/70">
             <div className="flex items-start gap-3">
