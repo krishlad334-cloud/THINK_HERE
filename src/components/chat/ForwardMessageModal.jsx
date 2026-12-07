@@ -35,6 +35,12 @@ export default function ForwardMessageModal({
     });
   }, [activeUser, conversations, isClient, search]);
 
+  const handleClose = () => {
+    setSelectedIds([]);
+    setSearch('');
+    onClose();
+  };
+
   if (!isOpen || !message) return null;
 
   const toggleSelect = (convId) => {
@@ -48,9 +54,7 @@ export default function ForwardMessageModal({
     setIsSending(true);
     try {
       await onForward(selectedIds, message);
-      setSelectedIds([]);
-      setSearch('');
-      onClose();
+      handleClose();
     } finally {
       setIsSending(false);
     }
@@ -59,7 +63,7 @@ export default function ForwardMessageModal({
   return (
     <div
       className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs animate-in fade-in duration-150"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -77,7 +81,7 @@ export default function ForwardMessageModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
             aria-label="Close forward modal"
           >
@@ -156,7 +160,7 @@ export default function ForwardMessageModal({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
             >
               Cancel

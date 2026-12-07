@@ -53,7 +53,7 @@ export default function EmojiPickerButton({ onSelect, buttonTone = 'light' }) {
       {isOpen && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="fixed bottom-32 left-3 right-3 mx-auto max-w-[352px] max-h-[calc(100dvh-10rem)] overflow-y-auto z-[70] sm:mx-0 sm:inset-x-auto sm:absolute sm:bottom-full sm:left-0 sm:mb-2 sm:w-[352px] sm:max-h-none bg-white rounded-2xl shadow-2xl border border-slate-200/90 animate-in fade-in zoom-in-95 duration-100"
+          className="fixed bottom-32 left-3 right-3 mx-auto max-w-[352px] max-h-[calc(100dvh-10rem)] overflow-y-auto z-[70] sm:mx-0 sm:inset-x-auto sm:absolute sm:bottom-full sm:left-0 sm:mb-2 sm:w-[352px] sm:max-h-[min(420px,calc(100dvh-10rem))] bg-white rounded-2xl shadow-2xl border border-slate-200/90 animate-in fade-in zoom-in-95 duration-100"
         >
           <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 bg-slate-50/80">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">

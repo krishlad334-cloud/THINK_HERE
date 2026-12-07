@@ -33,14 +33,14 @@ export default function AttachmentLink({
             window.open(attachment.url, '_blank', 'noopener,noreferrer');
           }
         }}
-        className="group/img relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100 block text-left cursor-pointer shadow-2xs hover:border-[#0891b2] transition-all"
+        className="group/img relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100 block text-left cursor-pointer shadow-2xs hover:border-[#0891b2] transition-all max-w-full"
         title={`Preview ${attachment.name || 'image'}`}
       >
         <img
           src={attachment.url}
           alt={attachment.name || 'Image attachment'}
           loading="lazy"
-          className="max-w-[200px] sm:max-w-[240px] max-h-44 object-cover block"
+          className="w-full max-w-[200px] sm:max-w-[240px] max-h-44 object-cover block"
         />
         <span className="absolute inset-0 bg-slate-950/0 group-hover/img:bg-slate-950/25 transition-colors flex items-center justify-center">
           <ZoomIn className="w-5 h-5 text-white opacity-0 group-hover/img:opacity-100 transition-opacity drop-shadow" />
@@ -57,7 +57,9 @@ export default function AttachmentLink({
   const content = (
     <>
       <FileText className="w-3.5 h-3.5 text-[#0891b2] flex-shrink-0" />
-      <span className="truncate max-w-[160px] font-semibold">{attachment.name}</span>
+      <span className="truncate min-w-0 max-w-[160px] sm:max-w-[220px] font-semibold">
+        {attachment.name}
+      </span>
       {showSize && attachment.size && (
         <span className="text-[10px] text-slate-400 flex-shrink-0">({attachment.size})</span>
       )}
@@ -74,7 +76,7 @@ export default function AttachmentLink({
         target="_blank"
         rel="noopener noreferrer"
         onClick={(e) => e.stopPropagation()}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition-colors hover:border-[#0891b2] ${className}`}
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition-colors hover:border-[#0891b2] max-w-full min-w-0 ${className}`}
         title={`Open ${attachment.name}`}
       >
         {content}
@@ -83,7 +85,9 @@ export default function AttachmentLink({
   }
 
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs ${className}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs max-w-full min-w-0 ${className}`}
+    >
       {content}
     </span>
   );

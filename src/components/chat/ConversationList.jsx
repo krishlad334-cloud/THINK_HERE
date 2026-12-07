@@ -19,7 +19,7 @@ export default function ConversationList({
 }) {
   return (
     <div
-      className={`w-full md:w-72 lg:w-80 border-r border-slate-200/90 flex flex-col bg-[#fcfdfe] flex-shrink-0 h-full ${
+      className={`w-full md:w-64 lg:w-72 xl:w-80 border-r border-slate-200/90 flex flex-col bg-[#fcfdfe] flex-shrink-0 h-full ${
         mobileView === 'chat' ? 'hidden md:flex' : 'flex'
       }`}
     >

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -13,9 +13,9 @@ import {
   X,
 } from 'lucide-react';
 import UserAvatar from '../common/UserAvatar';
-import AttachmentLink from '../common/AttachmentLink';
 import StatusBadge from '../common/StatusBadge';
 import VerifiedBadge from '../common/VerifiedBadge';
+import ChatContextDrawer from './ChatContextDrawer';
 import { CHAT_STATUS_OPTIONS, getChatStatusConfig } from '../../data/chatConstants';
 
 export default function ChatHeader({
@@ -53,12 +53,29 @@ export default function ChatHeader({
   onPreviewImage,
 }) {
   const [copiedThinkId, setCopiedThinkId] = useState(false);
+  const copyTimerRef = useRef(null);
   const statusConfig = getChatStatusConfig(currentStatus);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showStatusMenu && !showMoreMenu) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onCloseMenus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onCloseMenus, showMoreMenu, showStatusMenu]);
 
   const handleCopyThinkId = () => {
     navigator.clipboard?.writeText(`#${thinkId}`).catch(() => {});
     setCopiedThinkId(true);
-    setTimeout(() => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => {
       setCopiedThinkId(false);
       onCloseMenus();
     }, 1200);
@@ -128,7 +145,7 @@ export default function ChatHeader({
             <button
               type="button"
               onClick={onToggleMessageSearch}
-              className={`p-2 rounded-full sm:rounded-xl transition-colors cursor-pointer ${
+              className={`p-1.5 sm:p-2 rounded-full sm:rounded-xl transition-colors cursor-pointer ${
                 showMessageSearch
                   ? 'bg-[#ecfeff] text-[#0891b2]'
                   : 'text-slate-600 hover:text-[#020617] hover:bg-slate-100'
@@ -144,11 +161,11 @@ export default function ChatHeader({
             type="button"
             disabled={hasActiveCall}
             onClick={() => onStartCall('video')}
-            className="p-2 sm:px-3 sm:py-2 rounded-full sm:rounded-xl text-slate-700 hover:text-[#020617] hover:bg-slate-100 active:bg-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            className="p-1.5 sm:px-3 sm:py-2 rounded-full sm:rounded-xl text-slate-700 hover:text-[#020617] hover:bg-slate-100 active:bg-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
             title={hasActiveCall ? 'Call already in progress' : 'Start Live Video Call'}
             aria-label="Start Live Video Call"
           >
-            <Video className="w-5 h-5 text-slate-700 hover:text-[#020617]" />
+            <Video className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-slate-700 hover:text-[#020617]" />
             <span className="hidden lg:inline text-xs font-semibold text-slate-700">Video</span>
           </button>
 
@@ -156,7 +173,7 @@ export default function ChatHeader({
             type="button"
             disabled={hasActiveCall}
             onClick={() => onStartCall('audio')}
-            className="p-2 sm:px-3 sm:py-2 rounded-full sm:rounded-xl text-slate-700 hover:text-[#020617] hover:bg-slate-100 active:bg-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            className="p-1.5 sm:px-3 sm:py-2 rounded-full sm:rounded-xl text-slate-700 hover:text-[#020617] hover:bg-slate-100 active:bg-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
             title={hasActiveCall ? 'Call already in progress' : 'Start Audio Call'}
             aria-label="Start Audio Call"
           >
@@ -188,7 +205,7 @@ export default function ChatHeader({
             {showStatusMenu && canChangeStatus && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute right-0 top-full mt-1.5 z-50 w-44 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 animate-in fade-in zoom-in-95 duration-100"
+                className="absolute right-0 top-full mt-1.5 z-50 w-44 max-w-[calc(100vw-1rem)] bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 animate-in fade-in zoom-in-95 duration-100"
               >
                 <div className="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-100">
                   Change Status
@@ -215,7 +232,7 @@ export default function ChatHeader({
                 e.stopPropagation();
                 onToggleMoreMenu();
               }}
-              className="p-2 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer flex items-center justify-center"
+              className="p-1.5 sm:p-2 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer flex items-center justify-center"
               title="More Options"
               aria-label="More Options"
             >
@@ -225,7 +242,7 @@ export default function ChatHeader({
             {showMoreMenu && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute right-0 top-full mt-1.5 z-50 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 animate-in fade-in zoom-in-95 duration-100"
+                className="absolute right-0 top-full mt-1.5 z-50 w-56 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-6rem)] overflow-y-auto bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 animate-in fade-in zoom-in-95 duration-100"
               >
                 <div className="px-3.5 py-2 border-b border-slate-100">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-1.5">
@@ -332,7 +349,7 @@ export default function ChatHeader({
             value={messageSearchQuery}
             onChange={(e) => onMessageSearchChange?.(e.target.value)}
             placeholder="Search messages in this conversation..."
-            className="flex-1 bg-transparent text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+            className="flex-1 min-w-0 bg-transparent text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
           />
           {messageSearchQuery && (
             <button
@@ -370,70 +387,14 @@ export default function ChatHeader({
         </div>
       )}
 
-      {showContextDrawer && activeThought && (
-        <div className="bg-white border-b border-slate-200 p-4 sm:p-5 max-h-[45dvh] overflow-y-auto animate-in slide-in-from-top-2 duration-150 space-y-3 shadow-xs">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#020617]">
-                  Original OverThink #{activeThought.id}
-                </span>
-                <span className="px-2 py-0.2 rounded text-[10px] font-bold bg-[#ecfeff] text-[#020617]">
-                  {activeThought.category}
-                </span>
-                <StatusBadge
-                  status={currentStatus}
-                  variant="compact"
-                  pendingLabel="Pending"
-                  resolvedLabel="Completed"
-                />
-              </div>
-              <h4 className="text-sm font-bold text-slate-900 mt-1">{activeThought.title}</h4>
-              <p className="text-xs text-slate-600 mt-1.5 leading-relaxed whitespace-pre-wrap max-w-4xl">
-                {activeThought.description}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onCloseContextDrawer}
-              className="text-xs font-bold text-slate-400 hover:text-slate-700 p-1 cursor-pointer flex-shrink-0"
-            >
-              ✕ Close
-            </button>
-          </div>
-
-          {activeThought.attachments && activeThought.attachments.length > 0 && (
-            <div className="pt-2 border-t border-slate-100 flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-bold text-slate-500">Original Attachments:</span>
-              {activeThought.attachments.map((att, i) => (
-                <AttachmentLink
-                  key={att.id || i}
-                  attachment={att}
-                  onPreviewImage={onPreviewImage}
-                  className="bg-slate-50 border border-slate-200 text-slate-700 rounded-xl"
-                />
-              ))}
-            </div>
-          )}
-
-          {sharedAttachments.length > 0 && (
-            <div className="pt-2 border-t border-slate-100 space-y-1.5">
-              <span className="text-[11px] font-bold text-slate-500 block">
-                Shared Media &amp; Files in Chat ({sharedAttachments.length})
-              </span>
-              <div className="flex items-center gap-2 flex-wrap">
-                {sharedAttachments.map((att, i) => (
-                  <AttachmentLink
-                    key={att.id || `shared-${i}`}
-                    attachment={att}
-                    onPreviewImage={onPreviewImage}
-                    className="bg-slate-50 border border-slate-200 text-slate-700 rounded-xl"
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+      {showContextDrawer && (
+        <ChatContextDrawer
+          activeThought={activeThought}
+          currentStatus={currentStatus}
+          sharedAttachments={sharedAttachments}
+          onClose={onCloseContextDrawer}
+          onPreviewImage={onPreviewImage}
+        />
       )}
     </>
   );

@@ -95,8 +95,8 @@ export default function ChatComposer({
             className="w-full resize-none px-2 py-1 bg-transparent text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none font-medium leading-relaxed max-h-32 overflow-y-auto"
           />
 
-          <div className="flex items-center justify-between gap-2 pt-1.5 mt-1 border-t border-slate-200/60">
-            <div className="flex items-center gap-0.5 sm:gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 mt-1 border-t border-slate-200/60">
+            <div className="flex items-center gap-0.5 sm:gap-1 min-w-0">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}

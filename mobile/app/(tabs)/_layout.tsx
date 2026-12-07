@@ -1,0 +1,109 @@
+import { Tabs } from 'expo-router';
+import {
+  BarChart3,
+  Briefcase,
+  Compass,
+  FileSearch,
+  FolderKanban,
+  Home,
+  Lightbulb,
+  MessageSquare,
+  User as UserIcon,
+} from 'lucide-react-native';
+import React from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '@/contexts/AuthContext';
+import { useTheme } from '@/contexts/ThemeContext';
+import { useConversationsQuery } from '@/hooks/useWorkspaceData';
+
+export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+  const { palette } = useTheme();
+  const { user, role } = useAuth();
+  const { data: conversations = [] } = useConversationsQuery();
+
+  const isStaff = role === 'consultant' || role === 'admin';
+
+  const unreadMessagesCount = conversations.reduce((sum, conv) => {
+    const unreadInConv = (conv.messages || []).filter(
+      (m) =>
+        m.messageType !== 'call' &&
+        m.senderId &&
+        user?.id &&
+        String(m.senderId) !== String(user.id) &&
+        !m.isRead
+    ).length;
+    return sum + unreadInConv;
+  }, 0);
+
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: palette.accent,
+        tabBarInactiveTintColor: palette.textMuted,
+        tabBarStyle: {
+          backgroundColor: palette.tabBarBg,
+          borderTopColor: palette.tabBarBorder,
+          borderTopWidth: 1,
+          height: 58 + insets.bottom,
+          paddingBottom: Math.max(8, insets.bottom),
+          paddingTop: 6,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '700',
+        },
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: isStaff ? 'Feed' : 'Home',
+          tabBarIcon: ({ color, size }) =>
+            isStaff ? <FileSearch size={size - 1} color={color} /> : <Home size={size - 1} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="thoughts"
+        options={{
+          title: isStaff ? 'Consults' : 'Thoughts',
+          tabBarIcon: ({ color, size }) =>
+            isStaff ? (
+              <FolderKanban size={size - 1} color={color} />
+            ) : (
+              <Lightbulb size={size - 1} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
+        name="messages"
+        options={{
+          title: 'Messages',
+          tabBarBadge: unreadMessagesCount > 0 ? unreadMessagesCount : undefined,
+          tabBarIcon: ({ color, size }) => <MessageSquare size={size - 1} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="explore"
+        options={{
+          title: isStaff ? 'Analytics' : 'Explore',
+          tabBarIcon: ({ color, size }) =>
+            isStaff ? (
+              <BarChart3 size={size - 1} color={color} />
+            ) : (
+              <Compass size={size - 1} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+          tabBarIcon: ({ color, size }) =>
+            isStaff ? <Briefcase size={size - 1} color={color} /> : <UserIcon size={size - 1} color={color} />,
+        }}
+      />
+    </Tabs>
+  );
+}

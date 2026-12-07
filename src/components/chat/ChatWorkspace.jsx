@@ -1,24 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, CheckCircle, MessageSquare } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import { useCallAndSocket } from '../../context/useCallAndSocket';
-import { uploadAttachmentFiles } from '../../utils/thinkStorage';
 import { useConversationReadReceipt } from '../../hooks/useConversationReadReceipt';
 import { useChatTyping } from '../../hooks/useChatTyping';
 import { useSpeechToText } from '../../hooks/useSpeechToText';
 import { useWhatsAppChatExtras } from '../../hooks/useWhatsAppChatExtras';
-import {
-  getMessageDateLabel,
-  getMessageDayKey,
-  isMessageGroupedWithPrev,
-} from '../../utils/chatFormatters';
+import { useChatThreadActions } from '../../hooks/useChatThreadActions';
 import ConversationList from './ConversationList';
 import ChatHeader from './ChatHeader';
-import MessageBubble from './MessageBubble';
 import ChatComposer from './ChatComposer';
-import ForwardMessageModal from './ForwardMessageModal';
-import MessageInfoModal from './MessageInfoModal';
-import ImageLightboxModal from './ImageLightboxModal';
+import ChatEmptyState from './ChatEmptyState';
+import ChatMessageList from './ChatMessageList';
+import ChatModals from './ChatModals';
 
 export default function ChatWorkspace() {
   const {
@@ -53,13 +47,17 @@ export default function ChatWorkspace() {
 
   const allThinks = thinks || thoughts || [];
 
-  const myConversations = conversations.filter((c) => {
-    if (!activeUser) return false;
-    if (activeUser.role === 'admin') return true;
-    return activeUser.role === 'client'
-      ? c.clientId === activeUser.id
-      : c.consultantId === activeUser.id;
-  });
+  const myConversations = useMemo(
+    () =>
+      conversations.filter((c) => {
+        if (!activeUser) return false;
+        if (activeUser.role === 'admin') return true;
+        return activeUser.role === 'client'
+          ? c.clientId === activeUser.id
+          : c.consultantId === activeUser.id;
+      }),
+    [activeUser, conversations]
+  );
 
   const currentConversation =
     myConversations.find((c) => c.id === activeConversationId) ||
@@ -93,16 +91,48 @@ export default function ChatWorkspace() {
     isMessageHidden,
   } = useWhatsAppChatExtras(activeUser?.id);
 
+  const {
+    activeMsgMenuId,
+    setActiveMsgMenuId,
+    copiedMsgId,
+    attachments,
+    setAttachments,
+    replyingTo,
+    setReplyingTo,
+    forwardingMsg,
+    setForwardingMsg,
+    infoMsg,
+    setInfoMsg,
+    lightboxImage,
+    setLightboxImage,
+    highlightedMsgId,
+    showScrollBottom,
+    tryAcquireSendLock,
+    buildPendingReply,
+    handleCopyText,
+    handleToggleStar,
+    handleDeleteForMe,
+    handleDeleteMessage,
+    handleForwardToConversations,
+    handleJumpToMessage,
+    handleThreadScroll,
+    handleFileUpload,
+  } = useChatThreadActions({
+    sendChatMessage,
+    deleteMessage,
+    toggleStar,
+    hideMessageForMe,
+    rememberReplyMeta,
+    showToast,
+    unavailableJumpText: 'Original message is filtered or removed.',
+  });
+
   useEffect(() => {
-    if (activeConvId) {
-      joinConversation(activeConvId);
-    }
+    if (activeConvId) joinConversation(activeConvId);
   }, [activeConvId, joinConversation]);
 
   useEffect(() => {
-    if (partnerId) {
-      checkUserPresence(partnerId);
-    }
+    if (partnerId) checkUserPresence(partnerId);
   }, [partnerId, checkUserPresence]);
 
   const [inputMessage, setInputMessage] = useState('');
@@ -112,18 +142,9 @@ export default function ChatWorkspace() {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [prevConvId, setPrevConvId] = useState(activeConvId);
   const [mobileView, setMobileView] = useState(currentConversation ? 'chat' : 'list');
-  const [activeMsgMenuId, setActiveMsgMenuId] = useState(null);
-  const [copiedMsgId, setCopiedMsgId] = useState(null);
-  const [attachments, setAttachments] = useState([]);
-  const [replyingTo, setReplyingTo] = useState(null);
-  const [forwardingMsg, setForwardingMsg] = useState(null);
-  const [infoMsg, setInfoMsg] = useState(null);
-  const [lightboxImage, setLightboxImage] = useState(null);
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageSearchQuery, setMessageSearchQuery] = useState('');
   const [showStarredOnly, setShowStarredOnly] = useState(false);
-  const [highlightedMsgId, setHighlightedMsgId] = useState(null);
-  const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
     typeof window === 'undefined' ? true : window.innerWidth >= 768
   );
@@ -142,9 +163,6 @@ export default function ChatWorkspace() {
   const messagesEndRef = useRef(null);
   const moreMenuRef = useRef(null);
   const statusMenuRef = useRef(null);
-  const sendLockRef = useRef(false);
-  const sendLockTimerRef = useRef(null);
-  const highlightTimerRef = useRef(null);
 
   const { isRecording, toggleRecording } = useSpeechToText({
     onTranscript: (text) => {
@@ -156,13 +174,6 @@ export default function ChatWorkspace() {
     },
     fallbackSample: 'Could we review the next action steps on a quick call?',
   });
-
-  useEffect(() => {
-    return () => {
-      if (sendLockTimerRef.current) clearTimeout(sendLockTimerRef.current);
-      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
-    };
-  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined;
@@ -180,14 +191,8 @@ export default function ChatWorkspace() {
     markConversationRead,
   });
 
-  const messageCount = currentConversation?.messages?.length || 0;
   useEffect(() => {
-    if (messageCount >= 0 && !showStarredOnly && !messageSearchQuery) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messageCount, showStarredOnly, messageSearchQuery]);
-
-  useEffect(() => {
+    if (!showMoreMenu && !showStatusMenu) return undefined;
     const handleClickOutside = (e) => {
       if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
         setShowMoreMenu(false);
@@ -195,13 +200,12 @@ export default function ChatWorkspace() {
       if (statusMenuRef.current && !statusMenuRef.current.contains(e.target)) {
         setShowStatusMenu(false);
       }
-      setActiveMsgMenuId(null);
     };
     document.addEventListener('click', handleClickOutside);
     return () => document.removeEventListener('click', handleClickOutside);
-  }, []);
+  }, [showMoreMenu, showStatusMenu]);
 
-  const threadMessages = (() => {
+  const threadMessages = useMemo(() => {
     if (!currentConversation) return [];
     const baseMessages = currentConversation.messages || [];
     const hasProblemBubble = baseMessages.some((m) => m.isProblemPost);
@@ -233,11 +237,14 @@ export default function ChatWorkspace() {
     return rawList
       .filter((m) => !isMessageHidden(m.id))
       .map((m) => getMessageWithExtras(m));
-  })();
+  }, [activeThought, currentConversation, getMessageWithExtras, isMessageHidden]);
 
-  const starredCount = threadMessages.filter((m) => m.isStarred).length;
+  const starredCount = useMemo(
+    () => threadMessages.filter((m) => m.isStarred).length,
+    [threadMessages]
+  );
 
-  const visibleMessages = (() => {
+  const visibleMessages = useMemo(() => {
     const q = messageSearchQuery.trim().toLowerCase();
     return threadMessages.filter((m) => {
       if (showStarredOnly && !m.isStarred) return false;
@@ -251,46 +258,31 @@ export default function ChatWorkspace() {
       }
       return true;
     });
-  })();
+  }, [messageSearchQuery, showStarredOnly, threadMessages]);
 
-  const sharedAttachments = threadMessages
-    .filter((m) => !m.isProblemPost && Array.isArray(m.attachments) && m.attachments.length > 0)
-    .flatMap((m) => m.attachments);
+  const lastMessageId = visibleMessages.length > 0 ? visibleMessages[visibleMessages.length - 1]?.id : null;
+  useEffect(() => {
+    if (activeConvId && !showStarredOnly && !messageSearchQuery) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [activeConvId, lastMessageId, showStarredOnly, messageSearchQuery]);
+
+  const sharedAttachments = useMemo(
+    () =>
+      threadMessages
+        .filter((m) => !m.isProblemPost && Array.isArray(m.attachments) && m.attachments.length > 0)
+        .flatMap((m) => m.attachments),
+    [threadMessages]
+  );
 
   if (myConversations.length === 0) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-white p-6 sm:p-12">
-        <div className="text-center max-w-md space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-[#ecfeff] text-[#020617] flex items-center justify-center mx-auto shadow-xs">
-            <MessageSquare className="w-8 h-8 text-[#0891b2]" />
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-slate-900">
-              {activeUser?.role === 'consultant'
-                ? 'No Active Consultations Yet'
-                : 'No Consultation Conversations'}
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
-              {activeUser?.role === 'consultant'
-                ? `You are signed in as ${activeUser?.name || 'Consultant'}. Head to Available OverThinks to accept client submissions and start consultation rooms.`
-                : 'Submit an OverThink to start. Once a verified consultant accepts your OverThink, your private 1-on-1 consultation chat will appear here.'}
-            </p>
-          </div>
-
-          <div className="pt-2">
-            <button
-              onClick={() =>
-                setActiveTab(activeUser?.role === 'consultant' ? 'browse_thoughts' : 'chat')
-              }
-              className="px-5 py-2.5 rounded-xl bg-[#020617] hover:bg-[#091528] text-white text-xs font-bold shadow-xs cursor-pointer"
-            >
-              {activeUser?.role === 'consultant'
-                ? 'Browse Available OverThinks'
-                : 'Go to Client Workspace'}
-            </button>
-          </div>
-        </div>
-      </div>
+      <ChatEmptyState
+        activeUser={activeUser}
+        onAction={() =>
+          setActiveTab(activeUser?.role === 'consultant' ? 'browse_thoughts' : 'chat')
+        }
+      />
     );
   }
 
@@ -321,24 +313,11 @@ export default function ChatWorkspace() {
     e.preventDefault();
     const trimmedText = inputMessage.trim();
     const pendingAttachments = attachments;
-    const pendingReply = replyingTo
-      ? {
-          id: replyingTo.id,
-          senderId: replyingTo.senderId || null,
-          senderName: replyingTo.senderName || 'Participant',
-          text: replyingTo.text || '',
-          hasAttachments: Boolean(replyingTo.attachments?.length),
-        }
-      : null;
+    const replySource = replyingTo;
+    const pendingReply = buildPendingReply(replySource);
 
-    if ((!trimmedText && pendingAttachments.length === 0) || sendLockRef.current) return;
-    if (!currentConversation) return;
-
-    sendLockRef.current = true;
-    if (sendLockTimerRef.current) clearTimeout(sendLockTimerRef.current);
-    sendLockTimerRef.current = setTimeout(() => {
-      sendLockRef.current = false;
-    }, 120);
+    if ((!trimmedText && pendingAttachments.length === 0) || !currentConversation) return;
+    if (!tryAcquireSendLock()) return;
 
     stopTyping();
     setInputMessage('');
@@ -355,61 +334,10 @@ export default function ChatWorkspace() {
       rememberReplyMeta(sent.id, pendingReply);
     }
     if (!sent) {
-      setInputMessage((prev) => (prev ? prev : trimmedText));
+      setInputMessage((prev) => prev || trimmedText);
       setAttachments((prev) => (prev.length ? prev : pendingAttachments));
-      if (pendingReply) setReplyingTo(replyingTo);
+      if (replySource) setReplyingTo(replySource);
     }
-  };
-
-  const handleCopyText = (msgId, text) => {
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setCopiedMsgId(msgId);
-    setTimeout(() => {
-      setCopiedMsgId(null);
-      setActiveMsgMenuId(null);
-    }, 1200);
-  };
-
-  const handleForwardToConversations = async (targetConvIds, msg) => {
-    const fwdLabel = msg.senderName || 'Consultation Message';
-    let sentCount = 0;
-    for (const convId of targetConvIds) {
-      const res = await sendChatMessage(
-        convId,
-        msg.text || '',
-        msg.attachments || [],
-        { forwardedFrom: fwdLabel }
-      );
-      if (res?.id) {
-        rememberReplyMeta(res.id, null, fwdLabel);
-        sentCount += 1;
-      }
-    }
-    if (sentCount > 0) {
-      showToast?.(
-        'Message Forwarded',
-        `Forwarded to ${sentCount} conversation${sentCount > 1 ? 's' : ''}.`,
-        'success'
-      );
-    }
-  };
-
-  const handleJumpToMessage = (targetMsgId) => {
-    const el = document.getElementById(`chat-msg-${targetMsgId}`);
-    if (!el) {
-      showToast?.('Message Unavailable', 'Original message is filtered or removed.', 'info');
-      return;
-    }
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setHighlightedMsgId(targetMsgId);
-    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
-    highlightTimerRef.current = setTimeout(() => setHighlightedMsgId(null), 1600);
-  };
-
-  const handleThreadScroll = (e) => {
-    const el = e.currentTarget;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    setShowScrollBottom(distanceFromBottom > 180);
   };
 
   const handleStartCall = (callType) => {
@@ -430,19 +358,6 @@ export default function ChatWorkspace() {
       await updateThinkStatus(activeThought.id, newStatus);
     }
     setShowStatusMenu(false);
-  };
-
-  const handleFileUpload = async (e) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
-    if (files.length === 0) return;
-
-    try {
-      const uploaded = await uploadAttachmentFiles(files);
-      setAttachments((prev) => [...prev, ...uploaded]);
-    } catch (err) {
-      showToast?.('Upload Failed', err.message || 'Could not upload file.', 'error');
-    }
   };
 
   return (
@@ -521,123 +436,88 @@ export default function ChatWorkspace() {
           onPreviewImage={setLightboxImage}
         />
 
-        <div
-          ref={messagesScrollRef}
-          onScroll={handleThreadScroll}
-          className="flex-1 overflow-y-auto px-3 sm:px-6 py-5 bg-[#f8fafc]/90 relative"
-        >
-          <div className="max-w-3xl sm:max-w-4xl mx-auto space-y-2.5">
-            <div className="flex justify-center pt-0.5 pb-1">
-              <div className="inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-3.5 py-1.5 sm:py-1 rounded-2xl sm:rounded-full bg-white border border-slate-200/80 shadow-2xs text-[11px] font-medium text-slate-500 max-w-full text-center">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-                  <CheckCircle className="w-3.5 h-3.5 text-[#0891b2] flex-shrink-0" />
-                  <span>1-on-1 Consultation Connected</span>
-                </span>
-                <span className="hidden sm:inline text-slate-300">•</span>
-                <span className="text-[10px] sm:text-[11px] text-slate-500 truncate max-w-full">
-                  {currentConversation.clientName} &amp; {currentConversation.consultantName}
-                </span>
-              </div>
-            </div>
-
-            {visibleMessages.length === 0 ? (
-              <div className="text-center py-16 text-slate-400 text-xs">
-                <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center mx-auto mb-2.5 shadow-xs">
-                  <MessageSquare className="w-6 h-6 text-[#020617]" />
+        <div className="flex-1 min-h-0 relative flex flex-col">
+          <div
+            ref={messagesScrollRef}
+            onScroll={handleThreadScroll}
+            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-2.5 sm:px-5 lg:px-6 py-4 sm:py-5 bg-[#f8fafc]/90 relative"
+          >
+            <div className="max-w-3xl sm:max-w-4xl mx-auto space-y-1">
+              <div className="flex justify-center pt-0.5 pb-2">
+                <div className="inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-3.5 py-1.5 sm:py-1 rounded-2xl sm:rounded-full bg-white border border-slate-200/80 shadow-2xs text-[11px] font-medium text-slate-500 max-w-full text-center">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                    <CheckCircle className="w-3.5 h-3.5 text-[#0891b2] flex-shrink-0" />
+                    <span>1-on-1 Consultation Connected</span>
+                  </span>
+                  <span className="hidden sm:inline text-slate-300">•</span>
+                  <span className="text-[10px] sm:text-[11px] text-slate-500 truncate max-w-full">
+                    {currentConversation.clientName} &amp; {currentConversation.consultantName}
+                  </span>
                 </div>
-                <p className="font-bold text-slate-700 text-sm">
-                  {showStarredOnly
-                    ? 'No Starred Messages Yet'
-                    : messageSearchQuery
-                      ? 'No Matching Messages'
-                      : 'Consultation Room Active'}
-                </p>
-                <p className="mt-1 text-slate-500 max-w-sm mx-auto">
-                  {showStarredOnly
-                    ? 'Long-press or click any message menu and choose Star to bookmark important advice here.'
-                    : messageSearchQuery
-                      ? `Nothing matched "${messageSearchQuery}".`
-                      : `Send a message below to begin real-time consultation with ${partnerName}.`}
-                </p>
               </div>
-            ) : (
-              visibleMessages.map((msg, idx) => {
-                const prevMsg = idx > 0 ? visibleMessages[idx - 1] : null;
-                const showDatePill =
-                  !prevMsg || getMessageDayKey(prevMsg.createdAt) !== getMessageDayKey(msg.createdAt);
-                const dateLabel = showDatePill ? getMessageDateLabel(msg.createdAt) : '';
-                const isGrouped = !showDatePill && isMessageGroupedWithPrev(prevMsg, msg);
 
-                return (
-                  <React.Fragment key={msg.clientKey || msg.id}>
-                    {showDatePill && dateLabel && (
-                      <div className="flex justify-center py-2 sticky top-1 z-10 pointer-events-none">
-                        <span className="px-3 py-0.5 rounded-full bg-white/95 backdrop-blur-xs border border-slate-200/90 shadow-2xs text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                          {dateLabel}
-                        </span>
-                      </div>
-                    )}
-                    <MessageBubble
-                      msg={msg}
-                      isMine={Boolean(
-                        msg.senderId && activeUser?.id && String(msg.senderId) === String(activeUser.id)
-                      )}
-                      activeUser={activeUser}
-                      partnerAvatar={partnerAvatar}
-                      isMenuOpen={activeMsgMenuId === msg.id}
-                      copiedMsgId={copiedMsgId}
-                      isGroupedWithPrev={isGrouped}
-                      isHighlighted={highlightedMsgId === msg.id}
-                      onToggleMenu={() =>
-                        setActiveMsgMenuId(activeMsgMenuId === msg.id ? null : msg.id)
-                      }
-                      onOpenMenu={(id) => setActiveMsgMenuId(id)}
-                      onReply={(targetMsg) => setReplyingTo(targetMsg)}
-                      onCopyText={handleCopyText}
-                      onToggleStar={(msgId) => {
-                        const starred = toggleStar(msgId);
-                        showToast?.(
-                          starred ? 'Message Starred' : 'Star Removed',
-                          starred ? 'Saved to Starred Messages in this chat.' : 'Removed from Starred Messages.',
-                          'info'
-                        );
-                      }}
-                      onForward={(targetMsg) => setForwardingMsg(targetMsg)}
-                      onInfo={(targetMsg) => setInfoMsg(targetMsg)}
-                      onReact={toggleReaction}
-                      onDeleteForMe={(msgId) => {
-                        hideMessageForMe(msgId);
-                        showToast?.('Hidden for You', 'Message removed from your view.', 'info');
-                      }}
-                      onDeleteMessage={(msgId) => {
-                        deleteMessage(msgId);
-                        setActiveMsgMenuId(null);
-                      }}
-                      onJumpToMessage={handleJumpToMessage}
-                      onPreviewImage={setLightboxImage}
-                    />
-                  </React.Fragment>
-                );
-              })
-            )}
-            {isPartnerTyping && (
-              <div className="flex items-center gap-2 text-xs text-slate-500 pl-2 pt-1">
-                <span className="inline-flex gap-1 items-center bg-white border border-slate-200 px-3 py-1.5 rounded-full shadow-2xs">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce [animation-delay:-0.3s]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce [animation-delay:-0.15s]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce" />
-                  <span className="ml-1 font-medium text-slate-600">{partnerName} is typing...</span>
-                </span>
-              </div>
-            )}
-            <div ref={messagesEndRef} />
+              {visibleMessages.length === 0 ? (
+                <div className="text-center py-16 text-slate-400 text-xs">
+                  <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center mx-auto mb-2.5 shadow-xs">
+                    <MessageSquare className="w-6 h-6 text-[#020617]" />
+                  </div>
+                  <p className="font-bold text-slate-700 text-sm">
+                    {showStarredOnly
+                      ? 'No Starred Messages Yet'
+                      : messageSearchQuery
+                        ? 'No Matching Messages'
+                        : 'Consultation Room Active'}
+                  </p>
+                  <p className="mt-1 text-slate-500 max-w-sm mx-auto">
+                    {showStarredOnly
+                      ? 'Long-press or click any message menu and choose Star to bookmark important advice here.'
+                      : messageSearchQuery
+                        ? `Nothing matched "${messageSearchQuery}".`
+                        : `Send a message below to begin real-time consultation with ${partnerName}.`}
+                  </p>
+                </div>
+              ) : (
+                <ChatMessageList
+                  messages={visibleMessages}
+                  activeUser={activeUser}
+                  partnerAvatar={partnerAvatar}
+                  activeMsgMenuId={activeMsgMenuId}
+                  copiedMsgId={copiedMsgId}
+                  highlightedMsgId={highlightedMsgId}
+                  stickyDatePills={true}
+                  onToggleMsgMenu={setActiveMsgMenuId}
+                  onReply={setReplyingTo}
+                  onCopyText={handleCopyText}
+                  onToggleStar={(msgId) => handleToggleStar(msgId)}
+                  onForward={setForwardingMsg}
+                  onInfo={setInfoMsg}
+                  onReact={toggleReaction}
+                  onDeleteForMe={handleDeleteForMe}
+                  onDeleteMessage={handleDeleteMessage}
+                  onJumpToMessage={handleJumpToMessage}
+                  onPreviewImage={setLightboxImage}
+                />
+              )}
+
+              {isPartnerTyping && (
+                <div className="flex items-center gap-2 text-xs text-slate-500 pl-2 pt-2">
+                  <span className="inline-flex gap-1 items-center bg-white border border-slate-200 px-3 py-1.5 rounded-full shadow-2xs">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce [animation-delay:-0.3s]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce [animation-delay:-0.15s]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce" />
+                    <span className="ml-1 font-medium text-slate-600">{partnerName} is typing...</span>
+                  </span>
+                </div>
+              )}
+              <div ref={messagesEndRef} />
+            </div>
           </div>
 
           {showScrollBottom && (
             <button
               type="button"
               onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
-              className="fixed bottom-28 right-5 sm:right-8 z-20 w-9 h-9 rounded-full bg-white border border-slate-200 shadow-lg text-slate-700 hover:text-[#0891b2] hover:border-[#0891b2] flex items-center justify-center cursor-pointer transition-all"
+              className="absolute bottom-3 right-3 sm:bottom-4 sm:right-6 z-20 w-9 h-9 rounded-full bg-white border border-slate-200 shadow-lg text-slate-700 hover:text-[#0891b2] hover:border-[#0891b2] flex items-center justify-center cursor-pointer transition-all"
               title="Jump to latest messages"
               aria-label="Jump to latest messages"
             >
@@ -672,26 +552,16 @@ export default function ChatWorkspace() {
         />
       </div>
 
-      <ForwardMessageModal
-        isOpen={Boolean(forwardingMsg)}
-        message={forwardingMsg}
+      <ChatModals
+        forwardingMsg={forwardingMsg}
         conversations={myConversations}
         activeUser={activeUser}
         onForward={handleForwardToConversations}
-        onClose={() => setForwardingMsg(null)}
-      />
-
-      <MessageInfoModal
-        message={infoMsg}
-        isMine={Boolean(
-          infoMsg?.senderId && activeUser?.id && String(infoMsg.senderId) === String(activeUser.id)
-        )}
-        onClose={() => setInfoMsg(null)}
-      />
-
-      <ImageLightboxModal
-        image={lightboxImage}
-        onClose={() => setLightboxImage(null)}
+        onCloseForward={() => setForwardingMsg(null)}
+        infoMsg={infoMsg}
+        onCloseInfo={() => setInfoMsg(null)}
+        lightboxImage={lightboxImage}
+        onCloseLightbox={() => setLightboxImage(null)}
       />
     </div>
   );

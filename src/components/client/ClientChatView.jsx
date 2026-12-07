@@ -2,19 +2,17 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import { useCallAndSocket } from '../../context/useCallAndSocket';
-import { uploadAttachmentFiles } from '../../utils/thinkStorage';
 import { useConversationReadReceipt } from '../../hooks/useConversationReadReceipt';
 import { useChatTyping } from '../../hooks/useChatTyping';
 import { useSpeechToText } from '../../hooks/useSpeechToText';
 import { useWhatsAppChatExtras } from '../../hooks/useWhatsAppChatExtras';
+import { useChatThreadActions } from '../../hooks/useChatThreadActions';
 import ClientChatHeader from './ClientChatHeader';
 import ClientTopicStarters from './ClientTopicStarters';
 import ClientChatThread from './ClientChatThread';
 import ClientChatComposer from './ClientChatComposer';
 import ClearChatModal from './ClearChatModal';
-import ForwardMessageModal from '../chat/ForwardMessageModal';
-import MessageInfoModal from '../chat/MessageInfoModal';
-import ImageLightboxModal from '../chat/ImageLightboxModal';
+import ChatModals from '../chat/ChatModals';
 
 export default function ClientChatView() {
   const {
@@ -65,23 +63,11 @@ export default function ClientChatView() {
     }
   }, [pendingLandingThought, setPendingLandingThought]);
 
-  const [attachments, setAttachments] = useState([]);
-  const [activeMsgMenuId, setActiveMsgMenuId] = useState(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
-  const [copiedMsgId, setCopiedMsgId] = useState(null);
-  const [replyingTo, setReplyingTo] = useState(null);
-  const [forwardingMsg, setForwardingMsg] = useState(null);
-  const [infoMsg, setInfoMsg] = useState(null);
-  const [lightboxImage, setLightboxImage] = useState(null);
-  const [highlightedMsgId, setHighlightedMsgId] = useState(null);
-  const [showScrollBottom, setShowScrollBottom] = useState(false);
 
   const fileInputRef = useRef(null);
   const textareaRef = useRef(null);
   const messagesEndRef = useRef(null);
-  const sendLockRef = useRef(false);
-  const sendLockTimerRef = useRef(null);
-  const highlightTimerRef = useRef(null);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -89,13 +75,6 @@ export default function ClientChatView() {
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
   }, [inputVal]);
-
-  useEffect(() => {
-    return () => {
-      if (sendLockTimerRef.current) clearTimeout(sendLockTimerRef.current);
-      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
-    };
-  }, []);
 
   const activeThought = allThinks.find((t) => t.id === activeChatThoughtId) || null;
   const currentConversation = activeThought?.id
@@ -121,6 +100,42 @@ export default function ClientChatView() {
     isMessageHidden,
   } = useWhatsAppChatExtras(currentUser?.id);
 
+  const {
+    activeMsgMenuId,
+    setActiveMsgMenuId,
+    copiedMsgId,
+    attachments,
+    setAttachments,
+    replyingTo,
+    setReplyingTo,
+    forwardingMsg,
+    setForwardingMsg,
+    infoMsg,
+    setInfoMsg,
+    lightboxImage,
+    setLightboxImage,
+    highlightedMsgId,
+    showScrollBottom,
+    tryAcquireSendLock,
+    buildPendingReply,
+    handleCopyText,
+    handleToggleStar,
+    handleDeleteForMe,
+    handleDeleteMessage,
+    handleForwardToConversations,
+    handleJumpToMessage,
+    handleThreadScroll,
+    handleFileUpload,
+  } = useChatThreadActions({
+    sendChatMessage,
+    deleteMessage,
+    toggleStar,
+    hideMessageForMe,
+    rememberReplyMeta,
+    showToast,
+    unavailableJumpText: 'Original message is not in this thread.',
+  });
+
   const { isRecording, toggleRecording } = useSpeechToText({
     onTranscript: (text) => {
       setInputVal((prev) => {
@@ -134,15 +149,11 @@ export default function ClientChatView() {
   });
 
   useEffect(() => {
-    if (currentConvId) {
-      joinConversation(currentConvId);
-    }
+    if (currentConvId) joinConversation(currentConvId);
   }, [currentConvId, joinConversation]);
 
   useEffect(() => {
-    if (consultantId) {
-      checkUserPresence(consultantId);
-    }
+    if (consultantId) checkUserPresence(consultantId);
   }, [consultantId, checkUserPresence]);
 
   useConversationReadReceipt({
@@ -172,64 +183,24 @@ export default function ClientChatView() {
     [getMessageWithExtras, isMessageHidden, rawThoughtMessages]
   );
 
-  useEffect(() => {
-    if (!activeMsgMenuId) return undefined;
-    const handleClickOutside = () => setActiveMsgMenuId(null);
-    document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, [activeMsgMenuId]);
-
-  const thoughtMsgCount = thoughtMessages.length;
   const activeThoughtIdKey = activeThought?.clientKey || activeThought?.id || null;
+  const lastThoughtMsgId =
+    thoughtMessages.length > 0 ? thoughtMessages[thoughtMessages.length - 1]?.id : null;
   useEffect(() => {
-    if (activeThoughtIdKey || thoughtMsgCount > 0) {
+    if (activeThoughtIdKey || lastThoughtMsgId) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [thoughtMsgCount, activeThoughtIdKey]);
-
-  const handleCopyText = (msgId, text) => {
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setCopiedMsgId(msgId);
-    setTimeout(() => {
-      setCopiedMsgId(null);
-      setActiveMsgMenuId(null);
-    }, 1200);
-  };
-
-  const handleFileUpload = async (e) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
-    if (files.length === 0) return;
-
-    try {
-      const uploaded = await uploadAttachmentFiles(files);
-      setAttachments((prev) => [...prev, ...uploaded]);
-    } catch (err) {
-      showToast?.('Upload Failed', err.message || 'Could not upload file.', 'error');
-    }
-  };
+  }, [activeThoughtIdKey, lastThoughtMsgId]);
 
   const handleSend = async (e) => {
     e.preventDefault();
     const trimmedText = inputVal.trim();
     const pendingAttachments = attachments;
-    const pendingReply = replyingTo
-      ? {
-          id: replyingTo.id,
-          senderId: replyingTo.senderId || null,
-          senderName: replyingTo.senderName || 'Participant',
-          text: replyingTo.text || '',
-          hasAttachments: Boolean(replyingTo.attachments?.length),
-        }
-      : null;
+    const replySource = replyingTo;
+    const pendingReply = buildPendingReply(replySource);
 
-    if ((!trimmedText && pendingAttachments.length === 0) || sendLockRef.current) return;
-
-    sendLockRef.current = true;
-    if (sendLockTimerRef.current) clearTimeout(sendLockTimerRef.current);
-    sendLockTimerRef.current = setTimeout(() => {
-      sendLockRef.current = false;
-    }, 120);
+    if (!trimmedText && pendingAttachments.length === 0) return;
+    if (!tryAcquireSendLock()) return;
 
     stopTyping();
     setInputVal('');
@@ -255,46 +226,10 @@ export default function ClientChatView() {
     }
 
     if (!ok) {
-      setInputVal((prev) => (prev ? prev : trimmedText));
+      setInputVal((prev) => prev || trimmedText);
       setAttachments((prev) => (prev.length ? prev : pendingAttachments));
-      if (pendingReply) setReplyingTo(replyingTo);
+      if (replySource) setReplyingTo(replySource);
     }
-  };
-
-  const handleForwardToConversations = async (targetConvIds, msg) => {
-    const fwdLabel = msg.senderName || 'Consultation Message';
-    let sentCount = 0;
-    for (const convId of targetConvIds) {
-      const res = await sendChatMessage(
-        convId,
-        msg.text || '',
-        msg.attachments || [],
-        { forwardedFrom: fwdLabel }
-      );
-      if (res?.id) {
-        rememberReplyMeta(res.id, null, fwdLabel);
-        sentCount += 1;
-      }
-    }
-    if (sentCount > 0) {
-      showToast?.(
-        'Message Forwarded',
-        `Forwarded to ${sentCount} conversation${sentCount > 1 ? 's' : ''}.`,
-        'success'
-      );
-    }
-  };
-
-  const handleJumpToMessage = (targetMsgId) => {
-    const el = document.getElementById(`chat-msg-${targetMsgId}`);
-    if (!el) {
-      showToast?.('Message Unavailable', 'Original message is not in this thread.', 'info');
-      return;
-    }
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setHighlightedMsgId(targetMsgId);
-    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
-    highlightTimerRef.current = setTimeout(() => setHighlightedMsgId(null), 1600);
   };
 
   const openFullChatRoom = () => {
@@ -344,65 +279,56 @@ export default function ClientChatView() {
         />
       )}
 
-      <div
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          setShowScrollBottom(el.scrollHeight - el.scrollTop - el.clientHeight > 180);
-        }}
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain w-full relative"
-      >
-        {!activeThought ? (
-          <ClientTopicStarters
-            firstName={(currentUser?.name || 'there').split(' ')[0]}
-            selectedPrompt={inputVal}
-            onSelectPrompt={handleSelectStarter}
-          />
-        ) : (
-          <ClientChatThread
-            activeThought={activeThought}
-            currentConversation={currentConversation}
-            currentUser={currentUser}
-            thoughtMessages={thoughtMessages}
-            assignedConsName={assignedConsName}
-            assignedConsAvatar={assignedConsAvatar}
-            isPartnerTyping={isPartnerTyping}
-            activeMsgMenuId={activeMsgMenuId}
-            copiedMsgId={copiedMsgId}
-            highlightedMsgId={highlightedMsgId}
-            onOpenChatRoom={openFullChatRoom}
-            onToggleMsgMenu={setActiveMsgMenuId}
-            onReply={(msg) => setReplyingTo(msg)}
-            onCopyText={handleCopyText}
-            onToggleStar={(msgId) => {
-              const starred = toggleStar(msgId);
-              showToast?.(
-                starred ? 'Message Starred' : 'Star Removed',
-                starred ? 'Message bookmarked in this thread.' : 'Removed star from message.',
-                'info'
-              );
-            }}
-            onForward={(msg) => setForwardingMsg(msg)}
-            onInfo={(msg) => setInfoMsg(msg)}
-            onReact={toggleReaction}
-            onDeleteForMe={(msgId) => {
-              hideMessageForMe(msgId);
-              showToast?.('Hidden for You', 'Message removed from your view.', 'info');
-            }}
-            onDeleteMessage={(msgId) => {
-              deleteMessage(msgId);
-              setActiveMsgMenuId(null);
-            }}
-            onJumpToMessage={handleJumpToMessage}
-            onPreviewImage={setLightboxImage}
-            messagesEndRef={messagesEndRef}
-          />
-        )}
+      <div className="flex-1 min-h-0 relative flex flex-col w-full">
+        <div
+          onScroll={handleThreadScroll}
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain w-full relative"
+        >
+          {!activeThought ? (
+            <ClientTopicStarters
+              firstName={(currentUser?.name || 'there').split(' ')[0]}
+              selectedPrompt={inputVal}
+              onSelectPrompt={handleSelectStarter}
+            />
+          ) : (
+            <ClientChatThread
+              activeThought={activeThought}
+              currentConversation={currentConversation}
+              currentUser={currentUser}
+              thoughtMessages={thoughtMessages}
+              assignedConsName={assignedConsName}
+              assignedConsAvatar={assignedConsAvatar}
+              isPartnerTyping={isPartnerTyping}
+              activeMsgMenuId={activeMsgMenuId}
+              copiedMsgId={copiedMsgId}
+              highlightedMsgId={highlightedMsgId}
+              onOpenChatRoom={openFullChatRoom}
+              onToggleMsgMenu={setActiveMsgMenuId}
+              onReply={setReplyingTo}
+              onCopyText={handleCopyText}
+              onToggleStar={(msgId) =>
+                handleToggleStar(msgId, {
+                  onStarredMessage: 'Message bookmarked in this thread.',
+                  onUnstarredMessage: 'Removed star from message.',
+                })
+              }
+              onForward={setForwardingMsg}
+              onInfo={setInfoMsg}
+              onReact={toggleReaction}
+              onDeleteForMe={handleDeleteForMe}
+              onDeleteMessage={handleDeleteMessage}
+              onJumpToMessage={handleJumpToMessage}
+              onPreviewImage={setLightboxImage}
+              messagesEndRef={messagesEndRef}
+            />
+          )}
+        </div>
 
         {activeThought && showScrollBottom && (
           <button
             type="button"
             onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
-            className="fixed bottom-32 right-5 sm:right-8 z-20 w-9 h-9 rounded-full bg-white border border-slate-200 shadow-lg text-slate-700 hover:text-[#0891b2] hover:border-[#0891b2] flex items-center justify-center cursor-pointer transition-all"
+            className="absolute bottom-3 right-3 sm:bottom-4 sm:right-6 z-20 w-9 h-9 rounded-full bg-white border border-slate-200 shadow-lg text-slate-700 hover:text-[#0891b2] hover:border-[#0891b2] flex items-center justify-center cursor-pointer transition-all"
             title="Jump to latest messages"
             aria-label="Jump to latest messages"
           >
@@ -443,26 +369,16 @@ export default function ClientChatView() {
         }}
       />
 
-      <ForwardMessageModal
-        isOpen={Boolean(forwardingMsg)}
-        message={forwardingMsg}
+      <ChatModals
+        forwardingMsg={forwardingMsg}
         conversations={conversations}
         activeUser={currentUser}
         onForward={handleForwardToConversations}
-        onClose={() => setForwardingMsg(null)}
-      />
-
-      <MessageInfoModal
-        message={infoMsg}
-        isMine={Boolean(
-          infoMsg?.senderId && currentUser?.id && String(infoMsg.senderId) === String(currentUser.id)
-        )}
-        onClose={() => setInfoMsg(null)}
-      />
-
-      <ImageLightboxModal
-        image={lightboxImage}
-        onClose={() => setLightboxImage(null)}
+        onCloseForward={() => setForwardingMsg(null)}
+        infoMsg={infoMsg}
+        onCloseInfo={() => setInfoMsg(null)}
+        lightboxImage={lightboxImage}
+        onCloseLightbox={() => setLightboxImage(null)}
       />
     </div>
   );
