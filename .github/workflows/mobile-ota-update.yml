@@ -1,0 +1,181 @@
+name: Mobile OTA Update (EAS Update)
+
+on:
+  push:
+    branches:
+      - main
+      - preview
+    paths:
+      - 'mobile/app/**'
+      - 'mobile/src/**'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Target EAS Update channel (production is only allowed from main)'
+        required: true
+        default: 'preview'
+        type: choice
+        options:
+          - preview
+          - production
+      message:
+        description: 'Optional OTA release message'
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: mobile-ota-update-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eas-ota-update:
+    name: Publish OTA Update
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check for native changes & resolve target channel
+        id: guard
+        run: |
+          BRANCH_NAME="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TARGET_CHANNEL="${{ github.event.inputs.channel }}"
+          elif [ "${BRANCH_NAME}" = "main" ]; then
+            TARGET_CHANNEL="production"
+          elif [ "${BRANCH_NAME}" = "preview" ]; then
+            TARGET_CHANNEL="preview"
+          else
+            echo "::error::Unsupported branch '${BRANCH_NAME}' for OTA updates."
+            exit 1
+          fi
+
+          if [ "${TARGET_CHANNEL}" = "production" ] && [ "${BRANCH_NAME}" != "main" ]; then
+            echo "::error::Refusing to publish to 'production' channel from non-main branch '${BRANCH_NAME}'."
+            exit 1
+          fi
+
+          NATIVE_CHANGED="false"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            BEFORE_SHA="${{ github.event.before }}"
+            if [ -n "${BEFORE_SHA}" ] && [ "${BEFORE_SHA}" != "0000000000000000000000000000000000000000" ]; then
+              CHANGED_FILES=$(git diff --name-only "${BEFORE_SHA}" "${GITHUB_SHA}" || true)
+            else
+              CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD || true)
+            fi
+
+            if echo "${CHANGED_FILES}" | grep -Eq '^mobile/(package\.json|package-lock\.json|app\.json|app\.config\.|eas\.json|assets/|android/|ios/)'; then
+              NATIVE_CHANGED="true"
+            fi
+          fi
+
+          echo "target_channel=${TARGET_CHANNEL}" >> "$GITHUB_OUTPUT"
+          echo "native_changed=${NATIVE_CHANGED}" >> "$GITHUB_OUTPUT"
+
+          if [ "${NATIVE_CHANGED}" = "true" ]; then
+            {
+              echo "## OverThink OTA Update Skipped"
+              echo ""
+              echo "Native/configuration files changed in this push. Skipping EAS Update so \`Mobile Android EAS Build\` handles a fresh native binary instead."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Verify EXPO_TOKEN secret
+        if: steps.guard.outputs.native_changed != 'true'
+        run: |
+          if [ -z "${{ secrets.EXPO_TOKEN }}" ]; then
+            echo "::error::EXPO_TOKEN GitHub Actions secret is not configured. Add EXPO_TOKEN in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        if: steps.guard.outputs.native_changed != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'mobile/package-lock.json'
+
+      - name: Setup Expo & EAS CLI
+        if: steps.guard.outputs.native_changed != 'true'
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install mobile dependencies
+        if: steps.guard.outputs.native_changed != 'true'
+        working-directory: mobile
+        run: npm ci
+
+      - name: Validate app configuration & TypeScript
+        if: steps.guard.outputs.native_changed != 'true'
+        working-directory: mobile
+        run: |
+          npx expo-doctor
+          npx tsc --noEmit
+          node -e '
+            const { execSync } = require("child_process");
+            const cfg = JSON.parse(execSync("npx expo config --type public --json", { encoding: "utf8" }));
+            if (!cfg.runtimeVersion) {
+              throw new Error("Missing runtimeVersion in app.json");
+            }
+            if (!cfg.updates || !cfg.updates.url) {
+              throw new Error("Missing updates.url in app.json");
+            }
+            console.log("Verified Expo Updates config:", JSON.stringify({
+              runtimeVersion: cfg.runtimeVersion,
+              updatesUrl: cfg.updates.url
+            }));
+          '
+
+      - name: Publish EAS Update
+        id: eas_update
+        if: steps.guard.outputs.native_changed != 'true'
+        working-directory: mobile
+        env:
+          TARGET_CHANNEL: ${{ steps.guard.outputs.target_channel }}
+          CUSTOM_MSG: ${{ github.event.inputs.message }}
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://think-backend-2ren.onrender.com/api' }}
+        run: |
+          COMMIT_MSG=$(git log -1 --pretty=%s)
+          UPDATE_MSG="${CUSTOM_MSG:-$COMMIT_MSG}"
+
+          set -o pipefail
+          eas update \
+            --channel "${TARGET_CHANNEL}" \
+            --message "${UPDATE_MSG}" \
+            --non-interactive \
+            --json | tee /tmp/eas-update-output.json
+
+          node -e '
+            const fs = require("fs");
+            const raw = fs.readFileSync("/tmp/eas-update-output.json", "utf8");
+            const parsed = JSON.parse(raw);
+            const first = Array.isArray(parsed) ? parsed[0] : parsed;
+            const groupId = first?.group || first?.updateGroupId || "";
+            const out = process.env.GITHUB_OUTPUT;
+            if (out) {
+              fs.appendFileSync(out, `group_id=${groupId}\n`);
+            }
+          '
+
+      - name: Publish OTA summary
+        if: steps.guard.outputs.native_changed != 'true' && always()
+        run: |
+          {
+            echo "## OverThink EAS Update"
+            echo ""
+            echo "- **Branch:** \`${{ github.ref_name }}\`"
+            echo "- **Channel:** \`${{ steps.guard.outputs.target_channel }}\`"
+            if [ -n "${{ steps.eas_update.outputs.group_id }}" ]; then
+              echo "- **Update Group ID:** \`${{ steps.eas_update.outputs.group_id }}\`"
+              echo "- **Expo Updates URL:** https://expo.dev/accounts/krish0209s-team/projects/overthink-mobile/updates/${{ steps.eas_update.outputs.group_id }}"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

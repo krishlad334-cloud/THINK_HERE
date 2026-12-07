@@ -31,6 +31,7 @@ import {
 import { AppButton } from '@/components/AppButton';
 import { AppHeader } from '@/components/AppHeader';
 import { EmptyState } from '@/components/EmptyState';
+import { QueryStateCard } from '@/components/QueryStateCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { THOUGHT_CATEGORIES, TOPIC_SUGGESTIONS } from '@/constants/config';
@@ -79,7 +80,7 @@ function ClientHomeDashboard() {
   const router = useRouter();
   const { palette } = useTheme();
   const { user, setPendingDraftThought } = useAuth();
-  const { data: thoughts = [], isRefetching, refetch } = useThoughtsQuery();
+  const { data: thoughts = [], isLoading, isError, error, isRefetching, refetch } = useThoughtsQuery();
   const { data: conversations = [] } = useConversationsQuery();
   const submitThought = useSubmitThoughtMutation();
 
@@ -289,7 +290,16 @@ function ClientHomeDashboard() {
           </Pressable>
         </View>
 
-        {myThoughts.length === 0 ? (
+        {isLoading && thoughts.length === 0 ? (
+          <QueryStateCard mode="loading" title="Loading your thoughts..." />
+        ) : isError && thoughts.length === 0 ? (
+          <QueryStateCard
+            mode="error"
+            title="Unable to load thoughts"
+            message={(error as Error)?.message}
+            onRetry={() => { refetch(); }}
+          />
+        ) : myThoughts.length === 0 ? (
           <EmptyState
             icon={<Lightbulb size={24} color={palette.accent} />}
             title="No thoughts submitted yet"
@@ -341,7 +351,7 @@ function ConsultantFeedView() {
   const router = useRouter();
   const { palette } = useTheme();
   const { user } = useAuth();
-  const { data: thoughts = [], isRefetching, refetch } = useThoughtsQuery();
+  const { data: thoughts = [], isLoading, isError, error, isRefetching, refetch } = useThoughtsQuery();
   const { data: conversations = [] } = useConversationsQuery();
   const acceptMutation = useAcceptThoughtMutation();
 
@@ -552,17 +562,28 @@ function ConsultantFeedView() {
           </View>
         }
         ListEmptyComponent={
-          <EmptyState
-            icon={<FileSearch size={24} color={palette.accent} />}
-            title="No client submissions match"
-            description="Adjust your status or category filter to view more client OverThinks."
-            actionLabel="Reset Filters"
-            onAction={() => {
-              setSelectedCategory('All');
-              setFilterStatus('All');
-              setSearchQuery('');
-            }}
-          />
+          isLoading ? (
+            <QueryStateCard mode="loading" title="Loading client submissions..." />
+          ) : isError ? (
+            <QueryStateCard
+              mode="error"
+              title="Unable to load client feed"
+              message={(error as Error)?.message}
+              onRetry={() => { refetch(); }}
+            />
+          ) : (
+            <EmptyState
+              icon={<FileSearch size={24} color={palette.accent} />}
+              title="No client submissions match"
+              description="Adjust your status or category filter to view more client OverThinks."
+              actionLabel="Reset Filters"
+              onAction={() => {
+                setSelectedCategory('All');
+                setFilterStatus('All');
+                setSearchQuery('');
+              }}
+            />
+          )
         }
         renderItem={({ item }) => {
           const isClaimedByMe = isConsultantThought(item, user);

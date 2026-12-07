@@ -4,6 +4,7 @@ import React from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/EmptyState';
+import { QueryStateCard } from '@/components/QueryStateCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useCallsQuery } from '@/hooks/useWorkspaceData';
@@ -15,7 +16,7 @@ export default function CallsScreen() {
   const router = useRouter();
   const { palette } = useTheme();
   const { user } = useAuth();
-  const { data, isRefetching, refetch } = useCallsQuery();
+  const { data, isLoading, isError, error, isRefetching, refetch } = useCallsQuery();
 
   const calls = data?.calls || [];
 
@@ -50,11 +51,22 @@ export default function CallsScreen() {
           <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
         }
         ListEmptyComponent={
-          <EmptyState
-            icon={<PhoneCall size={24} color={palette.accent} />}
-            title="No call history yet"
-            description="Audio and video calls made inside consultation rooms are logged here."
-          />
+          isLoading ? (
+            <QueryStateCard mode="loading" title="Loading call history..." />
+          ) : isError ? (
+            <QueryStateCard
+              mode="error"
+              title="Unable to load call history"
+              message={(error as Error)?.message}
+              onRetry={() => { refetch(); }}
+            />
+          ) : (
+            <EmptyState
+              icon={<PhoneCall size={24} color={palette.accent} />}
+              title="No call history yet"
+              description="Audio and video calls made inside consultation rooms are logged here."
+            />
+          )
         }
         renderItem={({ item }: { item: any }) => {
           const isOutgoing =

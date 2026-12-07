@@ -2,6 +2,7 @@
   "expo": {
     "name": "OverThink",
     "slug": "overthink-mobile",
+    "owner": "krish0209s-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -71,6 +72,14 @@
       "eas": {
         "projectId": "851b7fb8-4e28-4508-8514-539f2d56776d"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/851b7fb8-4e28-4508-8514-539f2d56776d",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

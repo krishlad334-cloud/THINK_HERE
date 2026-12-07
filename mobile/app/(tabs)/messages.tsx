@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { AppHeader } from '@/components/AppHeader';
 import { EmptyState } from '@/components/EmptyState';
+import { QueryStateCard } from '@/components/QueryStateCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
@@ -27,7 +28,7 @@ export default function MessagesTab() {
   const { palette } = useTheme();
   const { user, role } = useAuth();
   const { isUserOnline, typingByConv, isSocketConnected } = useSocket();
-  const { data: conversations = [], isRefetching, refetch } = useConversationsQuery();
+  const { data: conversations = [], isLoading, isError, error, isRefetching, refetch } = useConversationsQuery();
   const { data: thoughts = [] } = useThoughtsQuery();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -111,19 +112,30 @@ export default function MessagesTab() {
           <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
         }
         ListEmptyComponent={
-          <EmptyState
-            icon={<MessageSquare size={24} color={palette.accent} />}
-            title="No active consultation chats"
-            description={
-              isClientRole
-                ? 'Submit an OverThink and once a consultant accepts it, your 1-on-1 chat room appears here.'
-                : 'Accept a client OverThink from the Feed tab to open a consultation room.'
-            }
-            actionLabel={isClientRole ? 'Submit OverThink' : 'Browse Feed'}
-            onAction={() =>
-              router.push(isClientRole ? '/thought/new' : '/(tabs)')
-            }
-          />
+          isLoading ? (
+            <QueryStateCard mode="loading" title="Loading conversations..." />
+          ) : isError ? (
+            <QueryStateCard
+              mode="error"
+              title="Unable to load messages"
+              message={(error as Error)?.message}
+              onRetry={() => { refetch(); }}
+            />
+          ) : (
+            <EmptyState
+              icon={<MessageSquare size={24} color={palette.accent} />}
+              title="No active consultation chats"
+              description={
+                isClientRole
+                  ? 'Submit an OverThink and once a consultant accepts it, your 1-on-1 chat room appears here.'
+                  : 'Accept a client OverThink from the Feed tab to open a consultation room.'
+              }
+              actionLabel={isClientRole ? 'Submit OverThink' : 'Browse Feed'}
+              onAction={() =>
+                router.push(isClientRole ? '/thought/new' : '/(tabs)')
+              }
+            />
+          )
         }
         renderItem={({ item }) => {
           const partnerId = isClientRole ? item.consultantId : item.clientId;

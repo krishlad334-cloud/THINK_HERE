@@ -5,7 +5,9 @@ import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import * as Updates from 'expo-updates';
 import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GlobalOverlays } from '@/components/GlobalOverlays';
@@ -89,6 +91,35 @@ export default function RootLayout() {
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [fontsLoaded]);
+
+  useEffect(() => {
+    if (__DEV__ || !Updates.isEnabled) return undefined;
+
+    let isChecking = false;
+    const checkOtaUpdate = async () => {
+      if (isChecking) return;
+      isChecking = true;
+      try {
+        const result = await Updates.checkForUpdateAsync();
+        if (result.isAvailable) {
+          await Updates.fetchUpdateAsync();
+        }
+      } catch {
+        // Silent fallback when offline or in unsupported runtime
+      } finally {
+        isChecking = false;
+      }
+    };
+
+    checkOtaUpdate();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        checkOtaUpdate();
+      }
+    });
+
+    return () => sub.remove();
+  }, []);
 
   if (!fontsLoaded) {
     return null;

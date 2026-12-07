@@ -1,0 +1,134 @@
+name: Mobile Android EAS Build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/package.json'
+      - 'mobile/package-lock.json'
+      - 'mobile/app.json'
+      - 'mobile/app.config.*'
+      - 'mobile/eas.json'
+      - 'mobile/assets/**'
+      - 'mobile/android/**'
+      - 'mobile/ios/**'
+      - '.github/workflows/mobile-eas-build.yml'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'EAS build profile (preview = installable APK, production = Play Store AAB, development = dev client APK)'
+        required: true
+        default: 'preview'
+        type: choice
+        options:
+          - preview
+          - production
+          - development
+
+concurrency:
+  group: mobile-eas-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  eas-android-build:
+    name: Build Android (${{ github.event.inputs.profile || 'preview' }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    env:
+      BUILD_PROFILE: ${{ github.event.inputs.profile || 'preview' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify EXPO_TOKEN secret
+        run: |
+          if [ -z "${{ secrets.EXPO_TOKEN }}" ]; then
+            echo "::error::EXPO_TOKEN GitHub Actions secret is not configured. Add EXPO_TOKEN in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'mobile/package-lock.json'
+
+      - name: Setup Expo & EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Validate Expo project & TypeScript
+        working-directory: mobile
+        run: |
+          npx expo-doctor
+          npx tsc --noEmit
+          npx expo config --type public --json > /dev/null
+
+      - name: Trigger EAS Android build
+        id: eas_build
+        working-directory: mobile
+        run: |
+          set -o pipefail
+          eas build \
+            --platform android \
+            --profile "${BUILD_PROFILE}" \
+            --non-interactive \
+            --json | tee /tmp/eas-build-output.json
+
+          node -e '
+            const fs = require("fs");
+            const raw = fs.readFileSync("/tmp/eas-build-output.json", "utf8");
+            const parsed = JSON.parse(raw);
+            const build = Array.isArray(parsed) ? parsed[0] : parsed;
+            const buildId = build?.id || "";
+            const status = build?.status || "unknown";
+            const expoUrl = buildId
+              ? `https://expo.dev/accounts/krish0209s-team/projects/overthink-mobile/builds/${buildId}`
+              : "";
+            const artifactUrl =
+              build?.artifacts?.buildUrl ||
+              build?.artifacts?.applicationArchiveUrl ||
+              "";
+            const out = process.env.GITHUB_OUTPUT;
+            if (out) {
+              fs.appendFileSync(out, `build_id=${buildId}\n`);
+              fs.appendFileSync(out, `build_status=${status}\n`);
+              fs.appendFileSync(out, `expo_url=${expoUrl}\n`);
+              fs.appendFileSync(out, `artifact_url=${artifactUrl}\n`);
+            }
+          '
+
+      - name: Publish build summary
+        if: always()
+        run: |
+          {
+            echo "## OverThink Android EAS Build"
+            echo ""
+            echo "- **Profile:** \`${BUILD_PROFILE}\`"
+            echo "- **Status:** \`${{ steps.eas_build.outputs.build_status || 'failed' }}\`"
+            if [ -n "${{ steps.eas_build.outputs.build_id }}" ]; then
+              echo "- **Build ID:** \`${{ steps.eas_build.outputs.build_id }}\`"
+            fi
+            if [ -n "${{ steps.eas_build.outputs.expo_url }}" ]; then
+              echo "- **Expo Build URL:** ${{ steps.eas_build.outputs.expo_url }}"
+            fi
+            if [ -n "${{ steps.eas_build.outputs.artifact_url }}" ]; then
+              echo "- **Artifact Download URL:** ${{ steps.eas_build.outputs.artifact_url }}"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${{ steps.eas_build.outputs.build_status }}" != "finished" ]; then
+            echo "::error::EAS build did not finish successfully (status=${{ steps.eas_build.outputs.build_status }})"
+            exit 1
+          fi

@@ -4,6 +4,7 @@ import React from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/EmptyState';
+import { QueryStateCard } from '@/components/QueryStateCard';
 import { useTheme } from '@/contexts/ThemeContext';
 import {
   useConversationsQuery,
@@ -19,7 +20,7 @@ export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { palette } = useTheme();
-  const { data: notifications = [], isRefetching, refetch } = useNotificationsQuery();
+  const { data: notifications = [], isLoading, isError, error, isRefetching, refetch } = useNotificationsQuery();
   const { data: conversations = [] } = useConversationsQuery();
   const markRead = useMarkNotificationReadMutation();
   const markAllRead = useMarkAllNotificationsReadMutation();
@@ -97,11 +98,22 @@ export default function NotificationsScreen() {
           <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
         }
         ListEmptyComponent={
-          <EmptyState
-            icon={<Bell size={24} color={palette.accent} />}
-            title="No notifications yet"
-            description="Updates about consultant acceptances, solutions, and messages appear here."
-          />
+          isLoading ? (
+            <QueryStateCard mode="loading" title="Loading notifications..." />
+          ) : isError ? (
+            <QueryStateCard
+              mode="error"
+              title="Unable to load notifications"
+              message={(error as Error)?.message}
+              onRetry={() => { refetch(); }}
+            />
+          ) : (
+            <EmptyState
+              icon={<Bell size={24} color={palette.accent} />}
+              title="No notifications yet"
+              description="Updates about consultant acceptances, solutions, and messages appear here."
+            />
+          )
         }
         renderItem={({ item }) => (
           <Pressable

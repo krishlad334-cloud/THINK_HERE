@@ -31,6 +31,7 @@ import {
 import { AppButton } from '@/components/AppButton';
 import { AppHeader } from '@/components/AppHeader';
 import { EmptyState } from '@/components/EmptyState';
+import { QueryStateCard } from '@/components/QueryStateCard';
 import { UserAvatar } from '@/components/UserAvatar';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { JOB_INDUSTRIES, WORK_MODE_FILTERS } from '@/constants/jobsCatalog';
@@ -70,7 +71,7 @@ function ClientExploreHub() {
   const { palette } = useTheme();
   const { user, setPreferredConsultant } = useAuth();
   const { showToast } = useToast();
-  const { data: consultants = [], isRefetching, refetch } = useConsultantsQuery();
+  const { data: consultants = [], isLoading, isError, error, isRefetching, refetch } = useConsultantsQuery();
   const { data: thoughts = [] } = useThoughtsQuery();
   const { data: conversations = [] } = useConversationsQuery();
   const syncedJobs = useSyncedJobs();
@@ -276,13 +277,24 @@ function ClientExploreHub() {
             </View>
           }
           ListEmptyComponent={
-            <EmptyState
-              icon={<ShieldCheck size={24} color={palette.accent} />}
-              title="No consultants match your filters"
-              description="Try clearing your skill filter or submit your OverThink directly."
-              actionLabel="Submit OverThink"
-              onAction={() => router.push('/thought/new')}
-            />
+            isLoading ? (
+              <QueryStateCard mode="loading" title="Loading verified consultants..." />
+            ) : isError ? (
+              <QueryStateCard
+                mode="error"
+                title="Unable to load consultants"
+                message={(error as Error)?.message}
+                onRetry={() => { refetch(); }}
+              />
+            ) : (
+              <EmptyState
+                icon={<ShieldCheck size={24} color={palette.accent} />}
+                title="No consultants match your filters"
+                description="Try clearing your skill filter or submit your OverThink directly."
+                actionLabel="Submit OverThink"
+                onAction={() => router.push('/thought/new')}
+              />
+            )
           }
           renderItem={({ item }) => (
             <View

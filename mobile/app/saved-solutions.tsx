@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/EmptyState';
+import { QueryStateCard } from '@/components/QueryStateCard';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -16,7 +17,7 @@ export default function SavedSolutionsScreen() {
   const router = useRouter();
   const { palette } = useTheme();
   const { user } = useAuth();
-  const { data: thoughts = [], isRefetching, refetch } = useThoughtsQuery();
+  const { data: thoughts = [], isLoading, isError, error, isRefetching, refetch } = useThoughtsQuery();
   const toggleSave = useToggleSaveThoughtMutation();
 
   const savedThoughts = useMemo(
@@ -55,11 +56,22 @@ export default function SavedSolutionsScreen() {
           <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
         }
         ListEmptyComponent={
-          <EmptyState
-            icon={<Bookmark size={24} color={BRAND_COLORS.accentYellow} />}
-            title="No saved solutions yet"
-            description="Bookmark solutions from Thought Details to access your strategies offline or anytime."
-          />
+          isLoading ? (
+            <QueryStateCard mode="loading" title="Loading saved solutions..." />
+          ) : isError ? (
+            <QueryStateCard
+              mode="error"
+              title="Unable to load saved solutions"
+              message={(error as Error)?.message}
+              onRetry={() => { refetch(); }}
+            />
+          ) : (
+            <EmptyState
+              icon={<Bookmark size={24} color={BRAND_COLORS.accentYellow} />}
+              title="No saved solutions yet"
+              description="Bookmark solutions from Thought Details to access your strategies offline or anytime."
+            />
+          )
         }
         renderItem={({ item }) => {
           const latestSol = item.solutions?.[0] || null;

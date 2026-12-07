@@ -9,7 +9,8 @@
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://think-backend-2ren.onrender.com/api"
-      }
+      },
+      "channel": "development"
     },
     "preview": {
       "distribution": "internal",
@@ -18,7 +19,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://think-backend-2ren.onrender.com/api"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
@@ -30,7 +32,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://think-backend-2ren.onrender.com/api"
-      }
+      },
+      "channel": "production"
     }
   },
   "submit": {

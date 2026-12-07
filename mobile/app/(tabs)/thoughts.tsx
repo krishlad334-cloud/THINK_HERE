@@ -23,6 +23,7 @@ import {
 import { AppButton } from '@/components/AppButton';
 import { AppHeader } from '@/components/AppHeader';
 import { EmptyState } from '@/components/EmptyState';
+import { QueryStateCard } from '@/components/QueryStateCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { THOUGHT_CATEGORIES } from '@/constants/config';
@@ -46,7 +47,7 @@ function MyThoughtsView() {
   const router = useRouter();
   const { palette } = useTheme();
   const { user } = useAuth();
-  const { data: thoughts = [], isRefetching, refetch } = useThoughtsQuery();
+  const { data: thoughts = [], isLoading, isError, error, isRefetching, refetch } = useThoughtsQuery();
   const { data: conversations = [] } = useConversationsQuery();
 
   const [filterMode, setFilterMode] = useState<'all' | 'consultant_responses' | 'ai_responses'>('all');
@@ -198,13 +199,24 @@ function MyThoughtsView() {
           </View>
         }
         ListEmptyComponent={
-          <EmptyState
-            icon={<Lightbulb size={24} color={palette.accent} />}
-            title="No thoughts match your filters"
-            description="Submit a new OverThink or clear your search filters to see your consultations."
-            actionLabel="Submit New Thought"
-            onAction={() => router.push('/thought/new')}
-          />
+          isLoading ? (
+            <QueryStateCard mode="loading" title="Loading your thoughts..." />
+          ) : isError ? (
+            <QueryStateCard
+              mode="error"
+              title="Unable to load thoughts"
+              message={(error as Error)?.message}
+              onRetry={() => { refetch(); }}
+            />
+          ) : (
+            <EmptyState
+              icon={<Lightbulb size={24} color={palette.accent} />}
+              title="No thoughts match your filters"
+              description="Submit a new OverThink or clear your search filters to see your consultations."
+              actionLabel="Submit New Thought"
+              onAction={() => router.push('/thought/new')}
+            />
+          )
         }
         renderItem={({ item }) => (
           <View
@@ -288,7 +300,7 @@ function MyConsultationsView() {
   const { palette } = useTheme();
   const { user } = useAuth();
   const { startCall, activeCall } = useSocket();
-  const { data: thoughts = [], isRefetching, refetch } = useThoughtsQuery();
+  const { data: thoughts = [], isLoading, isError, error, isRefetching, refetch } = useThoughtsQuery();
   const { data: conversations = [] } = useConversationsQuery();
 
   const myConsultations = useMemo(
@@ -327,13 +339,24 @@ function MyConsultationsView() {
           <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
         }
         ListEmptyComponent={
-          <EmptyState
-            icon={<FolderKanban size={24} color={palette.accent} />}
-            title="No active consultations yet"
-            description="Browse the client submission feed to accept an OverThink and start consulting."
-            actionLabel="Browse Available OverThinks"
-            onAction={() => router.push('/(tabs)')}
-          />
+          isLoading ? (
+            <QueryStateCard mode="loading" title="Loading your consultations..." />
+          ) : isError ? (
+            <QueryStateCard
+              mode="error"
+              title="Unable to load consultations"
+              message={(error as Error)?.message}
+              onRetry={() => { refetch(); }}
+            />
+          ) : (
+            <EmptyState
+              icon={<FolderKanban size={24} color={palette.accent} />}
+              title="No active consultations yet"
+              description="Browse the client submission feed to accept an OverThink and start consulting."
+              actionLabel="Browse Available OverThinks"
+              onAction={() => router.push('/(tabs)')}
+            />
+          )
         }
         renderItem={({ item }) => (
           <View
