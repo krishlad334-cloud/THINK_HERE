@@ -7,7 +7,8 @@ const NAV_LINKS = [
   { label: 'How it works', target: '#how-it-works' },
   { label: 'Human vs AI', target: '#human-vs-ai' },
   { label: 'Use cases', target: '#use-cases' },
-  { label: '24h Promise', target: '#promise-24h' },
+  { label: 'Preview', target: '#preview' },
+  { label: 'FAQ', target: '#faq' },
 ];
 
 export default function Navbar({

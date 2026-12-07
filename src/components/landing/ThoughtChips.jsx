@@ -7,7 +7,7 @@ const THOUGHTS = [
   'Is my business idea worth pursuing?',
 ];
 
-export default function ThoughtChips({ reducedMotion = false }) {
+export default function ThoughtChips({ reducedMotion = false, onSelectChip }) {
   const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
@@ -32,7 +32,10 @@ export default function ThoughtChips({ reducedMotion = false }) {
           <motion.button
             key={text}
             type="button"
-            onClick={() => setActiveIdx(idx)}
+            onClick={() => {
+              setActiveIdx(idx);
+              onSelectChip?.(text);
+            }}
             whileHover={reducedMotion ? undefined : { y: -2 }}
             whileTap={reducedMotion ? undefined : { scale: 0.97 }}
             animate={
@@ -43,7 +46,7 @@ export default function ThoughtChips({ reducedMotion = false }) {
                   }
             }
             transition={{ duration: 0.3 }}
-            className={`relative inline-flex max-w-full items-center gap-2 overflow-hidden rounded-full border px-3 py-1.5 sm:px-3.5 sm:py-2 text-left text-[11px] sm:text-xs xl:text-sm font-medium backdrop-blur-md transition-colors ${
+            className={`relative inline-flex max-w-full items-center gap-2 overflow-hidden rounded-full border px-3 py-1.5 sm:px-3.5 sm:py-2 text-left text-[11px] sm:text-xs xl:text-sm font-medium backdrop-blur-md transition-colors cursor-pointer ${
               isActive
                 ? 'border-[#5EEAD4]/70 text-[#F5F3FF] shadow-[0_0_22px_rgba(94,234,212,0.22)]'
                 : 'border-[#4C4585]/45 bg-[#15122B]/50 text-[#A9A4C8] hover:text-[#F5F3FF]'
@@ -63,7 +66,7 @@ export default function ThoughtChips({ reducedMotion = false }) {
                   : 'bg-[#5EEAD4]/40'
               }`}
             />
-            <span className="relative z-10">“{text}”</span>
+            <span className="relative z-10">&ldquo;{text}&rdquo;</span>
           </motion.button>
         );
       })}

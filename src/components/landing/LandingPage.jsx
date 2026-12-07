@@ -15,7 +15,9 @@ import HowItWorks from '../../sections/HowItWorks';
 import HumanVsAI from '../../sections/HumanVsAI';
 import UseCases from '../../sections/UseCases';
 import TwentyFourHour from '../../sections/TwentyFourHour';
+import SamplePreview from '../../sections/SamplePreview';
 import Testimonials from '../../sections/Testimonials';
+import FAQSection from '../../sections/FAQSection';
 import FinalCTA from '../../sections/FinalCTA';
 import Footer from '../../sections/Footer';
 
@@ -114,7 +116,9 @@ export default function LandingPage({
         <HumanVsAI reducedMotion={reducedMotion} />
         <UseCases isMobile={isCompact} reducedMotion={reducedMotion} />
         <TwentyFourHour reducedMotion={reducedMotion} />
+        <SamplePreview reducedMotion={reducedMotion} />
         <Testimonials reducedMotion={reducedMotion} />
+        <FAQSection reducedMotion={reducedMotion} />
         <FinalCTA
           onStartThink={onStartThink}
           onSignIn={onSignIn}

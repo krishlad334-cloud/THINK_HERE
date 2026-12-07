@@ -240,7 +240,7 @@ export async function getConversations() {
   return list.map(normalizeConversation);
 }
 
-export async function sendMessage(conversationId, text, attachments = []) {
+export async function sendMessage(conversationId, text, attachments = [], options = {}) {
   const cleanAttachments = (attachments || []).map((att) => ({
     name: att.name,
     size: att.size || '',
@@ -248,12 +248,26 @@ export async function sendMessage(conversationId, text, attachments = []) {
     url: att.url || '',
   }));
 
+  const body = {
+    text: (text || '').trim(),
+    attachments: cleanAttachments,
+  };
+  if (options?.replyTo) {
+    body.replyTo = {
+      id: options.replyTo.id || null,
+      senderId: options.replyTo.senderId || null,
+      senderName: options.replyTo.senderName || 'Participant',
+      text: String(options.replyTo.text || '').slice(0, 240),
+      hasAttachments: Boolean(options.replyTo.hasAttachments || options.replyTo.attachments?.length),
+    };
+  }
+  if (options?.forwardedFrom) {
+    body.forwardedFrom = options.forwardedFrom;
+  }
+
   const res = await apiRequest(`/conversations/${conversationId}/messages`, {
     method: 'POST',
-    body: {
-      text: (text || '').trim(),
-      attachments: cleanAttachments,
-    },
+    body,
   });
 
   return {

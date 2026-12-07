@@ -7,7 +7,10 @@ import {
   Info,
   MoreVertical,
   PhoneCall,
+  Search,
+  Star,
   Video,
+  X,
 } from 'lucide-react';
 import UserAvatar from '../common/UserAvatar';
 import AttachmentLink from '../common/AttachmentLink';
@@ -39,6 +42,15 @@ export default function ChatHeader({
   isPartnerOnline = false,
   isPartnerTyping = false,
   hasActiveCall = false,
+  showMessageSearch = false,
+  messageSearchQuery = '',
+  onToggleMessageSearch,
+  onMessageSearchChange,
+  showStarredOnly = false,
+  starredCount = 0,
+  onToggleStarredOnly,
+  sharedAttachments = [],
+  onPreviewImage,
 }) {
   const [copiedThinkId, setCopiedThinkId] = useState(false);
   const statusConfig = getChatStatusConfig(currentStatus);
@@ -112,6 +124,22 @@ export default function ChatHeader({
         </div>
 
         <div className="flex items-center gap-0.5 sm:gap-1.5 flex-shrink-0">
+          {onToggleMessageSearch && (
+            <button
+              type="button"
+              onClick={onToggleMessageSearch}
+              className={`p-2 rounded-full sm:rounded-xl transition-colors cursor-pointer ${
+                showMessageSearch
+                  ? 'bg-[#ecfeff] text-[#0891b2]'
+                  : 'text-slate-600 hover:text-[#020617] hover:bg-slate-100'
+              }`}
+              title="Search messages in chat"
+              aria-label="Search messages in chat"
+            >
+              <Search className="w-4.5 h-4.5" />
+            </button>
+          )}
+
           <button
             type="button"
             disabled={hasActiveCall}
@@ -231,7 +259,32 @@ export default function ChatHeader({
                   )}
                 </div>
 
-                <div className="p-1.5 border-b border-slate-100">
+                <div className="p-1.5 border-b border-slate-100 space-y-0.5">
+                  {onToggleStarredOnly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onToggleStarredOnly();
+                        onCloseMenus();
+                      }}
+                      className={`w-full px-3 py-2 text-left text-xs font-semibold rounded-xl flex items-center justify-between cursor-pointer transition-colors ${
+                        showStarredOnly
+                          ? 'bg-amber-50 text-amber-800'
+                          : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
+                        <span>{showStarredOnly ? 'Show All Messages' : 'Starred Messages'}</span>
+                      </span>
+                      {starredCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                          {starredCount}
+                        </span>
+                      )}
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => {
@@ -270,6 +323,53 @@ export default function ChatHeader({
         </div>
       </div>
 
+      {showMessageSearch && (
+        <div className="px-3 sm:px-5 py-2 bg-slate-50 border-b border-slate-200 flex items-center gap-2 animate-in slide-in-from-top-1 duration-150">
+          <Search className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+          <input
+            type="text"
+            autoFocus
+            value={messageSearchQuery}
+            onChange={(e) => onMessageSearchChange?.(e.target.value)}
+            placeholder="Search messages in this conversation..."
+            className="flex-1 bg-transparent text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+          />
+          {messageSearchQuery && (
+            <button
+              type="button"
+              onClick={() => onMessageSearchChange?.('')}
+              className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 px-1.5 cursor-pointer"
+            >
+              Clear
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onToggleMessageSearch}
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 cursor-pointer"
+            aria-label="Close message search"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {showStarredOnly && (
+        <div className="px-3 sm:px-5 py-1.5 bg-amber-50/90 border-b border-amber-200/80 flex items-center justify-between text-xs text-amber-900">
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+            <span>Showing starred messages ({starredCount})</span>
+          </span>
+          <button
+            type="button"
+            onClick={onToggleStarredOnly}
+            className="text-[11px] font-bold text-amber-800 hover:underline cursor-pointer"
+          >
+            Show all
+          </button>
+        </div>
+      )}
+
       {showContextDrawer && activeThought && (
         <div className="bg-white border-b border-slate-200 p-4 sm:p-5 max-h-[45dvh] overflow-y-auto animate-in slide-in-from-top-2 duration-150 space-y-3 shadow-xs">
           <div className="flex items-start justify-between gap-4">
@@ -304,14 +404,33 @@ export default function ChatHeader({
 
           {activeThought.attachments && activeThought.attachments.length > 0 && (
             <div className="pt-2 border-t border-slate-100 flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-bold text-slate-500">Attachments:</span>
+              <span className="text-[11px] font-bold text-slate-500">Original Attachments:</span>
               {activeThought.attachments.map((att, i) => (
                 <AttachmentLink
                   key={att.id || i}
                   attachment={att}
+                  onPreviewImage={onPreviewImage}
                   className="bg-slate-50 border border-slate-200 text-slate-700 rounded-xl"
                 />
               ))}
+            </div>
+          )}
+
+          {sharedAttachments.length > 0 && (
+            <div className="pt-2 border-t border-slate-100 space-y-1.5">
+              <span className="text-[11px] font-bold text-slate-500 block">
+                Shared Media &amp; Files in Chat ({sharedAttachments.length})
+              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                {sharedAttachments.map((att, i) => (
+                  <AttachmentLink
+                    key={att.id || `shared-${i}`}
+                    attachment={att}
+                    onPreviewImage={onPreviewImage}
+                    className="bg-slate-50 border border-slate-200 text-slate-700 rounded-xl"
+                  />
+                ))}
+              </div>
             </div>
           )}
         </div>

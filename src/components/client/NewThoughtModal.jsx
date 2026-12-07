@@ -18,6 +18,8 @@ export default function NewThoughtModal() {
   const {
     isNewThoughtModalOpen,
     setIsNewThoughtModalOpen,
+    preferredConsultant,
+    setPreferredConsultant,
     submitThink,
     setActiveChatThoughtId,
     setActiveTab,
@@ -135,11 +137,15 @@ export default function NewThoughtModal() {
         description: description.trim(),
         category,
         attachments,
-        urgency
+        urgency,
+        tags: preferredConsultant?.name
+          ? [category, `Requested: ${preferredConsultant.name}`]
+          : undefined,
       });
 
       if (created) {
         setIsNewThoughtModalOpen(false);
+        setPreferredConsultant?.(null);
         setTitle('');
         setDescription('');
         setCategory('Career & Jobs');
@@ -172,7 +178,11 @@ export default function NewThoughtModal() {
             </div>
           </div>
           <button
-            onClick={() => setIsNewThoughtModalOpen(false)}
+            type="button"
+            onClick={() => {
+              setPreferredConsultant?.(null);
+              setIsNewThoughtModalOpen(false);
+            }}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -180,6 +190,22 @@ export default function NewThoughtModal() {
         </div>
 
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
+          {preferredConsultant && (
+            <div className="p-3 rounded-xl bg-[#ecfeff] border border-[#0891b2]/30 flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-800 font-medium">
+                Preferred specialist:{' '}
+                <strong className="text-[#020617]">{preferredConsultant.name}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreferredConsultant?.(null)}
+                className="text-[11px] font-bold text-[#0891b2] hover:underline cursor-pointer"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+
           {validationError && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
               {validationError}

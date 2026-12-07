@@ -407,6 +407,17 @@ export function normalizeMessage(raw, conversationId = null) {
   const rawAvatar =
     raw.senderAvatar || senderObj?.avatar || senderObj?.profileImage || null;
 
+  const rawReply = raw.replyTo && typeof raw.replyTo === 'object' ? raw.replyTo : null;
+  const replyTo = rawReply
+    ? {
+        id: rawReply.id || rawReply._id || rawReply.messageId || null,
+        senderId: rawReply.senderId || null,
+        senderName: rawReply.senderName || 'Participant',
+        text: rawReply.text || '',
+        hasAttachments: Boolean(rawReply.hasAttachments || rawReply.attachments?.length),
+      }
+    : null;
+
   return {
     ...raw,
     id: id != null ? String(id) : id,
@@ -417,6 +428,10 @@ export function normalizeMessage(raw, conversationId = null) {
     senderRole,
     messageType: raw.messageType || (raw.type === 'call' ? 'call' : 'text'),
     isProblemPost: Boolean(raw.isProblemPost),
+    replyTo,
+    forwardedFrom: raw.forwardedFrom || null,
+    isStarred: Boolean(raw.isStarred),
+    reactions: raw.reactions && typeof raw.reactions === 'object' ? raw.reactions : null,
     attachments: normalizeAttachmentList(raw.attachments),
     isRead: Boolean(raw.isRead ?? raw.isSeen ?? raw.seen ?? raw.readAt ?? raw.seenAt),
   };

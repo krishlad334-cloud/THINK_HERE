@@ -181,9 +181,11 @@ export default function LoginForm({
 
             <button
               type="button"
-              onClick={onOpenForgotModal}
+              onClick={() =>
+                onOpenForgotModal?.(identifier.includes('@') ? identifier.trim() : '')
+              }
               disabled={isLoggingIn}
-              className="text-xs text-[#020617] hover:text-[#082f49] font-medium hover:underline transition-colors cursor-pointer disabled:opacity-50"
+              className="text-xs text-[#0891b2] hover:text-[#020617] font-semibold hover:underline transition-colors cursor-pointer disabled:opacity-50"
             >
               Forgot password?
             </button>
@@ -253,12 +255,12 @@ export default function LoginForm({
         </button>
       </form>
 
-      {/* Temporary Demo Consultant Quick Access */}
-      <div className="pt-1 space-y-3">
+      {/* Demo Consultant Quick Access */}
+      <div className="pt-1 space-y-2.5">
         <div className="relative flex items-center justify-center">
           <div className="border-t border-slate-200 w-full" />
-          <span className="bg-[#fafbfc] px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap">
-            Quick Demo Access
+          <span className="bg-[#fafbfc] px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+            Or Explore Instantly
           </span>
           <div className="border-t border-slate-200 w-full" />
         </div>
@@ -267,22 +269,22 @@ export default function LoginForm({
           type="button"
           onClick={handleDemoConsultant}
           disabled={isBusy}
-          className="w-full p-3.5 rounded-2xl border border-[#0891b2]/35 bg-[#ecfeff]/70 hover:bg-[#ecfeff] hover:border-[#0891b2] transition-all flex items-center justify-between gap-3 text-left cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed group"
+          className="w-full px-3.5 py-2.5 rounded-xl border border-[#0891b2]/30 bg-[#ecfeff]/60 hover:bg-[#ecfeff] hover:border-[#0891b2] transition-all flex items-center justify-between gap-3 text-left cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed group"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#020617] text-[#22d3ee] flex items-center justify-center flex-shrink-0 shadow-xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-[#020617] text-[#5EEAD4] flex items-center justify-center flex-shrink-0 shadow-xs">
               {isDemoLoggingIn ? (
-                <RotateCcw className="w-4 h-4 animate-spin" />
+                <RotateCcw className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Briefcase className="w-4 h-4" />
+                <Briefcase className="w-3.5 h-3.5" />
               )}
             </div>
             <div className="min-w-0">
-              <span className="text-xs sm:text-sm font-bold text-slate-900 block leading-tight">
-                {isDemoLoggingIn ? 'Opening Demo Consultant...' : 'Demo Consultant (Instant Access)'}
+              <span className="text-xs font-bold text-slate-900 block leading-tight">
+                {isDemoLoggingIn ? 'Opening Demo Consultant...' : 'Try Demo Consultant Mode'}
               </span>
-              <span className="text-[11px] text-slate-600 block mt-0.5 leading-snug">
-                Skip login form &amp; qualification exam — enter Consultant Panel directly
+              <span className="text-[11px] text-slate-500 block leading-snug truncate">
+                Instant access to Consultant Panel &amp; chat rooms
               </span>
             </div>
           </div>

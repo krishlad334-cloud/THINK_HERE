@@ -16,11 +16,13 @@ import {
   User,
 } from 'lucide-react';
 import { useApp } from '../../context/useApp';
+import PasswordStrengthMeter from './PasswordStrengthMeter';
 
 const ACCOUNT_OPTIONS = [
   {
     id: 'client',
     title: 'Client Account',
+    badge: '24h AI + Human Guarantee',
     description:
       'Submit problems, business challenges, or technical questions and get guaranteed solutions from top consultants.',
     icon: User,
@@ -28,10 +30,20 @@ const ACCOUNT_OPTIONS = [
   {
     id: 'consultant',
     title: 'Consultant Account',
+    badge: 'Verified Network',
     description:
       'Browse client submissions, claim consultation ownership, advise founders, and earn on successful delivery.',
     icon: Briefcase,
   },
+];
+
+const DIAL_CODES = [
+  { code: '+91', label: 'IN +91' },
+  { code: '+1', label: 'US +1' },
+  { code: '+44', label: 'UK +44' },
+  { code: '+971', label: 'AE +971' },
+  { code: '+65', label: 'SG +65' },
+  { code: '+61', label: 'AU +61' },
 ];
 
 const STEP_SUBTITLES = {
@@ -51,6 +63,7 @@ export default function RegisterForm({
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [dialCode, setDialCode] = useState('+91');
   const [mobile, setMobile] = useState('');
 
   const [password, setPassword] = useState('');
@@ -270,9 +283,14 @@ export default function RegisterForm({
                   </div>
 
                   <div className="flex-1 pr-6">
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {option.title}
-                    </h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold text-slate-900">
+                        {option.title}
+                      </h3>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#ecfeff] text-[#0891b2]">
+                        {option.badge}
+                      </span>
+                    </div>
 
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                       {option.description}
@@ -405,24 +423,39 @@ export default function RegisterForm({
               Mobile Number *
             </label>
 
-            <div className="relative">
-              <input
-                id="register-mobile"
-                type="tel"
-                autoComplete="tel"
-                value={mobile}
-                onChange={(e) => {
-                  setMobile(e.target.value);
-                  clearError();
-                }}
-                placeholder="10-digit mobile number"
-                maxLength={20}
-                required
-                className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all shadow-2xs"
-              />
+            <div className="flex gap-2">
+              <select
+                aria-label="Country dial code"
+                value={dialCode}
+                onChange={(e) => setDialCode(e.target.value)}
+                className="px-2.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] shadow-2xs"
+              >
+                {DIAL_CODES.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
 
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                <Phone className="w-4 h-4" />
+              <div className="relative flex-1">
+                <input
+                  id="register-mobile"
+                  type="tel"
+                  autoComplete="tel"
+                  value={mobile}
+                  onChange={(e) => {
+                    setMobile(e.target.value);
+                    clearError();
+                  }}
+                  placeholder="10-digit mobile number"
+                  maxLength={20}
+                  required
+                  className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#020617]/20 focus:border-[#020617] transition-all shadow-2xs"
+                />
+
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <Phone className="w-4 h-4" />
+                </div>
               </div>
             </div>
           </div>
@@ -530,6 +563,7 @@ export default function RegisterForm({
                 )}
               </button>
             </div>
+            <PasswordStrengthMeter password={password} />
           </div>
 
           {/* Confirm Password */}

@@ -1,8 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowRight, ChevronDown } from 'lucide-react';
+import { ArrowRight, ChevronDown, Sparkles } from 'lucide-react';
 import MagneticButton from '../components/landing/MagneticButton';
 import FloatingWindow from '../components/landing/FloatingWindow';
 import ThoughtChips from '../components/landing/ThoughtChips';
@@ -38,6 +38,7 @@ export default function Hero({
   isMobile = false,
   reducedMotion = false,
 }) {
+  const [heroThought, setHeroThought] = useState('');
   const sectionRef = useRef(null);
   const windowsRef = useRef([]);
   const targetMouseRef = useRef({ x: 0, y: 0 });
@@ -164,22 +165,52 @@ export default function Hero({
             consultants or AI within <span className="font-semibold text-[#F5F3FF]">24 hours</span>.
           </motion.p>
 
-          <ThoughtChips reducedMotion={reducedMotion} />
+          <ThoughtChips
+            reducedMotion={reducedMotion}
+            onSelectChip={(chipText) => setHeroThought(chipText)}
+          />
+
+          <motion.form
+            initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.54, ease: LANDING_EASE }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const clean = heroThought.trim();
+              if (isAuthenticated) {
+                onGoToApp?.(clean);
+              } else {
+                onStartThink?.(clean);
+              }
+            }}
+            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl border border-[#4C4585]/60 bg-[#15122B]/80 p-1.5 backdrop-blur-xl shadow-[0_8px_30px_rgba(10,8,22,0.5)] focus-within:border-[#5EEAD4]/80 transition-colors max-w-xl"
+          >
+            <div className="flex items-center gap-2 flex-1 px-2.5 py-1.5 min-w-0">
+              <Sparkles className="h-4 w-4 text-[#5EEAD4] flex-shrink-0" />
+              <input
+                type="text"
+                value={heroThought}
+                onChange={(e) => setHeroThought(e.target.value)}
+                placeholder="Type a thought, decision, or blocker..."
+                aria-label="Type your thought"
+                className="w-full bg-transparent text-xs sm:text-sm text-[#F5F3FF] placeholder:text-[#A9A4C8]/75 focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#5EEAD4] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#0A0816] shadow-[0_0_20px_rgba(168,85,247,0.3)] hover:opacity-95 transition cursor-pointer flex-shrink-0"
+            >
+              <span>{heroThought.trim() ? 'Get Clarity Now' : isAuthenticated ? 'Open Workspace' : 'Share your thought'}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </motion.form>
 
           <motion.div
             initial={reducedMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.58, ease: LANDING_EASE }}
-            className="flex flex-wrap items-center gap-3 sm:gap-4 pt-2"
+            transition={{ duration: 0.6, delay: 0.6, ease: LANDING_EASE }}
+            className="flex flex-wrap items-center gap-3 sm:gap-4 pt-1"
           >
-            <MagneticButton
-              reducedMotion={reducedMotion}
-              onClick={isAuthenticated ? onGoToApp : onStartThink}
-            >
-              <span>{isAuthenticated ? 'Open Workspace' : 'Share your thought'}</span>
-              <ArrowRight className="h-4 w-4" />
-            </MagneticButton>
-
             <MagneticButton
               variant="secondary"
               reducedMotion={reducedMotion}
@@ -187,6 +218,13 @@ export default function Hero({
             >
               <span>See how it works</span>
             </MagneticButton>
+            <button
+              type="button"
+              onClick={() => onExplore?.('#preview')}
+              className="text-xs sm:text-sm font-semibold text-[#5EEAD4] hover:text-[#F5F3FF] transition-colors px-2 py-2 cursor-pointer"
+            >
+              Preview Consultation Room &rarr;
+            </button>
           </motion.div>
         </motion.div>
 

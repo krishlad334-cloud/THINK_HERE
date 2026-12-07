@@ -1,6 +1,7 @@
-import React from 'react';
-import { FileText, Mic, Paperclip, Send } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { FileText, Mic, MicOff, Paperclip, Send } from 'lucide-react';
 import EmojiPickerButton from '../common/EmojiPickerButton';
+import ReplyPreviewBar from '../chat/ReplyPreviewBar';
 
 export default function ClientChatComposer({
   activeThought,
@@ -11,15 +12,24 @@ export default function ClientChatComposer({
   onFileUpload,
   isRecording,
   onToggleVoice,
+  replyingTo = null,
+  onCancelReply,
   onSubmit,
   textareaRef,
   fileInputRef,
 }) {
   const canSend = Boolean(inputVal.trim() || attachments.length > 0);
 
+  useEffect(() => {
+    if (replyingTo && textareaRef?.current) {
+      textareaRef.current.focus({ preventScroll: true });
+    }
+  }, [replyingTo, textareaRef]);
+
   return (
     <div className="relative z-10 px-3 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-3 sm:pb-4 bg-white border-t border-slate-200/80 flex-shrink-0 w-full">
-      <form onSubmit={onSubmit} className="max-w-3xl mx-auto w-full">
+      <form onSubmit={onSubmit} className="max-w-3xl mx-auto w-full space-y-2">
+        <ReplyPreviewBar replyingTo={replyingTo} onCancel={onCancelReply} />
         {attachments.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mb-2">
             {attachments.map((att, idx) => (
@@ -56,15 +66,21 @@ export default function ClientChatComposer({
             value={inputVal}
             onChange={(e) => onInputChange(e.target.value)}
             onKeyDown={(e) => {
+              if (e.key === 'Escape' && replyingTo) {
+                onCancelReply?.();
+                return;
+              }
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 onSubmit(e);
               }
             }}
             placeholder={
-              activeThought
-                ? 'Message your assigned consultant or ask questions...'
-                : 'Share your thought, question, or business idea...'
+              replyingTo
+                ? `Reply to ${replyingTo.senderName || 'message'}...`
+                : activeThought
+                  ? 'Message your assigned consultant or ask questions...'
+                  : 'Share your thought, question, or business idea...'
             }
             className="w-full resize-none bg-transparent px-2 py-1 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none leading-relaxed max-h-32 overflow-y-auto"
           />
@@ -92,7 +108,7 @@ export default function ClientChatComposer({
                 title="Voice Input (Speech-to-Text)"
                 aria-label="Voice Input"
               >
-                <Mic className="w-4 h-4" />
+                {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                 {isRecording && <span className="text-[11px] font-bold">Listening</span>}
               </button>
 

@@ -15,10 +15,20 @@ import {
   Clock,
   Trash2,
   AlertCircle,
+  Moon,
+  Sun,
 } from 'lucide-react';
 
 export default function ClientSettings() {
-  const { currentUser, updateUserProfile, thoughts, role, showToast } = useApp();
+  const {
+    currentUser,
+    updateUserProfile,
+    thoughts,
+    role,
+    showToast,
+    workspaceTheme,
+    toggleWorkspaceTheme,
+  } = useApp();
 
   const fileInputRef = useRef(null);
   const saveTimerRef = useRef(null);
@@ -352,6 +362,29 @@ export default function ClientSettings() {
             </div>
 
             <div className="space-y-3">
+              <div className="flex items-center justify-between p-3.5 bg-slate-50/80 rounded-2xl border border-slate-100">
+                <div className="pr-4">
+                  <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    {workspaceTheme === 'dark' ? (
+                      <Moon className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                    ) : (
+                      <Sun className="w-3.5 h-3.5 text-amber-500" />
+                    )}
+                    <span>Workspace Appearance</span>
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Switch between crisp Light Mode and cosmic Dark Mode matching the OverThink landing experience.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleWorkspaceTheme}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:border-[#0891b2] transition-colors cursor-pointer flex-shrink-0"
+                >
+                  {workspaceTheme === 'dark' ? 'Dark Mode' : 'Light Mode'}
+                </button>
+              </div>
+
               <div className="flex items-center justify-between p-3.5 bg-slate-50/80 rounded-2xl border border-slate-100">
                 <div className="pr-4">
                   <p className="text-xs font-bold text-slate-800">In-Platform Masking</p>

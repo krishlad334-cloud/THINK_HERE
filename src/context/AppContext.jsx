@@ -104,6 +104,52 @@ export function AppProvider({ children }) {
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [isNewThoughtModalOpen, setIsNewThoughtModalOpen] = useState(false);
   const [privacyAlert, setPrivacyAlert] = useState(null);
+  const [preferredConsultant, setPreferredConsultant] = useState(null);
+  const [pendingLandingThought, setPendingLandingThoughtState] = useState(() => {
+    try {
+      return typeof sessionStorage !== 'undefined'
+        ? sessionStorage.getItem('overthink_landing_draft') || ''
+        : '';
+    } catch {
+      return '';
+    }
+  });
+  const [workspaceTheme, setWorkspaceTheme] = useState(() => {
+    try {
+      return typeof localStorage !== 'undefined'
+        ? localStorage.getItem('overthink_workspace_theme') || 'light'
+        : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  const setPendingLandingThought = useCallback((val) => {
+    const next = typeof val === 'string' ? val : '';
+    setPendingLandingThoughtState(next);
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        if (next) sessionStorage.setItem('overthink_landing_draft', next);
+        else sessionStorage.removeItem('overthink_landing_draft');
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, []);
+
+  const toggleWorkspaceTheme = useCallback(() => {
+    setWorkspaceTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('overthink_workspace_theme', next);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   const [savedJobIds, setSavedJobIds] = useState([]);
   const [appliedJobsById, setAppliedJobsById] = useState({});
@@ -159,11 +205,20 @@ export function AppProvider({ children }) {
           const { message: savedMsg } = await apiSendMessage(
             batch.convId,
             pendingMsg.text,
-            pendingMsg.attachments || []
+            pendingMsg.attachments || [],
+            {
+              replyTo: pendingMsg.replyTo || null,
+              forwardedFrom: pendingMsg.forwardedFrom || null,
+            }
           );
           if (savedMsg) {
+            const enrichedSaved = {
+              ...savedMsg,
+              replyTo: savedMsg.replyTo || pendingMsg.replyTo || null,
+              forwardedFrom: savedMsg.forwardedFrom || pendingMsg.forwardedFrom || null,
+            };
             setConversationsState((prev) =>
-              reconcileOptimisticMessage(prev, batch.convId, pendingMsg.id, savedMsg)
+              reconcileOptimisticMessage(prev, batch.convId, pendingMsg.id, enrichedSaved)
             );
           }
         } catch (err) {
@@ -861,9 +916,12 @@ export function AppProvider({ children }) {
   );
 
   const sendChatMessage = useCallback(
-    async (targetId, text, attachments = []) => {
+    async (targetId, text, attachments = [], options = {}) => {
       const rawText = (text || '').trim();
       if (!rawText && (!attachments || attachments.length === 0)) return null;
+
+      const replyTo = options?.replyTo || null;
+      const forwardedFrom = options?.forwardedFrom || null;
 
       let finalText = rawText;
       if (rawText) {
@@ -907,6 +965,8 @@ export function AppProvider({ children }) {
           attachments,
           thoughtId: pendingThink.id,
           isPendingAcceptance: true,
+          replyTo,
+          forwardedFrom,
         });
 
         const appendPending = (list) =>
@@ -929,6 +989,8 @@ export function AppProvider({ children }) {
         attachments,
         conversationId: conv.id,
         isOptimistic: true,
+        replyTo,
+        forwardedFrom,
       });
 
       const appendOptimistic = (list) =>
@@ -949,21 +1011,30 @@ export function AppProvider({ children }) {
         const { message, conversation } = await apiSendMessage(
           conv.id,
           textToSend,
-          attachments
+          attachments,
+          { replyTo, forwardedFrom }
         );
+
+        const enrichedMessage = message
+          ? {
+              ...message,
+              replyTo: message.replyTo || replyTo || null,
+              forwardedFrom: message.forwardedFrom || forwardedFrom || null,
+            }
+          : null;
 
         conversationsRef.current = reconcileOptimisticMessage(
           conversationsRef.current,
           conv.id,
           tempId,
-          message,
+          enrichedMessage,
           conversation
         );
         setConversationsState((prev) =>
-          reconcileOptimisticMessage(prev, conv.id, tempId, message, conversation)
+          reconcileOptimisticMessage(prev, conv.id, tempId, enrichedMessage, conversation)
         );
 
-        return message || optimisticMsg;
+        return enrichedMessage || optimisticMsg;
       } catch (err) {
         const removeOptimistic = (list) =>
           (list || []).map((c) =>
@@ -981,7 +1052,8 @@ export function AppProvider({ children }) {
   );
 
   const sendMessage = useCallback(
-    (targetId, text, attachments = []) => sendChatMessage(targetId, text, attachments),
+    (targetId, text, attachments = [], options = {}) =>
+      sendChatMessage(targetId, text, attachments, options),
     [sendChatMessage]
   );
 
@@ -1551,6 +1623,30 @@ export function AppProvider({ children }) {
     [savedJobIds, appliedJobsById, jobApplicantCounts]
   );
 
+  // Sync unread message count into browser tab title while authenticated
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (!isAuthenticated || !activeUser?.id) {
+      document.title = 'OverThink — Every Thought Deserves a Solution';
+      return;
+    }
+    const uid = String(activeUser.id);
+    const unreadMsgs = (conversations || []).reduce((sum, conv) => {
+      const count = (conv.messages || []).filter(
+        (m) =>
+          m.messageType !== 'call' &&
+          m.senderId &&
+          String(m.senderId) !== uid &&
+          !m.isRead
+      ).length;
+      return sum + count;
+    }, 0);
+    document.title =
+      unreadMsgs > 0
+        ? `(${unreadMsgs}) OverThink — Consultation Workspace`
+        : 'OverThink — Every Thought Deserves a Solution';
+  }, [activeUser?.id, conversations, isAuthenticated]);
+
   const value = {
     activeUser,
     currentUser: activeUser,
@@ -1594,6 +1690,13 @@ export function AppProvider({ children }) {
     setActiveConversationId,
     isNewThoughtModalOpen,
     setIsNewThoughtModalOpen,
+    preferredConsultant,
+    setPreferredConsultant,
+    pendingLandingThought,
+    setPendingLandingThought,
+    workspaceTheme,
+    setWorkspaceTheme,
+    toggleWorkspaceTheme,
     startNewChat,
     openChatWithThought,
     toggleSaveThought,

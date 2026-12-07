@@ -165,3 +165,74 @@
     animation: none !important;
   }
 }
+
+/* Workspace Dark Theme Support */
+[data-theme='dark'] header,
+[data-theme='dark'] aside {
+  background-color: #110e24 !important;
+  border-color: rgba(76, 69, 133, 0.45) !important;
+  color: #f5f3ff !important;
+}
+
+[data-theme='dark'] main,
+[data-theme='dark'] .bg-\[\#f8fafc\],
+[data-theme='dark'] .bg-slate-50\/60,
+[data-theme='dark'] .bg-slate-50\/80,
+[data-theme='dark'] .bg-slate-50\/90,
+[data-theme='dark'] .bg-slate-50\/95,
+[data-theme='dark'] .bg-\[\#fcfdfe\],
+[data-theme='dark'] .bg-\[\#f8fafc\]\/90 {
+  background-color: #0a0816 !important;
+}
+
+[data-theme='dark'] .bg-white,
+[data-theme='dark'] .bg-white\/95,
+[data-theme='dark'] .bg-white\/90 {
+  background-color: #15122b !important;
+  color: #f5f3ff !important;
+}
+
+[data-theme='dark'] .bg-slate-50,
+[data-theme='dark'] .bg-slate-100,
+[data-theme='dark'] .bg-slate-100\/80 {
+  background-color: #1e193b !important;
+}
+
+[data-theme='dark'] .bg-\[\#e8f7fb\] {
+  background-color: rgba(8, 145, 178, 0.22) !important;
+  border-color: rgba(94, 234, 212, 0.35) !important;
+  color: #f5f3ff !important;
+}
+
+[data-theme='dark'] .bg-\[\#ecfeff\],
+[data-theme='dark'] .bg-\[\#ecfeff\]\/90 {
+  background-color: rgba(94, 234, 212, 0.12) !important;
+}
+
+[data-theme='dark'] .text-slate-900,
+[data-theme='dark'] .text-slate-800 {
+  color: #f5f3ff !important;
+}
+
+[data-theme='dark'] .text-slate-700,
+[data-theme='dark'] .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+[data-theme='dark'] .text-slate-500,
+[data-theme='dark'] .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+[data-theme='dark'] .border-slate-200,
+[data-theme='dark'] .border-slate-200\/90,
+[data-theme='dark'] .border-slate-200\/80,
+[data-theme='dark'] .border-slate-100 {
+  border-color: rgba(76, 69, 133, 0.45) !important;
+}
+
+[data-theme='dark'] input,
+[data-theme='dark'] textarea,
+[data-theme='dark'] select {
+  color: #f5f3ff !important;
+}

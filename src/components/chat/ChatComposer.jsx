@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { FileText, Lock, Mic, Paperclip, Send } from 'lucide-react';
+import { FileText, Lock, Mic, MicOff, Paperclip, Send, Sparkles } from 'lucide-react';
 import EmojiPickerButton from '../common/EmojiPickerButton';
+import ReplyPreviewBar from './ReplyPreviewBar';
 
 export default function ChatComposer({
   inputMessage,
@@ -10,6 +11,10 @@ export default function ChatComposer({
   onRemoveAttachment,
   onInsertEmoji,
   onInsertQuickPrompt,
+  isRecording = false,
+  onToggleVoice,
+  replyingTo = null,
+  onCancelReply,
   onSubmit,
   partnerName,
 }) {
@@ -23,9 +28,17 @@ export default function ChatComposer({
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
   }, [inputMessage]);
 
+  useEffect(() => {
+    if (replyingTo && textareaRef.current) {
+      textareaRef.current.focus({ preventScroll: true });
+    }
+  }, [replyingTo]);
+
   return (
     <div className="relative z-10 px-2.5 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:p-4 bg-white border-t border-slate-200/90 flex-shrink-0 shadow-xs">
       <div className="max-w-3xl sm:max-w-4xl mx-auto w-full space-y-1.5 sm:space-y-2">
+        <ReplyPreviewBar replyingTo={replyingTo} onCancel={onCancelReply} />
+
         {attachments.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-1">
             {attachments.map((att) => (
@@ -65,12 +78,20 @@ export default function ChatComposer({
             value={inputMessage}
             onChange={(e) => onInputChange(e.target.value)}
             onKeyDown={(e) => {
+              if (e.key === 'Escape' && replyingTo) {
+                onCancelReply?.();
+                return;
+              }
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 onSubmit(e);
               }
             }}
-            placeholder={`Message ${partnerName}...`}
+            placeholder={
+              replyingTo
+                ? `Reply to ${replyingTo.senderName || partnerName}...`
+                : `Message ${partnerName}...`
+            }
             className="w-full resize-none px-2 py-1 bg-transparent text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none font-medium leading-relaxed max-h-32 overflow-y-auto"
           />
 
@@ -80,21 +101,40 @@ export default function ChatComposer({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 className="p-2 text-slate-500 hover:text-[#020617] hover:bg-slate-200/60 rounded-xl cursor-pointer transition-colors"
-                title="Attach Files"
+                title="Attach Files or Images"
                 aria-label="Attach Files"
               >
                 <Paperclip className="w-4 h-4" />
               </button>
 
-              <button
-                type="button"
-                onClick={onInsertQuickPrompt}
-                className="p-2 text-slate-500 hover:text-[#020617] hover:bg-slate-200/60 rounded-xl cursor-pointer transition-colors"
-                title="Quick Prompt Template"
-                aria-label="Quick Prompt Template"
-              >
-                <Mic className="w-4 h-4" />
-              </button>
+              {onToggleVoice && (
+                <button
+                  type="button"
+                  onClick={onToggleVoice}
+                  className={`p-2 rounded-xl cursor-pointer transition-colors flex items-center gap-1 ${
+                    isRecording
+                      ? 'text-rose-600 bg-rose-50 animate-pulse'
+                      : 'text-slate-500 hover:text-[#020617] hover:bg-slate-200/60'
+                  }`}
+                  title={isRecording ? 'Stop Voice Dictation' : 'Voice Input (Speech-to-Text)'}
+                  aria-label="Voice Input"
+                >
+                  {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                  {isRecording && <span className="text-[11px] font-bold">Listening</span>}
+                </button>
+              )}
+
+              {onInsertQuickPrompt && (
+                <button
+                  type="button"
+                  onClick={onInsertQuickPrompt}
+                  className="p-2 text-slate-500 hover:text-[#0891b2] hover:bg-slate-200/60 rounded-xl cursor-pointer transition-colors"
+                  title="Insert Quick Call Prompt"
+                  aria-label="Insert Quick Prompt"
+                >
+                  <Sparkles className="w-4 h-4" />
+                </button>
+              )}
 
               <EmojiPickerButton onSelect={onInsertEmoji} buttonTone="dark" />
             </div>
@@ -118,11 +158,7 @@ export default function ChatComposer({
 
         <div className="hidden sm:flex items-center justify-between px-2 text-[10px] text-slate-400">
           <span>
-            Press{' '}
-            <kbd className="px-1 py-0.5 rounded bg-slate-100 font-mono text-slate-600">
-              Enter
-            </kbd>{' '}
-            to send
+            Double-tap a message to reply • Hold or right-click for reactions &amp; options
           </span>
           <span className="flex items-center gap-1">
             <Lock className="w-2.5 h-2.5 text-[#0891b2]" />

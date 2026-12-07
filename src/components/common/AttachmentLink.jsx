@@ -1,8 +1,58 @@
 import React from 'react';
-import { ExternalLink, FileText } from 'lucide-react';
+import { ExternalLink, FileText, ZoomIn } from 'lucide-react';
 
-export default function AttachmentLink({ attachment, className = '', showSize = true }) {
+function isImageAttachment(attachment) {
+  if (!attachment) return false;
+  const type = String(attachment.type || '').toLowerCase();
+  const url = String(attachment.url || '');
+  const name = String(attachment.name || '');
+  if (type === 'image' || type.startsWith('image/')) return true;
+  if (/^data:image\//i.test(url)) return true;
+  return /\.(png|jpe?g|gif|webp|avif|bmp|svg)(\?|#|$)/i.test(url || name);
+}
+
+export default function AttachmentLink({
+  attachment,
+  className = '',
+  showSize = true,
+  onPreviewImage,
+}) {
   if (!attachment) return null;
+
+  const isImg = Boolean(attachment.url) && isImageAttachment(attachment);
+
+  if (isImg) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          if (onPreviewImage) {
+            onPreviewImage(attachment);
+          } else {
+            window.open(attachment.url, '_blank', 'noopener,noreferrer');
+          }
+        }}
+        className="group/img relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100 block text-left cursor-pointer shadow-2xs hover:border-[#0891b2] transition-all"
+        title={`Preview ${attachment.name || 'image'}`}
+      >
+        <img
+          src={attachment.url}
+          alt={attachment.name || 'Image attachment'}
+          loading="lazy"
+          className="max-w-[200px] sm:max-w-[240px] max-h-44 object-cover block"
+        />
+        <span className="absolute inset-0 bg-slate-950/0 group-hover/img:bg-slate-950/25 transition-colors flex items-center justify-center">
+          <ZoomIn className="w-5 h-5 text-white opacity-0 group-hover/img:opacity-100 transition-opacity drop-shadow" />
+        </span>
+        {attachment.name && (
+          <span className="block px-2 py-1 text-[10px] font-medium text-slate-600 bg-white/95 truncate max-w-[200px] sm:max-w-[240px] border-t border-slate-100">
+            {attachment.name}
+          </span>
+        )}
+      </button>
+    );
+  }
 
   const content = (
     <>
@@ -23,6 +73,7 @@ export default function AttachmentLink({ attachment, className = '', showSize = 
         href={attachment.url}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={(e) => e.stopPropagation()}
         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition-colors hover:border-[#0891b2] ${className}`}
         title={`Open ${attachment.name}`}
       >

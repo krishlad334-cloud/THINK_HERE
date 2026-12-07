@@ -1,14 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle, MessageSquare } from 'lucide-react';
+import { ArrowDown, CheckCircle, MessageSquare } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import { useCallAndSocket } from '../../context/useCallAndSocket';
 import { uploadAttachmentFiles } from '../../utils/thinkStorage';
 import { useConversationReadReceipt } from '../../hooks/useConversationReadReceipt';
 import { useChatTyping } from '../../hooks/useChatTyping';
+import { useSpeechToText } from '../../hooks/useSpeechToText';
+import { useWhatsAppChatExtras } from '../../hooks/useWhatsAppChatExtras';
+import {
+  getMessageDateLabel,
+  getMessageDayKey,
+  isMessageGroupedWithPrev,
+} from '../../utils/chatFormatters';
 import ConversationList from './ConversationList';
 import ChatHeader from './ChatHeader';
 import MessageBubble from './MessageBubble';
 import ChatComposer from './ChatComposer';
+import ForwardMessageModal from './ForwardMessageModal';
+import MessageInfoModal from './MessageInfoModal';
+import ImageLightboxModal from './ImageLightboxModal';
 
 export default function ChatWorkspace() {
   const {
@@ -74,6 +84,15 @@ export default function ChatWorkspace() {
     emitTypingStop,
   });
 
+  const {
+    toggleStar,
+    toggleReaction,
+    hideMessageForMe,
+    rememberReplyMeta,
+    getMessageWithExtras,
+    isMessageHidden,
+  } = useWhatsAppChatExtras(activeUser?.id);
+
   useEffect(() => {
     if (activeConvId) {
       joinConversation(activeConvId);
@@ -96,6 +115,15 @@ export default function ChatWorkspace() {
   const [activeMsgMenuId, setActiveMsgMenuId] = useState(null);
   const [copiedMsgId, setCopiedMsgId] = useState(null);
   const [attachments, setAttachments] = useState([]);
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [forwardingMsg, setForwardingMsg] = useState(null);
+  const [infoMsg, setInfoMsg] = useState(null);
+  const [lightboxImage, setLightboxImage] = useState(null);
+  const [showMessageSearch, setShowMessageSearch] = useState(false);
+  const [messageSearchQuery, setMessageSearchQuery] = useState('');
+  const [showStarredOnly, setShowStarredOnly] = useState(false);
+  const [highlightedMsgId, setHighlightedMsgId] = useState(null);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
     typeof window === 'undefined' ? true : window.innerWidth >= 768
   );
@@ -103,17 +131,36 @@ export default function ChatWorkspace() {
   if (activeConvId !== prevConvId) {
     setPrevConvId(activeConvId);
     setMobileView(activeConvId && currentConversation ? 'chat' : 'list');
+    setReplyingTo(null);
+    setShowMessageSearch(false);
+    setMessageSearchQuery('');
+    setShowStarredOnly(false);
+    setActiveMsgMenuId(null);
   }
 
+  const messagesScrollRef = useRef(null);
   const messagesEndRef = useRef(null);
   const moreMenuRef = useRef(null);
   const statusMenuRef = useRef(null);
   const sendLockRef = useRef(false);
   const sendLockTimerRef = useRef(null);
+  const highlightTimerRef = useRef(null);
+
+  const { isRecording, toggleRecording } = useSpeechToText({
+    onTranscript: (text) => {
+      setInputMessage((prev) => {
+        const next = (prev ? `${prev} ` : '') + text;
+        handleTypingChange(next);
+        return next;
+      });
+    },
+    fallbackSample: 'Could we review the next action steps on a quick call?',
+  });
 
   useEffect(() => {
     return () => {
       if (sendLockTimerRef.current) clearTimeout(sendLockTimerRef.current);
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
     };
   }, []);
 
@@ -135,10 +182,10 @@ export default function ChatWorkspace() {
 
   const messageCount = currentConversation?.messages?.length || 0;
   useEffect(() => {
-    if (messageCount >= 0) {
+    if (messageCount >= 0 && !showStarredOnly && !messageSearchQuery) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messageCount]);
+  }, [messageCount, showStarredOnly, messageSearchQuery]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -153,6 +200,62 @@ export default function ChatWorkspace() {
     document.addEventListener('click', handleClickOutside);
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
+
+  const threadMessages = (() => {
+    if (!currentConversation) return [];
+    const baseMessages = currentConversation.messages || [];
+    const hasProblemBubble = baseMessages.some((m) => m.isProblemPost);
+    const rawList =
+      activeThought && !hasProblemBubble
+        ? [
+            {
+              id: `msg_problem_${activeThought.id}`,
+              conversationId: currentConversation.id,
+              senderId: activeThought.clientId,
+              senderName: activeThought.clientName || currentConversation.clientName,
+              senderAvatar: activeThought.clientAvatar || currentConversation.clientAvatar,
+              senderRole: 'client',
+              isProblemPost: true,
+              problemTitle: activeThought.title,
+              problemDescription: activeThought.description || '',
+              problemCategory: activeThought.category || 'General Consultation',
+              text: activeThought.description
+                ? `${activeThought.title}\n\n${activeThought.description}`
+                : activeThought.title,
+              attachments: activeThought.attachments || [],
+              createdAt: activeThought.createdAt,
+              isRead: true,
+            },
+            ...baseMessages,
+          ]
+        : baseMessages;
+
+    return rawList
+      .filter((m) => !isMessageHidden(m.id))
+      .map((m) => getMessageWithExtras(m));
+  })();
+
+  const starredCount = threadMessages.filter((m) => m.isStarred).length;
+
+  const visibleMessages = (() => {
+    const q = messageSearchQuery.trim().toLowerCase();
+    return threadMessages.filter((m) => {
+      if (showStarredOnly && !m.isStarred) return false;
+      if (q) {
+        const textMatch = String(m.text || '').toLowerCase().includes(q);
+        const senderMatch = String(m.senderName || '').toLowerCase().includes(q);
+        const attMatch = (m.attachments || []).some((a) =>
+          String(a.name || '').toLowerCase().includes(q)
+        );
+        return textMatch || senderMatch || attMatch;
+      }
+      return true;
+    });
+  })();
+
+  const sharedAttachments = threadMessages
+    .filter((m) => !m.isProblemPost && Array.isArray(m.attachments) && m.attachments.length > 0)
+    .flatMap((m) => m.attachments);
 
   if (myConversations.length === 0) {
     return (
@@ -218,6 +321,16 @@ export default function ChatWorkspace() {
     e.preventDefault();
     const trimmedText = inputMessage.trim();
     const pendingAttachments = attachments;
+    const pendingReply = replyingTo
+      ? {
+          id: replyingTo.id,
+          senderId: replyingTo.senderId || null,
+          senderName: replyingTo.senderName || 'Participant',
+          text: replyingTo.text || '',
+          hasAttachments: Boolean(replyingTo.attachments?.length),
+        }
+      : null;
+
     if ((!trimmedText && pendingAttachments.length === 0) || sendLockRef.current) return;
     if (!currentConversation) return;
 
@@ -230,15 +343,21 @@ export default function ChatWorkspace() {
     stopTyping();
     setInputMessage('');
     setAttachments([]);
+    setReplyingTo(null);
 
     const sent = await sendChatMessage(
       currentConversation.id,
       trimmedText,
-      pendingAttachments
+      pendingAttachments,
+      pendingReply ? { replyTo: pendingReply } : {}
     );
+    if (sent?.id && pendingReply) {
+      rememberReplyMeta(sent.id, pendingReply);
+    }
     if (!sent) {
       setInputMessage((prev) => (prev ? prev : trimmedText));
       setAttachments((prev) => (prev.length ? prev : pendingAttachments));
+      if (pendingReply) setReplyingTo(replyingTo);
     }
   };
 
@@ -249,6 +368,48 @@ export default function ChatWorkspace() {
       setCopiedMsgId(null);
       setActiveMsgMenuId(null);
     }, 1200);
+  };
+
+  const handleForwardToConversations = async (targetConvIds, msg) => {
+    const fwdLabel = msg.senderName || 'Consultation Message';
+    let sentCount = 0;
+    for (const convId of targetConvIds) {
+      const res = await sendChatMessage(
+        convId,
+        msg.text || '',
+        msg.attachments || [],
+        { forwardedFrom: fwdLabel }
+      );
+      if (res?.id) {
+        rememberReplyMeta(res.id, null, fwdLabel);
+        sentCount += 1;
+      }
+    }
+    if (sentCount > 0) {
+      showToast?.(
+        'Message Forwarded',
+        `Forwarded to ${sentCount} conversation${sentCount > 1 ? 's' : ''}.`,
+        'success'
+      );
+    }
+  };
+
+  const handleJumpToMessage = (targetMsgId) => {
+    const el = document.getElementById(`chat-msg-${targetMsgId}`);
+    if (!el) {
+      showToast?.('Message Unavailable', 'Original message is filtered or removed.', 'info');
+      return;
+    }
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedMsgId(targetMsgId);
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => setHighlightedMsgId(null), 1600);
+  };
+
+  const handleThreadScroll = (e) => {
+    const el = e.currentTarget;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBottom(distanceFromBottom > 180);
   };
 
   const handleStartCall = (callType) => {
@@ -284,35 +445,8 @@ export default function ChatWorkspace() {
     }
   };
 
-  const baseMessages = currentConversation.messages || [];
-  const hasProblemBubble = baseMessages.some((m) => m.isProblemPost);
-  const threadMessages =
-    activeThought && !hasProblemBubble
-      ? [
-          {
-            id: `msg_problem_${activeThought.id}`,
-            conversationId: currentConversation.id,
-            senderId: activeThought.clientId,
-            senderName: activeThought.clientName || currentConversation.clientName,
-            senderAvatar: activeThought.clientAvatar || currentConversation.clientAvatar,
-            senderRole: 'client',
-            isProblemPost: true,
-            problemTitle: activeThought.title,
-            problemDescription: activeThought.description || '',
-            problemCategory: activeThought.category || 'General Consultation',
-            text: activeThought.description
-              ? `${activeThought.title}\n\n${activeThought.description}`
-              : activeThought.title,
-            attachments: activeThought.attachments || [],
-            createdAt: activeThought.createdAt,
-            isRead: true,
-          },
-          ...baseMessages,
-        ]
-      : baseMessages;
-
   return (
-    <div className="w-full h-full flex flex-col md:flex-row bg-white overflow-hidden select-none">
+    <div className="w-full h-full flex flex-col md:flex-row bg-white overflow-hidden">
       <ConversationList
         conversations={filteredConversations}
         activeConvId={activeConvId}
@@ -332,7 +466,7 @@ export default function ChatWorkspace() {
       />
 
       <div
-        className={`flex-1 flex flex-col h-full bg-[#f8fafc] min-w-0 overflow-hidden ${
+        className={`flex-1 flex flex-col h-full bg-[#f8fafc] min-w-0 overflow-hidden relative ${
           mobileView === 'list' ? 'hidden md:flex' : 'flex'
         }`}
       >
@@ -371,10 +505,28 @@ export default function ChatWorkspace() {
           isPartnerOnline={isPartnerOnline}
           isPartnerTyping={isPartnerTyping}
           hasActiveCall={Boolean(activeCall)}
+          showMessageSearch={showMessageSearch}
+          messageSearchQuery={messageSearchQuery}
+          onToggleMessageSearch={() => {
+            setShowMessageSearch((prev) => {
+              if (prev) setMessageSearchQuery('');
+              return !prev;
+            });
+          }}
+          onMessageSearchChange={setMessageSearchQuery}
+          showStarredOnly={showStarredOnly}
+          starredCount={starredCount}
+          onToggleStarredOnly={() => setShowStarredOnly((prev) => !prev)}
+          sharedAttachments={sharedAttachments}
+          onPreviewImage={setLightboxImage}
         />
 
-        <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-5 bg-[#f8fafc]/90">
-          <div className="max-w-3xl sm:max-w-4xl mx-auto space-y-4">
+        <div
+          ref={messagesScrollRef}
+          onScroll={handleThreadScroll}
+          className="flex-1 overflow-y-auto px-3 sm:px-6 py-5 bg-[#f8fafc]/90 relative"
+        >
+          <div className="max-w-3xl sm:max-w-4xl mx-auto space-y-2.5">
             <div className="flex justify-center pt-0.5 pb-1">
               <div className="inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-3.5 py-1.5 sm:py-1 rounded-2xl sm:rounded-full bg-white border border-slate-200/80 shadow-2xs text-[11px] font-medium text-slate-500 max-w-full text-center">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
@@ -388,41 +540,88 @@ export default function ChatWorkspace() {
               </div>
             </div>
 
-            {threadMessages.length === 0 ? (
+            {visibleMessages.length === 0 ? (
               <div className="text-center py-16 text-slate-400 text-xs">
                 <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center mx-auto mb-2.5 shadow-xs">
                   <MessageSquare className="w-6 h-6 text-[#020617]" />
                 </div>
-                <p className="font-bold text-slate-700 text-sm">Consultation Room Active</p>
+                <p className="font-bold text-slate-700 text-sm">
+                  {showStarredOnly
+                    ? 'No Starred Messages Yet'
+                    : messageSearchQuery
+                      ? 'No Matching Messages'
+                      : 'Consultation Room Active'}
+                </p>
                 <p className="mt-1 text-slate-500 max-w-sm mx-auto">
-                  Send a message below to begin real-time consultation with {partnerName}.
+                  {showStarredOnly
+                    ? 'Long-press or click any message menu and choose Star to bookmark important advice here.'
+                    : messageSearchQuery
+                      ? `Nothing matched "${messageSearchQuery}".`
+                      : `Send a message below to begin real-time consultation with ${partnerName}.`}
                 </p>
               </div>
             ) : (
-              threadMessages.map((msg) => (
-                <MessageBubble
-                  key={msg.clientKey || msg.id}
-                  msg={msg}
-                  isMine={Boolean(
-                    msg.senderId && activeUser?.id && String(msg.senderId) === String(activeUser.id)
-                  )}
-                  activeUser={activeUser}
-                  partnerAvatar={partnerAvatar}
-                  isMenuOpen={activeMsgMenuId === msg.id}
-                  copiedMsgId={copiedMsgId}
-                  onToggleMenu={() =>
-                    setActiveMsgMenuId(activeMsgMenuId === msg.id ? null : msg.id)
-                  }
-                  onCopyText={handleCopyText}
-                  onDeleteMessage={(msgId) => {
-                    deleteMessage(msgId);
-                    setActiveMsgMenuId(null);
-                  }}
-                />
-              ))
+              visibleMessages.map((msg, idx) => {
+                const prevMsg = idx > 0 ? visibleMessages[idx - 1] : null;
+                const showDatePill =
+                  !prevMsg || getMessageDayKey(prevMsg.createdAt) !== getMessageDayKey(msg.createdAt);
+                const dateLabel = showDatePill ? getMessageDateLabel(msg.createdAt) : '';
+                const isGrouped = !showDatePill && isMessageGroupedWithPrev(prevMsg, msg);
+
+                return (
+                  <React.Fragment key={msg.clientKey || msg.id}>
+                    {showDatePill && dateLabel && (
+                      <div className="flex justify-center py-2 sticky top-1 z-10 pointer-events-none">
+                        <span className="px-3 py-0.5 rounded-full bg-white/95 backdrop-blur-xs border border-slate-200/90 shadow-2xs text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          {dateLabel}
+                        </span>
+                      </div>
+                    )}
+                    <MessageBubble
+                      msg={msg}
+                      isMine={Boolean(
+                        msg.senderId && activeUser?.id && String(msg.senderId) === String(activeUser.id)
+                      )}
+                      activeUser={activeUser}
+                      partnerAvatar={partnerAvatar}
+                      isMenuOpen={activeMsgMenuId === msg.id}
+                      copiedMsgId={copiedMsgId}
+                      isGroupedWithPrev={isGrouped}
+                      isHighlighted={highlightedMsgId === msg.id}
+                      onToggleMenu={() =>
+                        setActiveMsgMenuId(activeMsgMenuId === msg.id ? null : msg.id)
+                      }
+                      onOpenMenu={(id) => setActiveMsgMenuId(id)}
+                      onReply={(targetMsg) => setReplyingTo(targetMsg)}
+                      onCopyText={handleCopyText}
+                      onToggleStar={(msgId) => {
+                        const starred = toggleStar(msgId);
+                        showToast?.(
+                          starred ? 'Message Starred' : 'Star Removed',
+                          starred ? 'Saved to Starred Messages in this chat.' : 'Removed from Starred Messages.',
+                          'info'
+                        );
+                      }}
+                      onForward={(targetMsg) => setForwardingMsg(targetMsg)}
+                      onInfo={(targetMsg) => setInfoMsg(targetMsg)}
+                      onReact={toggleReaction}
+                      onDeleteForMe={(msgId) => {
+                        hideMessageForMe(msgId);
+                        showToast?.('Hidden for You', 'Message removed from your view.', 'info');
+                      }}
+                      onDeleteMessage={(msgId) => {
+                        deleteMessage(msgId);
+                        setActiveMsgMenuId(null);
+                      }}
+                      onJumpToMessage={handleJumpToMessage}
+                      onPreviewImage={setLightboxImage}
+                    />
+                  </React.Fragment>
+                );
+              })
             )}
             {isPartnerTyping && (
-              <div className="flex items-center gap-2 text-xs text-slate-500 pl-2">
+              <div className="flex items-center gap-2 text-xs text-slate-500 pl-2 pt-1">
                 <span className="inline-flex gap-1 items-center bg-white border border-slate-200 px-3 py-1.5 rounded-full shadow-2xs">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce [animation-delay:-0.3s]" />
                   <span className="w-1.5 h-1.5 rounded-full bg-[#0891b2] animate-bounce [animation-delay:-0.15s]" />
@@ -433,6 +632,18 @@ export default function ChatWorkspace() {
             )}
             <div ref={messagesEndRef} />
           </div>
+
+          {showScrollBottom && (
+            <button
+              type="button"
+              onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
+              className="fixed bottom-28 right-5 sm:right-8 z-20 w-9 h-9 rounded-full bg-white border border-slate-200 shadow-lg text-slate-700 hover:text-[#0891b2] hover:border-[#0891b2] flex items-center justify-center cursor-pointer transition-all"
+              title="Jump to latest messages"
+              aria-label="Jump to latest messages"
+            >
+              <ArrowDown className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         <ChatComposer
@@ -452,10 +663,36 @@ export default function ChatWorkspace() {
               (prev) => (prev ? prev + ' ' : '') + 'Can we schedule a quick call to review?'
             )
           }
+          isRecording={isRecording}
+          onToggleVoice={toggleRecording}
+          replyingTo={replyingTo}
+          onCancelReply={() => setReplyingTo(null)}
           onSubmit={handleSend}
           partnerName={partnerName}
         />
       </div>
+
+      <ForwardMessageModal
+        isOpen={Boolean(forwardingMsg)}
+        message={forwardingMsg}
+        conversations={myConversations}
+        activeUser={activeUser}
+        onForward={handleForwardToConversations}
+        onClose={() => setForwardingMsg(null)}
+      />
+
+      <MessageInfoModal
+        message={infoMsg}
+        isMine={Boolean(
+          infoMsg?.senderId && activeUser?.id && String(infoMsg.senderId) === String(activeUser.id)
+        )}
+        onClose={() => setInfoMsg(null)}
+      />
+
+      <ImageLightboxModal
+        image={lightboxImage}
+        onClose={() => setLightboxImage(null)}
+      />
     </div>
   );
 }

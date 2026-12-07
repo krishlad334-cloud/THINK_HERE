@@ -121,6 +121,8 @@ function AppContent() {
     showToast,
     closeToast,
     logoutUser,
+    setPendingLandingThought,
+    workspaceTheme,
   } = useApp();
 
   const reducedMotion = useReducedMotion();
@@ -130,8 +132,7 @@ function AppContent() {
     initialLocation.view === 'auth' ? 'auth' : 'landing'
   );
   const [authInitialMode, setAuthInitialMode] = useState(() => initialLocation.authMode || 'login');
-  const [transitionKey, setTransitionKey] = useState(0);
-  const [isPageLoading, setIsPageLoading] = useState(false);
+  const [hasSeenLanding, setHasSeenLanding] = useState(false);
 
   const isAuthenticatedRef = useRef(isAuthenticated);
   useEffect(() => {
@@ -172,12 +173,25 @@ function AppContent() {
     }
 
     setIsSidebarOpen(false);
-    setTransitionKey((key) => key + 1);
-    setIsPageLoading(!reducedMotion);
+    if (nextView === 'landing') setHasSeenLanding(true);
     setCurrentView(nextView);
     window.scrollTo(0, 0);
   };
 
+  const handleStartWithThought = (draftText, authMode = 'register') => {
+    if (typeof draftText === 'string' && draftText.trim()) {
+      setPendingLandingThought?.(draftText.trim());
+    }
+    navigateView('auth', authMode, { fromLanding: true });
+  };
+
+  const handleGoToAppWithThought = (draftText) => {
+    if (typeof draftText === 'string' && draftText.trim()) {
+      setPendingLandingThought?.(draftText.trim());
+      setActiveTab('chat');
+    }
+    navigateView('app');
+  };
   const handleReturnHomeFromApp = () => {
     logoutUser('back_to_home', { useKeepalive: true });
     if (typeof window !== 'undefined') {
@@ -402,10 +416,10 @@ function AppContent() {
         <LandingPage
           isAuthenticated={isAuthenticated}
           currentUser={currentUser}
-          skipLoader={transitionKey > 0}
-          onGoToApp={() => navigateView('app')}
+          skipLoader={hasSeenLanding}
+          onGoToApp={handleGoToAppWithThought}
           onSignIn={() => navigateView('auth', 'login', { fromLanding: true })}
-          onStartThink={() => navigateView('auth', 'register', { fromLanding: true })}
+          onStartThink={(draft) => handleStartWithThought(draft, 'register')}
           onLogout={handleLogout}
         />
       );
@@ -456,7 +470,14 @@ function AppContent() {
     const isEdgeToEdge = safeActiveTab === 'messages' || safeActiveTab === 'chat';
 
     return (
-      <div className="app-h-dvh w-full bg-[#f8fafc] flex flex-col font-sans text-slate-900 antialiased overflow-hidden">
+      <div
+        data-theme={workspaceTheme}
+        className={`app-h-dvh w-full flex flex-col font-sans antialiased overflow-hidden ${
+          workspaceTheme === 'dark'
+            ? 'bg-[#0A0816] text-slate-100'
+            : 'bg-[#f8fafc] text-slate-900'
+        }`}
+      >
         <Navbar
           onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
           onGoToLanding={handleReturnHomeFromApp}
@@ -488,15 +509,6 @@ function AppContent() {
 
   return (
     <>
-      {isPageLoading && (
-        <Loader
-          key={transitionKey}
-          duration={460}
-          reducedMotion={reducedMotion}
-          onComplete={() => setIsPageLoading(false)}
-        />
-      )}
-
       {renderShell()}
 
       {isAuthenticated && (

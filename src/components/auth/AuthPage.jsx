@@ -14,6 +14,7 @@ export default function AuthPage({
 }) {
   const [mode, setMode] = useState(initialMode);
   const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotPrefillEmail, setForgotPrefillEmail] = useState('');
 
   const switchMode = (nextMode) => {
     setMode(nextMode);
@@ -21,7 +22,7 @@ export default function AuthPage({
   };
 
   return (
-    <div className="app-min-h-dvh w-full flex bg-[#fafbfc] text-slate-800 font-sans antialiased selection:bg-[#020617]/10 selection:text-[#020617] overflow-x-hidden">
+    <div className="app-min-h-dvh w-full flex bg-[#fafbfc] text-slate-800 font-sans antialiased selection:bg-[#A855F7]/15 selection:text-[#020617] overflow-x-hidden">
       <AuthBrandSidebar />
 
       <div className="flex-1 flex flex-col justify-between p-4 sm:p-8 lg:p-12 xl:p-16 overflow-y-auto overflow-x-hidden max-w-full">
@@ -73,7 +74,10 @@ export default function AuthPage({
             <LoginForm
               onSuccess={onSuccess}
               onSwitchToRegister={() => switchMode('register')}
-              onOpenForgotModal={() => setShowForgotModal(true)}
+              onOpenForgotModal={(typedEmail = '') => {
+                setForgotPrefillEmail(typedEmail);
+                setShowForgotModal(true);
+              }}
             />
           ) : (
             <RegisterForm
@@ -93,10 +97,14 @@ export default function AuthPage({
         </div>
       </div>
 
-      <ForgotPasswordModal
-        isOpen={showForgotModal}
-        onClose={() => setShowForgotModal(false)}
-      />
+      {showForgotModal && (
+        <ForgotPasswordModal
+          key={forgotPrefillEmail || 'forgot'}
+          isOpen={showForgotModal}
+          initialEmail={forgotPrefillEmail}
+          onClose={() => setShowForgotModal(false)}
+        />
+      )}
     </div>
   );
 }

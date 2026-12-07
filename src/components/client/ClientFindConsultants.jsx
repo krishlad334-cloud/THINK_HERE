@@ -10,7 +10,14 @@ import {
 } from 'lucide-react';
 
 export default function ClientFindConsultants() {
-  const { consultants, openChatWithThought, setIsNewThoughtModalOpen, showToast, thoughts } = useApp();
+  const {
+    consultants,
+    openChatWithThought,
+    setIsNewThoughtModalOpen,
+    setPreferredConsultant,
+    showToast,
+    thoughts,
+  } = useApp();
   const [filterSkill, setFilterSkill] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -35,10 +42,11 @@ export default function ClientFindConsultants() {
     if (matchingThought) {
       openChatWithThought(matchingThought.id);
     } else {
+      setPreferredConsultant?.(consultant);
       setIsNewThoughtModalOpen(true);
       showToast?.(
-        'Submit an OverThink',
-        `Describe your challenge to connect with specialists like ${consultant.name}.`,
+        'Request Consultation',
+        `Submit your OverThink to request ${consultant.name}.`,
         'info'
       );
     }

@@ -1,12 +1,13 @@
 import React from 'react';
+import { Menu, Moon, Sun } from 'lucide-react';
 import { useApp } from '../../context/useApp';
 import Logo from './Logo';
 import NotificationDropdown from './NotificationDropdown';
 import ProfileDropdown from './ProfileDropdown';
-import { Menu } from 'lucide-react';
 
 export default function Navbar({ onToggleSidebar, onGoToLanding }) {
-  const { role, setActiveTab } = useApp();
+  const { role, setActiveTab, workspaceTheme, toggleWorkspaceTheme } = useApp();
+  const isDark = workspaceTheme === 'dark';
 
   return (
     <header className="sticky top-0 z-40 w-full h-14 sm:h-16 bg-white border-b border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex-shrink-0">
@@ -26,15 +27,29 @@ export default function Navbar({ onToggleSidebar, onGoToLanding }) {
             title="Return to Home"
           >
             <div className="sm:hidden">
-              <Logo size="sm" showTagline={false} />
+              <Logo size="sm" showTagline={false} dark={isDark} />
             </div>
             <div className="hidden sm:block">
-              <Logo size="md" showTagline={false} />
+              <Logo size="md" showTagline={false} dark={isDark} />
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
+          <button
+            type="button"
+            onClick={toggleWorkspaceTheme}
+            className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {isDark ? (
+              <Sun className="w-4.5 h-4.5 text-[#FACC15]" />
+            ) : (
+              <Moon className="w-4.5 h-4.5 text-slate-600" />
+            )}
+          </button>
+
           <NotificationDropdown />
 
           <div className="block">

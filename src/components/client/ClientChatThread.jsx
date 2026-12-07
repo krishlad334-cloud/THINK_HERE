@@ -1,17 +1,14 @@
 import React from 'react';
-import {
-  ArrowRight,
-  Check,
-  Copy,
-  MessageSquare,
-  MoreVertical,
-  Trash2,
-} from 'lucide-react';
-import MessageReadTick from '../chat/MessageReadTick';
-import CallStatusPill from '../chat/CallStatusPill';
+import { ArrowRight, MessageSquare } from 'lucide-react';
+import MessageBubble from '../chat/MessageBubble';
 import UserAvatar from '../common/UserAvatar';
 import AttachmentLink from '../common/AttachmentLink';
 import { timeAgo } from '../../utils/formatters';
+import {
+  getMessageDateLabel,
+  getMessageDayKey,
+  isMessageGroupedWithPrev,
+} from '../../utils/chatFormatters';
 
 export default function ClientChatThread({
   activeThought,
@@ -23,14 +20,23 @@ export default function ClientChatThread({
   isPartnerTyping = false,
   activeMsgMenuId,
   copiedMsgId,
+  highlightedMsgId = null,
   onOpenChatRoom,
   onToggleMsgMenu,
+  onReply,
   onCopyText,
+  onToggleStar,
+  onForward,
+  onInfo,
+  onReact,
+  onDeleteForMe,
   onDeleteMessage,
+  onJumpToMessage,
+  onPreviewImage,
   messagesEndRef,
 }) {
   return (
-    <div className="space-y-5 sm:space-y-6 max-w-3xl sm:max-w-4xl mx-auto w-full px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6">
+    <div className="space-y-4 sm:space-y-5 max-w-3xl sm:max-w-4xl mx-auto w-full px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6">
       {currentConversation && (
         <div className="bg-[#ecfeff]/90 border border-[#020617]/20 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3 min-w-0">
@@ -92,6 +98,7 @@ export default function ClientChatThread({
                   <AttachmentLink
                     key={att.id || i}
                     attachment={att}
+                    onPreviewImage={onPreviewImage}
                     className="bg-white/90 border border-cyan-200/70 text-slate-800"
                   />
                 ))}
@@ -136,133 +143,53 @@ export default function ClientChatThread({
         </div>
       )}
 
-      {thoughtMessages.map((msg) => {
-        if (msg?.messageType === 'call') {
-          return <CallStatusPill key={msg.clientKey || msg.id} msg={msg} />;
-        }
+      <div className="space-y-2.5">
+        {thoughtMessages.map((msg, idx) => {
+          const prevMsg = idx > 0 ? thoughtMessages[idx - 1] : null;
+          const showDatePill =
+            !prevMsg || getMessageDayKey(prevMsg.createdAt) !== getMessageDayKey(msg.createdAt);
+          const dateLabel = showDatePill ? getMessageDateLabel(msg.createdAt) : '';
+          const isGrouped = !showDatePill && isMessageGroupedWithPrev(prevMsg, msg);
 
-        const isMine = Boolean(
-          msg.senderId && currentUser?.id && String(msg.senderId) === String(currentUser.id)
-        );
-        const isMenuOpen = activeMsgMenuId === msg.id;
-
-        return (
-          <div
-            key={msg.clientKey || msg.id}
-            className={`flex gap-3 sm:gap-4 items-start group relative ${
-              isMine ? 'flex-row-reverse' : ''
-            }`}
-          >
-            <UserAvatar
-              src={
-                msg.senderAvatar ||
-                (isMine ? currentUser?.profileImage || currentUser?.avatar : assignedConsAvatar || null)
-              }
-              name={msg.senderName}
-              role={isMine ? 'client' : 'consultant'}
-              size="sm"
-              className="ring-2 ring-slate-100 flex-shrink-0"
-            />
-
-            <div
-              className={`space-y-1 max-w-[78%] sm:max-w-[75%] ${
-                isMine ? 'items-end' : 'items-start'
-              }`}
-            >
-              <div
-                className={`flex items-center gap-2 text-[10px] text-slate-400 ${
-                  isMine ? 'justify-end' : ''
-                }`}
-              >
-                <span className="font-bold text-slate-700">{msg.senderName}</span>
-                <span>{timeAgo(msg.createdAt)}</span>
-                {isMine && (
-                  <MessageReadTick
-                    isPendingAcceptance={msg.isPendingAcceptance}
-                    isOptimistic={msg.isOptimistic}
-                    isRead={msg.isRead}
-                  />
-                )}
-              </div>
-
-              <div className="relative group/bubble">
-                <div
-                  className={`p-3.5 sm:p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
-                    isMine
-                      ? 'bg-[#e8f7fb] border border-[#0891b2]/25 text-slate-900 rounded-tr-none shadow-xs'
-                      : 'bg-white border border-slate-200/90 text-slate-900 rounded-tl-none shadow-xs'
-                  }`}
-                >
-                  <p className="whitespace-pre-wrap">{msg.text}</p>
-
-                  {msg.attachments && msg.attachments.length > 0 && (
-                    <div className="flex flex-wrap gap-2 pt-2 mt-2 border-t border-cyan-200/60">
-                      {msg.attachments.map((att, aIdx) => (
-                        <AttachmentLink
-                          key={att.id || aIdx}
-                          attachment={att}
-                          className={
-                            isMine
-                              ? 'bg-white/90 border border-cyan-200/70 text-slate-800'
-                              : 'bg-slate-100 border border-slate-200 text-slate-700'
-                          }
-                        />
-                      ))}
-                    </div>
-                  )}
+          return (
+            <React.Fragment key={msg.clientKey || msg.id}>
+              {showDatePill && dateLabel && (
+                <div className="flex justify-center py-1.5">
+                  <span className="px-3 py-0.5 rounded-full bg-slate-100 border border-slate-200/90 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    {dateLabel}
+                  </span>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleMsgMenu(isMenuOpen ? null : msg.id);
-                  }}
-                  className={`absolute top-2 ${
-                    isMine ? '-left-6 sm:-left-7' : '-right-6 sm:-right-7'
-                  } p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer`}
-                  title="Message options"
-                >
-                  <MoreVertical className="w-3.5 h-3.5" />
-                </button>
-
-                {isMenuOpen && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className={`absolute z-30 mt-1.5 w-48 max-w-[80vw] bg-white rounded-2xl shadow-xl border border-slate-200/90 py-1.5 animate-in fade-in zoom-in-95 duration-100 ${
-                      isMine ? 'right-0' : 'left-0'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onCopyText(msg.id, msg.text)}
-                      className="w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                    >
-                      {copiedMsgId === msg.id ? (
-                        <Check className="w-3.5 h-3.5 text-[#0891b2]" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5 text-slate-400" />
-                      )}
-                      <span>{copiedMsgId === msg.id ? 'Copied!' : 'Copy Text'}</span>
-                    </button>
-
-                    {isMine && (
-                      <button
-                        type="button"
-                        onClick={() => onDeleteMessage(msg.id)}
-                        className="w-full px-3 py-1.5 text-left text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Delete</span>
-                      </button>
-                    )}
-                  </div>
+              )}
+              <MessageBubble
+                msg={msg}
+                isMine={Boolean(
+                  msg.senderId && currentUser?.id && String(msg.senderId) === String(currentUser.id)
                 )}
-              </div>
-            </div>
-          </div>
-        );
-      })}
+                activeUser={currentUser}
+                partnerAvatar={assignedConsAvatar}
+                isMenuOpen={activeMsgMenuId === msg.id}
+                copiedMsgId={copiedMsgId}
+                isGroupedWithPrev={isGrouped}
+                isHighlighted={highlightedMsgId === msg.id}
+                onToggleMenu={() =>
+                  onToggleMsgMenu(activeMsgMenuId === msg.id ? null : msg.id)
+                }
+                onOpenMenu={(id) => onToggleMsgMenu(id)}
+                onReply={onReply}
+                onCopyText={onCopyText}
+                onToggleStar={onToggleStar}
+                onForward={onForward}
+                onInfo={onInfo}
+                onReact={onReact}
+                onDeleteForMe={onDeleteForMe}
+                onDeleteMessage={onDeleteMessage}
+                onJumpToMessage={onJumpToMessage}
+                onPreviewImage={onPreviewImage}
+              />
+            </React.Fragment>
+          );
+        })}
+      </div>
 
       {isPartnerTyping && (
         <div className="flex items-center gap-2 text-xs text-slate-500 pl-2">

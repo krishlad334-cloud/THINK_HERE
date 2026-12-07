@@ -264,6 +264,8 @@ export function createLocalMessage({
   thoughtId = null,
   isOptimistic = false,
   isPendingAcceptance = false,
+  replyTo = null,
+  forwardedFrom = null,
 }) {
   return {
     id,
@@ -276,6 +278,8 @@ export function createLocalMessage({
     senderRole: user?.role === 'user' ? 'client' : user?.role || 'client',
     text,
     attachments: attachments || [],
+    ...(replyTo ? { replyTo } : {}),
+    ...(forwardedFrom ? { forwardedFrom } : {}),
     createdAt: new Date().toISOString(),
     isRead: false,
     ...(isOptimistic ? { isOptimistic: true } : {}),
