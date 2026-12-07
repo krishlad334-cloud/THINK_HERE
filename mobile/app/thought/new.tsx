@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -62,7 +62,6 @@ export default function NewThoughtScreen() {
     control,
     handleSubmit,
     setValue,
-    watch,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(newThoughtSchema),
@@ -80,8 +79,8 @@ export default function NewThoughtScreen() {
     }
   }, [pendingDraftThought, setPendingDraftThought]);
 
-  const selectedCategory = watch('category');
-  const selectedUrgency = watch('urgency');
+  const selectedCategory = useWatch({ control, name: 'category' });
+  const selectedUrgency = useWatch({ control, name: 'urgency' });
 
   const handlePickImage = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();

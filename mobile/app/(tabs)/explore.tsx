@@ -595,6 +595,7 @@ function ConsultantAnalyticsView() {
   const { palette } = useTheme();
   const { user } = useAuth();
   const { data: thoughts = [], isRefetching, refetch } = useThoughtsQuery();
+  const [referenceDate] = useState(() => new Date());
 
   const myConsultations = useMemo(
     () => thoughts.filter((t) => isConsultantThought(t, user)),
@@ -630,10 +631,9 @@ function ConsultantAnalyticsView() {
   }, [myConsultations]);
 
   const monthlyData = useMemo(() => {
-    const now = new Date();
     const months: { key: string; month: string; earnings: number }[] = [];
     for (let i = 5; i >= 0; i -= 1) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const d = new Date(referenceDate.getFullYear(), referenceDate.getMonth() - i, 1);
       months.push({
         key: `${d.getFullYear()}-${d.getMonth()}`,
         month: d.toLocaleString('en-US', { month: 'short' }),
@@ -649,7 +649,7 @@ function ConsultantAnalyticsView() {
       if (bucket) bucket.earnings += hourlyRate;
     });
     return months;
-  }, [completedConsultations, hourlyRate]);
+  }, [completedConsultations, hourlyRate, referenceDate]);
 
   const maxEarnings = Math.max(hourlyRate, ...monthlyData.map((d) => d.earnings));
 

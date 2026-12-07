@@ -1,35 +1,24 @@
-import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
-  Check,
-  CheckCheck,
-  Copy,
-  FileText,
-  Forward,
   Image as ImageIcon,
   Info,
   MessageSquare,
   Paperclip,
   PhoneCall,
-  Reply,
   Search,
   Send,
   Star,
-  Trash2,
   Video,
   X,
 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
-  Image,
   KeyboardAvoidingView,
-  Linking,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -40,10 +29,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '@/components/AppButton';
+import { ChatMessageBubble } from '@/components/chat/ChatMessageBubble';
+import { ChatRoomModals } from '@/components/chat/ChatRoomModals';
 import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
-import { CHAT_STATUS_OPTIONS, QUICK_REACTIONS } from '@/constants/chat';
 import { MAX_UPLOAD_BYTES } from '@/constants/config';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
@@ -59,15 +49,14 @@ import {
   useUpdateThoughtStatusMutation,
 } from '@/hooks/useWorkspaceData';
 import { uploadBase64Attachment } from '@/services/thoughtsService';
-import { BRAND_COLORS, RADII } from '@/theme/tokens';
+import { BRAND_COLORS } from '@/theme/tokens';
 import { Attachment, ChatMessage, Conversation, ReplyPreviewMeta } from '@/types';
-import { formatDate, formatShortTime } from '@/utils/formatters';
 
 export default function ChatRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { palette, isDark } = useTheme();
+  const { palette } = useTheme();
   const { user, role } = useAuth();
   const { showToast } = useToast();
   const {
@@ -85,7 +74,7 @@ export default function ChatRoomScreen() {
   const { data: thoughts = [] } = useThoughtsQuery();
   const sendMessage = useSendMessageMutation();
   const deleteMessage = useDeleteMessageMutation();
-  const markRead = useMarkConversationReadMutation();
+  const { mutate: markConversationRead } = useMarkConversationReadMutation();
   const updateStatus = useUpdateThoughtStatusMutation();
 
   const {
@@ -97,8 +86,7 @@ export default function ChatRoomScreen() {
   } = useChatExtras(user?.id);
 
   const conversation = useMemo(
-    () =>
-      conversations.find((c) => c.id === id || c.thinkId === id) || null,
+    () => conversations.find((c) => c.id === id || c.thinkId === id) || null,
     [conversations, id]
   );
 
@@ -159,6 +147,14 @@ export default function ChatRoomScreen() {
   }, [partnerId, checkUserPresence]);
 
   useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (!convId || !user?.id || !conversation) return;
     const hasUnread = (conversation.messages || []).some(
       (m) =>
@@ -169,9 +165,9 @@ export default function ChatRoomScreen() {
         !m.isRead
     );
     if (hasUnread) {
-      markRead.mutate(convId);
+      markConversationRead(convId);
     }
-  }, [convId, conversation, user?.id, markRead]);
+  }, [convId, conversation, user?.id, markConversationRead]);
 
   const threadMessages = useMemo(() => {
     if (!conversation) return [];
@@ -354,14 +350,18 @@ export default function ChatRoomScreen() {
 
   const handleForward = async (targetConv: Conversation) => {
     if (!forwardingMsg) return;
-    await sendMessage.mutateAsync({
-      conversationId: targetConv.id,
-      text: forwardingMsg.text,
-      attachments: forwardingMsg.attachments || [],
-      forwardedFrom: { id: forwardingMsg.id, senderName: forwardingMsg.senderName },
-    });
-    setForwardingMsg(null);
-    showToast('Forwarded', 'Message forwarded successfully.', 'success');
+    try {
+      await sendMessage.mutateAsync({
+        conversationId: targetConv.id,
+        text: forwardingMsg.text,
+        attachments: forwardingMsg.attachments || [],
+        forwardedFrom: { id: forwardingMsg.id, senderName: forwardingMsg.senderName },
+      });
+      setForwardingMsg(null);
+      showToast('Forwarded', 'Message forwarded successfully.', 'success');
+    } catch {
+      // Error toast is handled by useSendMessageMutation
+    }
   };
 
   if (!conversation) {
@@ -464,7 +464,6 @@ export default function ChatRoomScreen() {
         </View>
       </View>
 
-      {/* Search Bar & Status Bar */}
       {showSearchBar ? (
         <View
           style={[
@@ -510,6 +509,8 @@ export default function ChatRoomScreen() {
         data={visibleMessages}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.threadList}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         onContentSizeChange={() => {
           if (!msgSearchQuery && !showStarredOnly) {
             listRef.current?.scrollToEnd({ animated: false });
@@ -518,189 +519,17 @@ export default function ChatRoomScreen() {
         renderItem={({ item }) => {
           const isMine =
             Boolean(user?.id && item.senderId) && String(item.senderId) === String(user?.id);
-          const reactionsList = item.reactions
-            ? (Object.entries(item.reactions) as [string, string[]][])
-            : [];
-
-          if (item.isProblemPost) {
-            return (
-              <View
-                style={[
-                  styles.problemCard,
-                  { backgroundColor: palette.card, borderColor: palette.accent },
-                ]}
-              >
-                <Text style={{ color: palette.accent, fontSize: 10.5, fontWeight: '900' }}>
-                  ORIGINAL OVERTHINK BRIEF • {item.problemCategory || 'General'}
-                </Text>
-                <Text style={{ color: palette.text, fontSize: 14.5, fontWeight: '800' }}>
-                  {item.problemTitle || item.text}
-                </Text>
-                {item.problemDescription ? (
-                  <Text style={{ color: palette.textSecondary, fontSize: 12.5, lineHeight: 18 }}>
-                    {item.problemDescription}
-                  </Text>
-                ) : null}
-              </View>
-            );
-          }
-
           return (
-            <Pressable
-              onLongPress={() => setSelectedMsg(item)}
-              style={[styles.msgRow, isMine ? styles.msgRowRight : styles.msgRowLeft]}
-            >
-              <View
-                style={[
-                  styles.bubble,
-                  isMine
-                    ? {
-                        backgroundColor: isDark ? BRAND_COLORS.brandPrimary : '#020617',
-                        borderBottomRightRadius: 4,
-                      }
-                    : {
-                        backgroundColor: palette.card,
-                        borderColor: palette.border,
-                        borderWidth: 1,
-                        borderBottomLeftRadius: 4,
-                      },
-                ]}
-              >
-                {item.forwardedFrom ? (
-                  <Text
-                    style={{
-                      fontSize: 10,
-                      fontStyle: 'italic',
-                      color: isMine ? '#cbd5e1' : palette.textMuted,
-                      marginBottom: 3,
-                    }}
-                  >
-                    Forwarded
-                  </Text>
-                ) : null}
-
-                {item.replyTo ? (
-                  <View
-                    style={[
-                      styles.replyQuote,
-                      {
-                        backgroundColor: isMine ? 'rgba(255,255,255,0.12)' : palette.surfaceSecondary,
-                        borderLeftColor: palette.accent,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: '800',
-                        color: isMine ? BRAND_COLORS.brandSecondary : palette.accent,
-                      }}
-                    >
-                      {item.replyTo.senderName}
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        color: isMine ? '#e2e8f0' : palette.textSecondary,
-                      }}
-                      numberOfLines={2}
-                    >
-                      {item.replyTo.text || 'Attachment'}
-                    </Text>
-                  </View>
-                ) : null}
-
-                {item.attachments?.map((att: Attachment, idx: number) =>
-                  att.type === 'image' && att.url ? (
-                    <Pressable key={att.id || idx} onPress={() => setLightboxImageUrl(att.url)}>
-                      <Image source={{ uri: att.url }} style={styles.msgImg} resizeMode="cover" />
-                    </Pressable>
-                  ) : (
-                    <Pressable
-                      key={att.id || idx}
-                      onPress={() => att.url && Linking.openURL(att.url).catch(() => {})}
-                      style={[
-                        styles.msgDoc,
-                        {
-                          backgroundColor: isMine
-                            ? 'rgba(255,255,255,0.14)'
-                            : palette.surfaceSecondary,
-                        },
-                      ]}
-                    >
-                      <FileText size={14} color={isMine ? '#fff' : palette.accent} />
-                      <Text
-                        style={{
-                          flex: 1,
-                          fontSize: 11.5,
-                          fontWeight: '700',
-                          color: isMine ? '#fff' : palette.text,
-                        }}
-                        numberOfLines={1}
-                      >
-                        {att.name}
-                      </Text>
-                    </Pressable>
-                  )
-                )}
-
-                {item.text ? (
-                  <Text
-                    style={{
-                      fontSize: 14,
-                      lineHeight: 20,
-                      color: isMine ? '#ffffff' : palette.text,
-                    }}
-                  >
-                    {item.text}
-                  </Text>
-                ) : null}
-
-                <View style={styles.msgFooter}>
-                  {item.isStarred ? <Star size={11} color="#facc15" fill="#facc15" /> : null}
-                  <Text
-                    style={{
-                      fontSize: 10,
-                      color: isMine ? 'rgba(255,255,255,0.72)' : palette.textMuted,
-                    }}
-                  >
-                    {formatShortTime(item.createdAt)}
-                  </Text>
-                  {isMine ? (
-                    item.isOptimistic ? (
-                      <Check size={12} color="rgba(255,255,255,0.6)" />
-                    ) : item.isRead ? (
-                      <CheckCheck size={13} color={BRAND_COLORS.brandSecondary} />
-                    ) : (
-                      <CheckCheck size={13} color="rgba(255,255,255,0.7)" />
-                    )
-                  ) : null}
-                </View>
-
-                {reactionsList.length > 0 ? (
-                  <View style={styles.reactionsRow}>
-                    {reactionsList.map(([emoji, users]) => (
-                      <View
-                        key={emoji}
-                        style={[
-                          styles.reactionPill,
-                          { backgroundColor: palette.surface, borderColor: palette.border },
-                        ]}
-                      >
-                        <Text style={{ fontSize: 11 }}>
-                          {emoji} {users.length > 1 ? users.length : ''}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-              </View>
-            </Pressable>
+            <ChatMessageBubble
+              item={item}
+              isMine={isMine}
+              onLongPress={setSelectedMsg}
+              onPreviewImage={setLightboxImageUrl}
+            />
           );
         }}
       />
 
-      {/* Reply Bar */}
       {replyingTo ? (
         <View
           style={[
@@ -723,7 +552,6 @@ export default function ChatRoomScreen() {
         </View>
       ) : null}
 
-      {/* Queued Attachments */}
       {attachments.length > 0 ? (
         <ScrollView
           horizontal
@@ -806,277 +634,44 @@ export default function ChatRoomScreen() {
         </Pressable>
       </View>
 
-      {/* Message Long-Press Menu */}
-      <Modal
-        visible={Boolean(selectedMsg)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedMsg(null)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedMsg(null)}>
-          <View style={[styles.actionSheet, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            <View style={styles.emojiBar}>
-              {QUICK_REACTIONS.map((emoji) => (
-                <Pressable
-                  key={emoji}
-                  onPress={() => {
-                    if (selectedMsg) toggleReaction(selectedMsg.id, emoji);
-                    setSelectedMsg(null);
-                  }}
-                  style={styles.emojiBtn}
-                >
-                  <Text style={{ fontSize: 22 }}>{emoji}</Text>
-                </Pressable>
-              ))}
-            </View>
-
-            <Pressable
-              onPress={() => {
-                setReplyingTo(selectedMsg);
-                setSelectedMsg(null);
-              }}
-              style={styles.sheetRow}
-            >
-              <Reply size={18} color={palette.text} />
-              <Text style={[styles.sheetLabel, { color: palette.text }]}>Reply</Text>
-            </Pressable>
-
-            {selectedMsg?.text ? (
-              <Pressable
-                onPress={async () => {
-                  await Clipboard.setStringAsync(selectedMsg.text);
-                  showToast('Copied', 'Message copied to clipboard.', 'info');
-                  setSelectedMsg(null);
-                }}
-                style={styles.sheetRow}
-              >
-                <Copy size={18} color={palette.text} />
-                <Text style={[styles.sheetLabel, { color: palette.text }]}>Copy Text</Text>
-              </Pressable>
-            ) : null}
-
-            <Pressable
-              onPress={() => {
-                if (selectedMsg) {
-                  const starred = toggleStar(selectedMsg.id);
-                  showToast(starred ? 'Starred' : 'Unstarred', 'Updated message bookmark.', 'info');
-                }
-                setSelectedMsg(null);
-              }}
-              style={styles.sheetRow}
-            >
-              <Star size={18} color="#f59e0b" />
-              <Text style={[styles.sheetLabel, { color: palette.text }]}>
-                {selectedMsg?.isStarred ? 'Unstar Message' : 'Star Message'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                setForwardingMsg(selectedMsg);
-                setSelectedMsg(null);
-              }}
-              style={styles.sheetRow}
-            >
-              <Forward size={18} color={palette.text} />
-              <Text style={[styles.sheetLabel, { color: palette.text }]}>Forward</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                setInfoMsg(selectedMsg);
-                setSelectedMsg(null);
-              }}
-              style={styles.sheetRow}
-            >
-              <Info size={18} color={palette.text} />
-              <Text style={[styles.sheetLabel, { color: palette.text }]}>Message Info</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                if (selectedMsg) hideMessageForMe(selectedMsg.id);
-                setSelectedMsg(null);
-              }}
-              style={styles.sheetRow}
-            >
-              <Trash2 size={18} color={palette.textMuted} />
-              <Text style={[styles.sheetLabel, { color: palette.textSecondary }]}>Delete for Me</Text>
-            </Pressable>
-
-            {selectedMsg &&
-            (String(selectedMsg.senderId) === String(user?.id) || role === 'admin') ? (
-              <Pressable
-                onPress={() => {
-                  if (convId && selectedMsg) {
-                    deleteMessage.mutate({ conversationId: convId, messageId: selectedMsg.id });
-                  }
-                  setSelectedMsg(null);
-                }}
-                style={styles.sheetRow}
-              >
-                <Trash2 size={18} color={palette.danger} />
-                <Text style={[styles.sheetLabel, { color: palette.danger }]}>
-                  Delete for Everyone
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </Pressable>
-      </Modal>
-
-      {/* Message Info Modal */}
-      <Modal
-        visible={Boolean(infoMsg)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setInfoMsg(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.actionSheet, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            <Text style={[styles.sheetTitle, { color: palette.text }]}>Message Details</Text>
-            <Text style={{ color: palette.textSecondary, fontSize: 13 }}>
-              Sender: {infoMsg?.senderName}
-            </Text>
-            <Text style={{ color: palette.textSecondary, fontSize: 13 }}>
-              Sent: {formatDate(infoMsg?.createdAt)}
-            </Text>
-            <Text style={{ color: palette.textSecondary, fontSize: 13 }}>
-              Status: {infoMsg?.isRead ? 'Read by recipient' : 'Delivered'}
-            </Text>
-            <AppButton title="Close" onPress={() => setInfoMsg(null)} style={{ marginTop: 8 }} />
-          </View>
-        </View>
-      </Modal>
-
-      {/* Forward Message Modal */}
-      <Modal
-        visible={Boolean(forwardingMsg)}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setForwardingMsg(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.actionSheet, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            <Text style={[styles.sheetTitle, { color: palette.text }]}>Forward Message To</Text>
-            <ScrollView style={{ maxHeight: 260 }}>
-              {conversations
-                .filter((c) => c.id !== convId)
-                .map((c) => (
-                  <Pressable
-                    key={c.id}
-                    onPress={() => handleForward(c)}
-                    style={styles.sheetRow}
-                  >
-                    <Text style={{ color: palette.text, fontWeight: '700', fontSize: 14 }}>
-                      {isClientRole ? c.consultantName : c.clientName}
-                    </Text>
-                  </Pressable>
-                ))}
-            </ScrollView>
-            <AppButton title="Cancel" variant="outline" onPress={() => setForwardingMsg(null)} />
-          </View>
-        </View>
-      </Modal>
-
-      {/* Status Changer Modal (Consultants) */}
-      <Modal
-        visible={showStatusModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowStatusModal(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowStatusModal(false)}>
-          <View style={[styles.actionSheet, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            <Text style={[styles.sheetTitle, { color: palette.text }]}>
-              Update Consultation Status
-            </Text>
-            {CHAT_STATUS_OPTIONS.map((opt) => (
-              <Pressable
-                key={opt.value}
-                onPress={() => {
-                  if (activeThought) {
-                    updateStatus.mutate({ thinkId: activeThought.id, status: opt.value });
-                  }
-                  setShowStatusModal(false);
-                }}
-                style={styles.sheetRow}
-              >
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: opt.dotColor }} />
-                <Text style={[styles.sheetLabel, { color: palette.text }]}>{opt.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
-
-      {/* Context Info Drawer Modal */}
-      <Modal
-        visible={showContextModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowContextModal(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.actionSheet, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            <Text style={[styles.sheetTitle, { color: palette.text }]}>Consultation Context</Text>
-            {activeThought ? (
-              <>
-                <Text style={{ color: palette.text, fontSize: 14.5, fontWeight: '800' }}>
-                  {activeThought.title}
-                </Text>
-                <Text style={{ color: palette.textSecondary, fontSize: 12.5, lineHeight: 18 }}>
-                  {activeThought.description}
-                </Text>
-                <AppButton
-                  title="Open Full Thought & Solutions"
-                  size="sm"
-                  onPress={() => {
-                    setShowContextModal(false);
-                    router.push(`/thought/${activeThought.id}`);
-                  }}
-                />
-              </>
-            ) : null}
-
-            <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '800', marginTop: 6 }}>
-              SHARED FILES ({sharedAttachments.length})
-            </Text>
-            {sharedAttachments.map((att, idx) => (
-              <Pressable
-                key={att.id || idx}
-                onPress={() => att.url && Linking.openURL(att.url).catch(() => {})}
-                style={styles.sheetRow}
-              >
-                <FileText size={15} color={palette.accent} />
-                <Text style={{ color: palette.text, fontSize: 12.5, flex: 1 }} numberOfLines={1}>
-                  {att.name}
-                </Text>
-              </Pressable>
-            ))}
-
-            <AppButton title="Close" variant="outline" onPress={() => setShowContextModal(false)} />
-          </View>
-        </View>
-      </Modal>
-
-      {/* Image Lightbox */}
-      <Modal
-        visible={Boolean(lightboxImageUrl)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setLightboxImageUrl(null)}
-      >
-        <Pressable style={styles.lightbox} onPress={() => setLightboxImageUrl(null)}>
-          {lightboxImageUrl ? (
-            <Image
-              source={{ uri: lightboxImageUrl }}
-              style={{ width: '92%', height: '75%' }}
-              resizeMode="contain"
-            />
-          ) : null}
-        </Pressable>
-      </Modal>
+      <ChatRoomModals
+        selectedMsg={selectedMsg}
+        onCloseSelected={() => setSelectedMsg(null)}
+        infoMsg={infoMsg}
+        onCloseInfo={() => setInfoMsg(null)}
+        forwardingMsg={forwardingMsg}
+        onCloseForward={() => setForwardingMsg(null)}
+        showStatusModal={showStatusModal}
+        onCloseStatusModal={() => setShowStatusModal(false)}
+        showContextModal={showContextModal}
+        onCloseContextModal={() => setShowContextModal(false)}
+        lightboxImageUrl={lightboxImageUrl}
+        onCloseLightbox={() => setLightboxImageUrl(null)}
+        conversations={conversations}
+        convId={convId}
+        isClientRole={isClientRole}
+        userId={user?.id}
+        userRole={role}
+        activeThought={activeThought}
+        sharedAttachments={sharedAttachments}
+        onReply={setReplyingTo}
+        onOpenForward={setForwardingMsg}
+        onOpenInfo={setInfoMsg}
+        onToggleReaction={toggleReaction}
+        onToggleStar={toggleStar}
+        onHideForMe={hideMessageForMe}
+        onDeleteForEveryone={(messageId) => {
+          if (convId) deleteMessage.mutate({ conversationId: convId, messageId });
+        }}
+        onForwardToConv={handleForward}
+        onUpdateStatus={(status) => {
+          if (activeThought) {
+            updateStatus.mutate({ thinkId: activeThought.id, status });
+          }
+        }}
+        onOpenThoughtDetail={(thoughtId) => router.push(`/thought/${thoughtId}`)}
+        onNotify={showToast}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -1129,66 +724,6 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
   },
-  problemCard: {
-    padding: 14,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    gap: 5,
-    marginBottom: 6,
-  },
-  msgRow: {
-    flexDirection: 'row',
-    marginVertical: 2,
-  },
-  msgRowRight: { justifyContent: 'flex-end' },
-  msgRowLeft: { justifyContent: 'flex-start' },
-  bubble: {
-    maxWidth: '82%',
-    borderRadius: 18,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-    gap: 4,
-  },
-  replyQuote: {
-    borderLeftWidth: 3,
-    paddingLeft: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    marginBottom: 3,
-  },
-  msgImg: {
-    width: 210,
-    height: 160,
-    borderRadius: 12,
-    marginBottom: 4,
-  },
-  msgDoc: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  msgFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 4,
-    marginTop: 2,
-  },
-  reactionsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 4,
-    marginTop: 4,
-  },
-  reactionPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
   replyBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1234,37 +769,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 1,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(2, 6, 23, 0.65)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  actionSheet: {
-    borderRadius: RADII.xxl,
-    borderWidth: 1,
-    padding: 18,
-    gap: 10,
-  },
-  sheetTitle: { fontSize: 16, fontWeight: '900', marginBottom: 4 },
-  emojiBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingBottom: 10,
-  },
-  emojiBtn: { padding: 4 },
-  sheetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-  },
-  sheetLabel: { fontSize: 14, fontWeight: '700' },
-  lightbox: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.92)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

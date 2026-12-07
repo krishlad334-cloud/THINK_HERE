@@ -44,10 +44,9 @@ export function useChatExtras(userId?: string | null) {
 
   const toggleStar = useCallback(
     (messageId: string): boolean => {
-      let nextStarred = false;
+      const nextStarred = !extras.starredIds.includes(messageId);
       persist((prev) => {
         const exists = prev.starredIds.includes(messageId);
-        nextStarred = !exists;
         return {
           ...prev,
           starredIds: exists
@@ -57,7 +56,7 @@ export function useChatExtras(userId?: string | null) {
       });
       return nextStarred;
     },
-    [persist]
+    [extras.starredIds, persist]
   );
 
   const toggleReaction = useCallback(

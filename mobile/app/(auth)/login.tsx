@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { AlertCircle, ArrowRight, Briefcase, Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -34,7 +34,6 @@ export default function LoginScreen() {
   const {
     control,
     handleSubmit,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(loginSchema),
@@ -44,7 +43,7 @@ export default function LoginScreen() {
     },
   });
 
-  const typedIdentifier = watch('identifier');
+  const typedIdentifier = useWatch({ control, name: 'identifier' });
 
   const onSubmit = async (values: { identifier: string; password: string }) => {
     setServerError('');
