@@ -150,6 +150,7 @@ jobs:
           set -o pipefail
           eas update \
             --channel "${TARGET_CHANNEL}" \
+            --environment "${TARGET_CHANNEL}" \
             --message "${UPDATE_MSG}" \
             --non-interactive \
             --json | tee /tmp/eas-update-output.json
