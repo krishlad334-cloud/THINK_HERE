@@ -12,7 +12,7 @@ import {
   resetUserPassword,
   updateCurrentUserProfile,
 } from '@/services/authService';
-import { queryClient } from '@/services/queryClient';
+import { clearUserQueryCache, hydrateUserQueryCache } from '@/services/queryClient';
 import { clearStoredSession, readStoredSession } from '@/services/sessionStorage';
 import { User, UserRole } from '@/types';
 import { requestAppPermissionsOnce } from '@/utils/permissions';
@@ -75,9 +75,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (isLoggingOutRef.current) return;
       isLoggingOutRef.current = true;
       try {
+        const uid = user?.id;
         setUser(null);
         setPreferredConsultant(null);
-        queryClient.clear();
+        await clearUserQueryCache(uid);
         await logoutUserOnServer(reason);
         if (reason === 'manual_logout') {
           showToast('Signed Out', 'You have been signed out successfully.', 'info');
@@ -86,7 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoggingOutRef.current = false;
       }
     },
-    [showToast]
+    [showToast, user?.id]
   );
 
   useEffect(() => {
@@ -114,9 +115,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (session?.token) {
+          if (session.userId) {
+            await hydrateUserQueryCache(session.userId);
+          }
           const { user: restoredUser, authError } = await getCurrentUser();
           if (cancelled) return;
           if (restoredUser) {
+            await hydrateUserQueryCache(restoredUser.id);
             setUser(restoredUser);
             requestAppPermissionsOnce().catch(() => {});
           } else if (authError) {
@@ -150,6 +155,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (identifier: string, password: string) => {
       const res = await loginUser(identifier, password);
       if (res.success && res.user) {
+        await hydrateUserQueryCache(res.user.id);
         setUser(res.user);
         showToast('Welcome Back', `Signed in successfully as ${res.user.name}.`, 'success');
         requestAppPermissionsOnce(true).catch(() => {});
@@ -163,6 +169,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (userData: any) => {
       const res = await registerUser(userData);
       if (res.success && res.user) {
+        await hydrateUserQueryCache(res.user.id);
         setUser(res.user);
         showToast('Account Created!', `Welcome to OverThink, ${res.user.name}!`, 'success');
         requestAppPermissionsOnce(true).catch(() => {});

@@ -14,15 +14,23 @@ import React from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
-import { useConversationsQuery } from '@/hooks/useWorkspaceData';
+import { useConversationsQuery, useThoughtsQuery } from '@/hooks/useWorkspaceData';
+import { isClientThought } from '@/utils/thoughtFilters';
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { palette } = useTheme();
   const { user, role } = useAuth();
   const { data: conversations = [] } = useConversationsQuery();
+  const { data: thoughts = [] } = useThoughtsQuery();
 
   const isStaff = role === 'consultant' || role === 'admin';
+
+  const thoughtsBadgeCount = isStaff
+    ? thoughts.filter((t) => t.status === 'pending' || t.status === 'pending_human').length
+    : thoughts.filter(
+        (t) => isClientThought(t, user) && (t.status === 'accepted' || t.status === 'answered')
+      ).length;
 
   const unreadMessagesCount = conversations.reduce((sum, conv) => {
     const unreadInConv = (conv.messages || []).filter(
@@ -68,6 +76,7 @@ export default function TabsLayout() {
         name="thoughts"
         options={{
           title: isStaff ? 'Consults' : 'Thoughts',
+          tabBarBadge: thoughtsBadgeCount > 0 ? thoughtsBadgeCount : undefined,
           tabBarIcon: ({ color, size }) =>
             isStaff ? (
               <FolderKanban size={size - 1} color={color} />

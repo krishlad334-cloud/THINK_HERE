@@ -13,6 +13,7 @@ import {
 import { AppHeader } from '@/components/AppHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { QueryStateCard } from '@/components/QueryStateCard';
+import { SkeletonCardList } from '@/components/SkeletonCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
@@ -127,7 +128,7 @@ export default function MessagesTab() {
         }
         ListEmptyComponent={
           isLoading ? (
-            <QueryStateCard mode="loading" title="Loading conversations..." />
+            <SkeletonCardList variant="conversation" count={4} />
           ) : isError ? (
             <QueryStateCard
               mode="error"
