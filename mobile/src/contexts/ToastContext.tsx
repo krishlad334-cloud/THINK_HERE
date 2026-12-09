@@ -25,9 +25,9 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue>({
   toast: null,
   privacyAlert: null,
-  showToast: () => {},
-  closeToast: () => {},
-  setPrivacyAlert: () => {},
+  showToast: () => { },
+  closeToast: () => { },
+  setPrivacyAlert: () => { },
 });
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {

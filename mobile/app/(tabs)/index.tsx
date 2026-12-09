@@ -241,7 +241,7 @@ function ConsultantFeedView() {
         if (sortBy === 'urgent') {
           const isUrg = (val?: string) =>
             String(val || '').toLowerCase().includes('urgent') ||
-            String(val || '').toLowerCase().includes('high')
+              String(val || '').toLowerCase().includes('high')
               ? 1
               : 0;
           const diff = isUrg(b.urgency) - isUrg(a.urgency);

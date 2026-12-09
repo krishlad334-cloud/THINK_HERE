@@ -1,44 +1,49 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import {
-  ArrowRight,
+  ArrowLeft,
+  Clock,
   FileText,
   Image as ImageIcon,
+  MessageSquare,
   Paperclip,
+  Send,
   X,
 } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import React, { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppButton } from '@/components/AppButton';
-import { AppInput } from '@/components/AppInput';
-import { MAX_UPLOAD_BYTES, THOUGHT_CATEGORIES, TOPIC_SUGGESTIONS } from '@/constants/config';
+import { MAX_UPLOAD_BYTES } from '@/constants/config';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
-import { useSubmitThoughtMutation } from '@/hooks/useWorkspaceData';
+import {
+  useConversationsQuery,
+  useSendMessageMutation,
+  useSubmitThoughtMutation,
+} from '@/hooks/useWorkspaceData';
 import { uploadBase64Attachment } from '@/services/thoughtsService';
 import { BRAND_COLORS, RADII } from '@/theme/tokens';
-import { Attachment } from '@/types';
-import { newThoughtSchema } from '@/utils/validation';
+import { Attachment, Thought } from '@/types';
 
-const URGENCY_OPTIONS = [
-  { value: 'Standard', label: 'Standard (24h Window)' },
-  { value: 'Priority', label: 'Priority (Fast Track)' },
-  { value: 'Urgent', label: 'High (Urgent Expedited)' },
-] as const;
+interface DraftChatBubble {
+  id: string;
+  text: string;
+  attachments: Attachment[];
+  timeLabel: string;
+}
 
 export default function NewThoughtScreen() {
   const insets = useSafeAreaInsets();
@@ -53,24 +58,15 @@ export default function NewThoughtScreen() {
   } = useAuth();
 
   const submitThought = useSubmitThoughtMutation();
+  const sendMessage = useSendMessageMutation();
+  const { data: conversations = [] } = useConversationsQuery();
 
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [inputText, setInputText] = useState(() => pendingDraftThought || '');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-
-  const {
-    control,
-    handleSubmit,
-    setValue,
-    formState: { errors },
-  } = useForm({
-    resolver: zodResolver(newThoughtSchema),
-    defaultValues: {
-      title: pendingDraftThought ? pendingDraftThought.slice(0, 80) : '',
-      description: pendingDraftThought || '',
-      category: 'Career & Jobs',
-      urgency: 'Standard' as 'Standard' | 'Priority' | 'Urgent',
-    },
-  });
+  const [submittedThought, setSubmittedThought] = useState<Thought | null>(null);
+  const [sentBubbles, setSentBubbles] = useState<DraftChatBubble[]>([]);
 
   useEffect(() => {
     if (pendingDraftThought) {
@@ -78,8 +74,13 @@ export default function NewThoughtScreen() {
     }
   }, [pendingDraftThought, setPendingDraftThought]);
 
-  const selectedCategory = useWatch({ control, name: 'category' });
-  const selectedUrgency = useWatch({ control, name: 'urgency' });
+  const matchedConversation = useMemo(
+    () =>
+      submittedThought
+        ? conversations.find((c) => c.thinkId === submittedThought.id) || null
+        : null,
+    [conversations, submittedThought]
+  );
 
   const handlePickImage = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -140,29 +141,110 @@ export default function NewThoughtScreen() {
     }
   };
 
-  const onSubmit = async (values: any) => {
-    const created = await submitThought.mutateAsync({
-      title: values.title.trim(),
-      description: values.description.trim(),
-      category: values.category,
-      urgency: values.urgency,
-      attachments,
-      tags: preferredConsultant?.name
-        ? [values.category, `Requested: ${preferredConsultant.name}`]
-        : undefined,
-    });
+  const handleSend = async () => {
+    if (isUploading || submitThought.isPending || sendMessage.isPending) return;
 
-    if (created) {
-      setPreferredConsultant(null);
-      router.replace(`/thought/${created.id}`);
+    const trimmed = inputText.trim();
+    const pendingAttachments = [...attachments];
+
+    if (!trimmed && pendingAttachments.length === 0) {
+      showToast('Message Required', 'Please describe your problem or attach a file.', 'warning');
+      return;
+    }
+
+    if (trimmed.length > 0 && trimmed.length < 4 && pendingAttachments.length === 0) {
+      showToast('More Detail Needed', 'Please enter at least 4 characters.', 'warning');
+      return;
+    }
+
+    // If a specialist has already accepted this thought, continue directly in the live conversation.
+    if (matchedConversation) {
+      setInputText('');
+      setAttachments([]);
+      try {
+        await sendMessage.mutateAsync({
+          conversationId: matchedConversation.id,
+          text: trimmed,
+          attachments: pendingAttachments,
+        });
+        setSentBubbles((prev) => [
+          ...prev,
+          {
+            id: `msg-${Date.now()}`,
+            text: trimmed,
+            attachments: pendingAttachments,
+            timeLabel: 'Just now',
+          },
+        ]);
+        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+      } catch {
+        setInputText((prev) => prev || trimmed);
+        setAttachments((prev) => (prev.length ? prev : pendingAttachments));
+      }
+      return;
+    }
+
+    const firstLine = trimmed.split('\n')[0]?.trim() || '';
+    const derivedTitle =
+      firstLine.length >= 4
+        ? firstLine.slice(0, 80)
+        : trimmed
+          ? trimmed.slice(0, 80)
+          : `Attachment: ${pendingAttachments[0]?.name || 'Consultation Request'}`;
+
+    const descriptionText =
+      trimmed || 'Shared attachment(s) for specialist consultation.';
+
+    setInputText('');
+    setAttachments([]);
+
+    try {
+      const created = await submitThought.mutateAsync({
+        title: derivedTitle,
+        description: descriptionText,
+        category: null,
+        urgency: 'Standard',
+        attachments: pendingAttachments,
+        tags: preferredConsultant?.name
+          ? ['General Consultation', `Requested: ${preferredConsultant.name}`]
+          : undefined,
+      });
+
+      if (created) {
+        setSubmittedThought(created);
+        setPreferredConsultant(null);
+        setSentBubbles((prev) => [
+          ...prev,
+          {
+            id: created.id || `thought-${Date.now()}`,
+            text: descriptionText,
+            attachments: pendingAttachments,
+            timeLabel: 'Just now',
+          },
+        ]);
+        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+      }
+    } catch {
+      setInputText((prev) => prev || trimmed);
+      setAttachments((prev) => (prev.length ? prev : pendingAttachments));
     }
   };
+
+  const isSending = submitThought.isPending || sendMessage.isPending;
+  const canSend =
+    (Boolean(inputText.trim()) || attachments.length > 0) &&
+    !isUploading &&
+    !isSending &&
+    (!submittedThought || Boolean(matchedConversation));
+
+  const composerDisabled = Boolean(submittedThought && !matchedConversation);
 
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.flex, { backgroundColor: palette.background }]}
     >
+      {/* Clean Chat Header */}
       <View
         style={[
           styles.header,
@@ -173,226 +255,308 @@ export default function NewThoughtScreen() {
           },
         ]}
       >
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.headerTitle, { color: palette.text }]}>New Thought &amp; Chat</Text>
-          <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
-            Share your challenge and attach files for a specialist
-          </Text>
-        </View>
         <Pressable
           onPress={() => {
             setPreferredConsultant(null);
             router.back();
           }}
+          style={styles.backBtn}
           hitSlop={8}
         >
-          <X size={22} color={palette.textMuted} />
+          <ArrowLeft size={21} color={palette.text} />
         </Pressable>
+
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.headerTitle, { color: palette.text }]}>
+            New Thought &amp; Chat
+          </Text>
+          <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
+            Describe your problem &amp; details below
+          </Text>
+        </View>
       </View>
 
+      {preferredConsultant ? (
+        <View
+          style={[
+            styles.prefBanner,
+            { backgroundColor: palette.accentSoft, borderBottomColor: palette.border },
+          ]}
+        >
+          <Text style={{ flex: 1, color: palette.text, fontSize: 12, fontWeight: '600' }}>
+            Preferred specialist:{' '}
+            <Text style={{ fontWeight: '800' }}>{preferredConsultant.name}</Text>
+          </Text>
+          <Pressable onPress={() => setPreferredConsultant(null)}>
+            <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '800' }}>Clear</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* Simple Chat Body */}
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 28 }]}
+        ref={scrollRef}
+        style={styles.flex}
+        contentContainerStyle={styles.chatBody}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
       >
-        {preferredConsultant ? (
+        {sentBubbles.length === 0 ? (
           <View
             style={[
-              styles.prefBanner,
-              { backgroundColor: palette.accentSoft, borderColor: palette.accent },
+              styles.welcomeBubble,
+              { backgroundColor: palette.card, borderColor: palette.border },
             ]}
           >
-            <Text style={{ flex: 1, color: palette.text, fontSize: 12.5, fontWeight: '600' }}>
-              Preferred specialist:{' '}
-              <Text style={{ fontWeight: '900' }}>{preferredConsultant.name}</Text>
-            </Text>
-            <Pressable onPress={() => setPreferredConsultant(null)}>
-              <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '800' }}>Clear</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        <View style={{ gap: 8 }}>
-          <Text style={[styles.sectionLabel, { color: palette.textSecondary }]}>
-            Quick Topic Starters (Optional)
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {TOPIC_SUGGESTIONS.slice(0, 4).map((item) => (
-              <Pressable
-                key={item.id}
-                onPress={() => {
-                  setValue('title', item.label);
-                  setValue('category', item.category);
-                  setValue('description', item.prompt);
-                }}
-                style={[
-                  styles.starterChip,
-                  { backgroundColor: palette.card, borderColor: palette.border },
-                ]}
-              >
-                <Text style={{ color: palette.text, fontSize: 12, fontWeight: '700' }}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-
-        <Controller
-          control={control}
-          name="title"
-          render={({ field: { onChange, value } }) => (
-            <AppInput
-              label="OverThink Title *"
-              placeholder="e.g. Looking for a job in IT, not getting interview calls..."
-              value={value}
-              onChangeText={onChange}
-              error={errors.title?.message as string | undefined}
-            />
-          )}
-        />
-
-        <View style={{ gap: 8 }}>
-          <Text style={[styles.sectionLabel, { color: palette.textSecondary }]}>Category *</Text>
-          <View style={styles.catGrid}>
-            {THOUGHT_CATEGORIES.map((cat) => {
-              const active = selectedCategory === cat;
-              return (
-                <Pressable
-                  key={cat}
-                  onPress={() => setValue('category', cat)}
-                  style={[
-                    styles.catBtn,
-                    {
-                      backgroundColor: active ? palette.primary : palette.card,
-                      borderColor: active ? palette.primary : palette.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: '700',
-                      color: active ? palette.primaryText : palette.textSecondary,
-                      textAlign: 'center',
-                    }}
-                  >
-                    {cat}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <Controller
-          control={control}
-          name="description"
-          render={({ field: { onChange, value } }) => (
-            <AppInput
-              label="Problem Description & Details *"
-              placeholder="What have you tried, blockers, target outcome, or context..."
-              multiline
-              numberOfLines={5}
-              value={value}
-              onChangeText={onChange}
-              error={errors.description?.message as string | undefined}
-              style={{ minHeight: 120 }}
-            />
-          )}
-        />
-
-        <View style={{ gap: 8 }}>
-          <Text style={[styles.sectionLabel, { color: palette.textSecondary }]}>Priority Level</Text>
-          <View style={styles.urgencyRow}>
-            {URGENCY_OPTIONS.map((opt) => {
-              const active = selectedUrgency === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => setValue('urgency', opt.value)}
-                  style={[
-                    styles.urgencyChip,
-                    {
-                      backgroundColor: active ? palette.accentSoft : palette.card,
-                      borderColor: active ? palette.accent : palette.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: '700',
-                      color: active ? palette.accentText : palette.textSecondary,
-                    }}
-                  >
-                    {opt.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <View style={{ gap: 8 }}>
-          <View style={styles.attachHeader}>
-            <Text style={[styles.sectionLabel, { color: palette.textSecondary }]}>
-              Attachments (Optional)
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Pressable onPress={handlePickImage} style={styles.attachAction}>
-                <ImageIcon size={15} color={palette.accent} />
-                <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '700' }}>
-                  Image
-                </Text>
-              </Pressable>
-              <Pressable onPress={handlePickDocument} style={styles.attachAction}>
-                <Paperclip size={15} color={palette.accent} />
-                <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '700' }}>
-                  Document
-                </Text>
-              </Pressable>
+            <View style={[styles.welcomeIcon, { backgroundColor: palette.accentSoft }]}>
+              <MessageSquare size={18} color={palette.accent} />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: palette.text, fontSize: 14, fontWeight: '800' }}>
+                Share your problem
+              </Text>
+              <Text style={{ color: palette.textSecondary, fontSize: 13, lineHeight: 19 }}>
+                Write your question or problem details below and tap Send. You can also attach an image or file.
+              </Text>
             </View>
           </View>
+        ) : (
+          <View style={{ gap: 12 }}>
+            {sentBubbles.map((item) => (
+              <View key={item.id} style={styles.sentRow}>
+                <View style={[styles.sentBubble, { backgroundColor: palette.primary }]}>
+                  {item.text ? (
+                    <Text style={{ color: palette.primaryText, fontSize: 14, lineHeight: 20 }}>
+                      {item.text}
+                    </Text>
+                  ) : null}
 
+                  {item.attachments.length > 0 ? (
+                    <View style={{ gap: 6, marginTop: item.text ? 8 : 0 }}>
+                      {item.attachments.map((att) => (
+                        <View
+                          key={att.id}
+                          style={[
+                            styles.sentAttChip,
+                            { backgroundColor: 'rgba(255,255,255,0.12)' },
+                          ]}
+                        >
+                          <FileText size={13} color={BRAND_COLORS.brandSecondary} />
+                          <Text
+                            style={{ color: palette.primaryText, fontSize: 11.5, flex: 1 }}
+                            numberOfLines={1}
+                          >
+                            {att.name}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+
+                  <Text
+                    style={{
+                      color: 'rgba(255,255,255,0.72)',
+                      fontSize: 10.5,
+                      marginTop: 6,
+                      textAlign: 'right',
+                    }}
+                  >
+                    {item.timeLabel}
+                  </Text>
+                </View>
+              </View>
+            ))}
+
+            {submittedThought ? (
+              <View
+                style={[
+                  styles.statusBubble,
+                  {
+                    backgroundColor: matchedConversation
+                      ? palette.accentSoft
+                      : palette.card,
+                    borderColor: matchedConversation
+                      ? palette.accent
+                      : palette.border,
+                  },
+                ]}
+              >
+                <Clock
+                  size={16}
+                  color={matchedConversation ? palette.accent : palette.warning}
+                />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ color: palette.text, fontSize: 13, fontWeight: '800' }}>
+                    {matchedConversation
+                      ? `Connected with ${matchedConversation.consultantName || 'Specialist'}`
+                      : 'Sent! Awaiting consultant acceptance'}
+                  </Text>
+                  <Text style={{ color: palette.textSecondary, fontSize: 12, lineHeight: 17 }}>
+                    {matchedConversation
+                      ? 'Your 1-on-1 chat room is live. You can reply below or open the full chat room.'
+                      : 'Specialists can now see your request. You can view status or start another message.'}
+                  </Text>
+                  <View style={styles.statusActions}>
+                    {matchedConversation ? (
+                      <Pressable
+                        onPress={() => router.replace(`/chat/${matchedConversation.id}`)}
+                        style={[styles.statusBtn, { backgroundColor: palette.primary }]}
+                      >
+                        <Text style={{ color: palette.primaryText, fontSize: 12, fontWeight: '700' }}>
+                          Open Live Chat
+                        </Text>
+                      </Pressable>
+                    ) : (
+                      <Pressable
+                        onPress={() => router.replace(`/thought/${submittedThought.id}`)}
+                        style={[styles.statusBtn, { backgroundColor: palette.primary }]}
+                      >
+                        <Text style={{ color: palette.primaryText, fontSize: 12, fontWeight: '700' }}>
+                          View Status
+                        </Text>
+                      </Pressable>
+                    )}
+
+                    <Pressable
+                      onPress={() => {
+                        setSubmittedThought(null);
+                        setSentBubbles([]);
+                        setInputText('');
+                        setAttachments([]);
+                      }}
+                      style={[
+                        styles.statusBtn,
+                        {
+                          backgroundColor: palette.surfaceSecondary,
+                          borderColor: palette.border,
+                          borderWidth: 1,
+                        },
+                      ]}
+                    >
+                      <Text style={{ color: palette.text, fontSize: 12, fontWeight: '700' }}>
+                        New Message
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            ) : null}
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Pending Attachments Strip */}
+      {attachments.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={[
+            styles.attStrip,
+            { backgroundColor: palette.surface, borderTopColor: palette.border },
+          ]}
+          contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}
+        >
           {attachments.map((att) => (
             <View
               key={att.id}
               style={[
-                styles.attItem,
-                { backgroundColor: palette.card, borderColor: palette.border },
+                styles.attChip,
+                { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
               ]}
             >
-              <FileText size={16} color={palette.accent} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: palette.text, fontSize: 12.5, fontWeight: '700' }} numberOfLines={1}>
-                  {att.name}
-                </Text>
-                <Text style={{ color: palette.textMuted, fontSize: 10.5 }}>{att.size}</Text>
-              </View>
+              <FileText size={13} color={palette.accent} />
+              <Text style={{ color: palette.text, fontSize: 11.5, maxWidth: 150 }} numberOfLines={1}>
+                {att.name}
+              </Text>
               <Pressable
                 onPress={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
+                hitSlop={6}
               >
-                <X size={16} color={palette.danger} />
+                <X size={14} color={palette.danger} />
               </Pressable>
             </View>
           ))}
-        </View>
+        </ScrollView>
+      ) : null}
 
-        <AppButton
-          title={
+      {/* Simple Bottom Chat Composer */}
+      <View
+        style={[
+          styles.composer,
+          {
+            paddingBottom: Math.max(12, insets.bottom),
+            backgroundColor: palette.surface,
+            borderTopColor: palette.border,
+          },
+        ]}
+      >
+        <Pressable
+          onPress={handlePickImage}
+          disabled={isUploading || isSending || composerDisabled}
+          style={styles.compBtn}
+          accessibilityLabel="Attach image"
+        >
+          <ImageIcon
+            size={20}
+            color={composerDisabled ? palette.textMuted : palette.accent}
+          />
+        </Pressable>
+        <Pressable
+          onPress={handlePickDocument}
+          disabled={isUploading || isSending || composerDisabled}
+          style={styles.compBtn}
+          accessibilityLabel="Attach document"
+        >
+          <Paperclip
+            size={20}
+            color={composerDisabled ? palette.textMuted : palette.textSecondary}
+          />
+        </Pressable>
+
+        <TextInput
+          value={inputText}
+          onChangeText={setInputText}
+          editable={!composerDisabled && !isSending}
+          placeholder={
             isUploading
-              ? 'Uploading Attachment...'
-              : submitThought.isPending
-                ? 'Sending...'
-                : 'Share & Start Consultation'
+              ? 'Uploading attachment...'
+              : composerDisabled
+                ? 'Sent! Tap "New Message" above to ask another...'
+                : 'Describe your problem & details...'
           }
-          loading={submitThought.isPending || isUploading}
-          size="lg"
-          fullWidth
-          onPress={handleSubmit(onSubmit)}
-          rightIcon={<ArrowRight size={17} color={BRAND_COLORS.brandSecondary} />}
+          placeholderTextColor={palette.textMuted}
+          multiline
+          style={[
+            styles.compInput,
+            {
+              backgroundColor: palette.inputBg,
+              borderColor: palette.border,
+              color: palette.text,
+            },
+          ]}
         />
-      </ScrollView>
+
+        <Pressable
+          onPress={handleSend}
+          disabled={!canSend}
+          accessibilityLabel="Send message"
+          style={[
+            styles.sendCircle,
+            {
+              backgroundColor: canSend ? palette.primary : palette.surfaceSecondary,
+            },
+          ]}
+        >
+          {isSending || isUploading ? (
+            <ActivityIndicator size="small" color={canSend ? palette.primaryText : palette.accent} />
+          ) : (
+            <Send
+              size={18}
+              color={canSend ? palette.primaryText : palette.textMuted}
+            />
+          )}
+        </Pressable>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -402,64 +566,127 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingBottom: 12,
     borderBottomWidth: 1,
     gap: 10,
   },
-  headerTitle: { fontSize: 18, fontWeight: '900' },
-  scroll: { padding: 16, gap: 16 },
+  backBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 17, fontWeight: '900' },
   prefBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: RADII.md,
-    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
     gap: 8,
   },
-  sectionLabel: { fontSize: 12, fontWeight: '700' },
-  catGrid: {
+  chatBody: {
+    flexGrow: 1,
+    padding: 16,
+    justifyContent: 'flex-end',
+  },
+  welcomeBubble: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: 14,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    gap: 12,
+  },
+  welcomeIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sentRow: {
+    alignItems: 'flex-end',
+  },
+  sentBubble: {
+    maxWidth: '86%',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: RADII.lg,
+    borderBottomRightRadius: 4,
+  },
+  sentAttChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  statusBubble: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: 13,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    gap: 10,
+  },
+  statusActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+    marginTop: 8,
   },
-  catBtn: {
-    width: '48.5%',
-    paddingVertical: 10,
+  statusBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  attStrip: {
+    maxHeight: 52,
+    borderTopWidth: 1,
+  },
+  attChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 10,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-  },
-  urgencyRow: { gap: 8 },
-  urgencyChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-  },
-  attachHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  attachAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  attItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 11,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-  },
-  starterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
+  },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    gap: 6,
+  },
+  compBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compInput: {
+    flex: 1,
+    minHeight: 40,
+    maxHeight: 120,
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    fontSize: 14,
+  },
+  sendCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
