@@ -45,11 +45,10 @@ export default function Hero({
                     delay: 0.1 + idx * 0.07,
                     ease: LANDING_EASE,
                   }}
-                  className={`inline-block ${
-                    w.grad
+                  className={`inline-block ${w.grad
                       ? 'bg-gradient-to-r from-[#A855F7] to-[#5EEAD4] bg-clip-text text-transparent'
                       : 'text-[#F5F3FF]'
-                  }`}
+                    }`}
                 >
                   {w.text}
                 </motion.span>
