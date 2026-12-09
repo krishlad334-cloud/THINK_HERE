@@ -1621,14 +1621,12 @@ function AuthenticatedSocketManager({
         return;
       }
 
-      // If still calling/ringing before PeerConnection is created, activate camera immediately
       if (!pcRef.current || curr.status !== 'connected') {
         const currStream = localStreamRef.current || new webrtc.MediaStream();
         currStream.getVideoTracks?.().forEach((oldTrack: any) => {
           try {
             oldTrack.stop();
           } catch {
-            // Ignore
           }
           currStream.removeTrack?.(oldTrack);
         });

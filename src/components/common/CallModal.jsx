@@ -458,7 +458,6 @@ function ActiveCallWindow({
             />
           )}
 
-          {/* Local Camera Fullscreen Preview while Calling / Ringing / Connecting */}
           {showLocalFullscreen && (
             <>
               <video
@@ -474,7 +473,6 @@ function ActiveCallWindow({
             </>
           )}
 
-          {/* Avatar / Caller Overlay */}
           {!showRemoteVideo && (
             <div
               className={`relative z-10 flex flex-col items-center justify-center text-center px-6 ${
@@ -528,7 +526,6 @@ function ActiveCallWindow({
             </div>
           )}
 
-          {/* E2EE Verification Popover */}
           {showE2eeDetails && (
             <div className="absolute top-3 right-3 z-30 w-72 max-w-[calc(100%-1.5rem)] rounded-2xl bg-slate-900/95 border border-emerald-500/40 p-3.5 shadow-2xl backdrop-blur-md text-left">
               <div className="flex items-center justify-between mb-2">
@@ -625,7 +622,6 @@ function ActiveCallWindow({
             </div>
           )}
 
-          {/* Draggable Corner Self-Preview once remote side / camera-off stage takes over */}
           {isVideoCall && !isTerminalNotice && !showLocalFullscreen && (
             <div
               ref={selfPreviewRef}

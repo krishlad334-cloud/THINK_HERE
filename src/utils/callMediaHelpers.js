@@ -261,13 +261,6 @@ export function formatCallTimer(totalSeconds = 0) {
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 }
 
-/**
- * Extract the normalized DTLS certificate SHA-256 fingerprint from an SDP string.
- * Both WebRTC peers exchange their DTLS certificate fingerprints in SDP offer/answer
- * so SRTP media keys are authenticated peer-to-peer without sharing private keys.
- * @param {string|null|undefined} sdp
- * @returns {string|null}
- */
 export function extractDtlsFingerprintFromSdp(sdp) {
   if (!sdp || typeof sdp !== 'string') return null;
   const match = sdp.match(/a=fingerprint:\S+\s+([0-9a-fA-F:]+)/);
@@ -352,11 +345,6 @@ function sha256HexSync(input) {
   return H.map((word) => (word >>> 0).toString(16).padStart(8, '0').toUpperCase()).join('');
 }
 
-/**
- * Derive an identical 6-digit Safety Verification Code + 8-hex digest from
- * both endpoints' SDP DTLS fingerprints + callId (order-independent).
- * Both caller and callee compute the exact same code to verify zero MITM tampering.
- */
 export function computeCallSafetyCode(fpA, fpB, callId = '') {
   if (!fpA || !fpB) return null;
   const pair = [String(fpA).toUpperCase(), String(fpB).toUpperCase()].sort();

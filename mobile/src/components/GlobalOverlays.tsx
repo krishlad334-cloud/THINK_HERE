@@ -194,7 +194,6 @@ export function GlobalOverlays() {
         </View>
       </Modal>
 
-      {/* Incoming Call Modal */}
       <Modal visible={Boolean(incomingCall)} transparent animationType="slide">
         <View style={[styles.callBackdrop, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 24 }]}>
           <View style={styles.incomingCard}>
@@ -248,7 +247,6 @@ export function GlobalOverlays() {
         </View>
       </Modal>
 
-      {/* Minimized Floating Call Bar */}
       {activeCall && isMinimized ? (
         <View
           style={[
@@ -307,7 +305,6 @@ export function GlobalOverlays() {
         </View>
       ) : null}
 
-      {/* Fullscreen Active Call Modal */}
       <Modal
         visible={Boolean(activeCall) && !isMinimized}
         animationType="fade"
@@ -322,7 +319,6 @@ export function GlobalOverlays() {
             { paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 16) },
           ]}
         >
-          {/* Top Bar */}
           <View style={styles.callTopBar}>
             <View style={styles.callTopParticipant}>
               <View
@@ -385,7 +381,6 @@ export function GlobalOverlays() {
             </View>
           </View>
 
-          {/* Main Call Stage */}
           <View style={styles.callStage}>
             {showRemoteVideo && RTCView ? (
               <RTCView
@@ -430,7 +425,6 @@ export function GlobalOverlays() {
               </View>
             ) : null}
 
-            {/* Expandable E2EE Verification Popover */}
             {showE2eeCard ? (
               <View style={styles.e2eeVerifyCard}>
                 <View style={styles.e2eeVerifyHeader}>
@@ -466,7 +460,6 @@ export function GlobalOverlays() {
               </View>
             ) : null}
 
-            {/* Peer Muted Badge */}
             {isConnected && peerMediaState.audioEnabled === false ? (
               <View style={styles.peerMutedBanner}>
                 <MicOff size={13} color="#fda4af" />
@@ -476,7 +469,6 @@ export function GlobalOverlays() {
               </View>
             ) : null}
 
-            {/* Switch to Video Request Banner */}
             {upgradeState === 'incoming_request' ? (
               <View style={styles.upgradeBanner}>
                 <View style={{ flex: 1 }}>
@@ -509,7 +501,6 @@ export function GlobalOverlays() {
               </View>
             ) : null}
 
-            {/* Corner Local Video Preview once remote video or camera-off view is active */}
             {isVideoCall && !isTerminal && !showLocalFullscreen ? (
               <View style={styles.selfPreviewCard}>
                 {RTCView && !isVideoOff && localStreamUrl && hasLocalVideoTrack ? (
@@ -533,7 +524,6 @@ export function GlobalOverlays() {
             ) : null}
           </View>
 
-          {/* WhatsApp-Style Bottom Controls Dock */}
           <View style={styles.callControlsWrapper}>
             <View style={styles.whatsappControlsDock}>
               <Pressable

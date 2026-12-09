@@ -16,21 +16,15 @@ export const INITIAL_E2EE_STATE: E2eeCallState = {
 
 let cachedWebRtcModule: any | null | undefined;
 
-/**
- * Safely resolve `react-native-webrtc` without crashing if running on a binary
- * that does not yet have native WebRTC linked (e.g., older APK pre-rebuild).
- */
 export function getWebRtcModule(): any | null {
   if (cachedWebRtcModule !== undefined) return cachedWebRtcModule;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require('react-native-webrtc');
     if (mod && typeof mod.RTCPeerConnection === 'function' && mod.mediaDevices) {
       cachedWebRtcModule = mod;
       return mod;
     }
   } catch {
-    // Native WebRTC module unavailable in this runtime
   }
   cachedWebRtcModule = null;
   return null;
@@ -47,11 +41,9 @@ export function stopNativeMediaStream(stream: any): void {
       try {
         track.stop();
       } catch {
-        // Ignore already-stopped track errors
       }
     });
   } catch {
-    // Ignore stream teardown errors
   }
 }
 
@@ -151,9 +143,6 @@ export function classifyNativeMediaError(err: any, callType: 'audio' | 'video'):
   return msg || 'Could not access microphone or camera on this device.';
 }
 
-/**
- * Extract the normalized DTLS certificate fingerprint from an SDP string.
- */
 export function extractDtlsFingerprintFromSdp(sdp?: string | null): string | null {
   if (!sdp || typeof sdp !== 'string') return null;
   const match = sdp.match(/a=fingerprint:\S+\s+([0-9a-fA-F:]+)/);
@@ -238,10 +227,6 @@ function sha256HexSync(input: string): string {
   return H.map((word) => (word >>> 0).toString(16).padStart(8, '0').toUpperCase()).join('');
 }
 
-/**
- * Derive an identical 6-digit Safety Verification Code + 8-hex digest from both
- * endpoints' SDP DTLS fingerprints + callId (matches Web implementation).
- */
 export function computeCallSafetyCode(
   fpA?: string | null,
   fpB?: string | null,
