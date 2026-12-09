@@ -93,6 +93,16 @@ export function GlobalOverlays() {
       hasRemoteVideoTrack &&
       peerMediaState.videoEnabled !== false
   );
+  const showLocalFullscreen = Boolean(
+    RTCView &&
+      isVideoCall &&
+      !showRemoteVideo &&
+      !isTerminal &&
+      !isVideoOff &&
+      localStreamUrl &&
+      hasLocalVideoTrack &&
+      !(isConnected && peerMediaState.videoEnabled === false)
+  );
 
   const statusLabel = isTerminal
     ? activeCall?.statusText || 'Call ended'
@@ -384,8 +394,26 @@ export function GlobalOverlays() {
                 zOrder={0}
                 style={StyleSheet.absoluteFill}
               />
-            ) : (
-              <View style={styles.stageAvatarWrap}>
+            ) : showLocalFullscreen && RTCView ? (
+              <>
+                <RTCView
+                  streamURL={localStreamUrl}
+                  objectFit="cover"
+                  mirror={facingMode === 'user'}
+                  zOrder={0}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={[StyleSheet.absoluteFill, styles.localFullscreenScrim]} pointerEvents="none" />
+              </>
+            ) : null}
+
+            {!showRemoteVideo ? (
+              <View
+                style={[
+                  styles.stageAvatarWrap,
+                  showLocalFullscreen ? styles.stageAvatarFloating : null,
+                ]}
+              >
                 <View style={styles.stageAvatarRing}>
                   <UserAvatar
                     src={activeCall?.participantAvatar}
@@ -399,13 +427,8 @@ export function GlobalOverlays() {
                 {isConnected && isVideoCall && peerMediaState.videoEnabled === false ? (
                   <Text style={styles.stageSubStatus}>Camera turned off by participant</Text>
                 ) : null}
-                {!webrtcSupported ? (
-                  <Text style={styles.stageCompatHint}>
-                    Update to the latest OverThink APK build for native audio/video media.
-                  </Text>
-                ) : null}
               </View>
-            )}
+            ) : null}
 
             {/* Expandable E2EE Verification Popover */}
             {showE2eeCard ? (
@@ -486,8 +509,8 @@ export function GlobalOverlays() {
               </View>
             ) : null}
 
-            {/* Corner Local Video Preview */}
-            {isVideoCall && !isTerminal ? (
+            {/* Corner Local Video Preview once remote video or camera-off view is active */}
+            {isVideoCall && !isTerminal && !showLocalFullscreen ? (
               <View style={styles.selfPreviewCard}>
                 {RTCView && !isVideoOff && localStreamUrl && hasLocalVideoTrack ? (
                   <RTCView
@@ -510,70 +533,86 @@ export function GlobalOverlays() {
             ) : null}
           </View>
 
-          {/* Bottom Controls */}
-          <View style={styles.callControlsBar}>
-            <Pressable
-              onPress={toggleMute}
-              disabled={isTerminal}
-              style={[
-                styles.controlBtn,
-                { backgroundColor: isMuted ? '#e11d48' : 'rgba(255,255,255,0.14)' },
-              ]}
-            >
-              {isMuted ? <MicOff size={20} color="#fff" /> : <Mic size={20} color="#fff" />}
-            </Pressable>
+          {/* WhatsApp-Style Bottom Controls Dock */}
+          <View style={styles.callControlsWrapper}>
+            <View style={styles.whatsappControlsDock}>
+              <Pressable
+                onPress={toggleSpeaker}
+                disabled={isTerminal}
+                style={[
+                  styles.controlBtn,
+                  { backgroundColor: isSpeakerOn ? '#ffffff' : 'rgba(255,255,255,0.12)' },
+                ]}
+              >
+                {isSpeakerOn ? (
+                  <Volume2 size={21} color="#0f172a" />
+                ) : (
+                  <VolumeX size={21} color="#ffffff" />
+                )}
+              </Pressable>
 
-            {isVideoCall ? (
-              <>
+              {isVideoCall ? (
+                <>
+                  <Pressable
+                    onPress={toggleCamera}
+                    disabled={isTerminal}
+                    style={[
+                      styles.controlBtn,
+                      { backgroundColor: isVideoOff ? '#ffffff' : 'rgba(255,255,255,0.12)' },
+                    ]}
+                  >
+                    {isVideoOff ? (
+                      <VideoOff size={21} color="#0f172a" />
+                    ) : (
+                      <Video size={21} color="#ffffff" />
+                    )}
+                  </Pressable>
+
+                  <Pressable
+                    onPress={switchCamera}
+                    disabled={isTerminal}
+                    style={[styles.controlBtn, { backgroundColor: 'rgba(255,255,255,0.12)' }]}
+                  >
+                    <SwitchCamera size={21} color="#ffffff" />
+                  </Pressable>
+                </>
+              ) : (
                 <Pressable
-                  onPress={toggleCamera}
-                  disabled={isTerminal}
+                  onPress={requestUpgradeToVideo}
+                  disabled={isTerminal || upgradeState === 'outgoing_pending'}
                   style={[
                     styles.controlBtn,
-                    { backgroundColor: isVideoOff ? '#e11d48' : 'rgba(255,255,255,0.14)' },
+                    {
+                      backgroundColor:
+                        upgradeState === 'outgoing_pending'
+                          ? BRAND_COLORS.brandCyan
+                          : 'rgba(255,255,255,0.12)',
+                      opacity: !webrtcSupported ? 0.5 : 1,
+                    },
                   ]}
                 >
-                  {isVideoOff ? (
-                    <VideoOff size={20} color="#fff" />
-                  ) : (
-                    <Video size={20} color="#fff" />
-                  )}
+                  <Video size={21} color="#ffffff" />
                 </Pressable>
+              )}
 
-                <Pressable
-                  onPress={switchCamera}
-                  disabled={isTerminal}
-                  style={[styles.controlBtn, { backgroundColor: 'rgba(255,255,255,0.14)' }]}
-                >
-                  <SwitchCamera size={20} color="#fff" />
-                </Pressable>
-              </>
-            ) : isConnected && webrtcSupported ? (
               <Pressable
-                onPress={requestUpgradeToVideo}
-                disabled={upgradeState === 'outgoing_pending'}
-                style={[styles.controlBtn, { backgroundColor: 'rgba(8,145,178,0.28)' }]}
+                onPress={toggleMute}
+                disabled={isTerminal}
+                style={[
+                  styles.controlBtn,
+                  { backgroundColor: isMuted ? '#ffffff' : 'rgba(255,255,255,0.12)' },
+                ]}
               >
-                <Video size={20} color="#67e8f9" />
+                {isMuted ? <MicOff size={21} color="#0f172a" /> : <Mic size={21} color="#ffffff" />}
               </Pressable>
-            ) : null}
 
-            <Pressable
-              onPress={toggleSpeaker}
-              style={[
-                styles.controlBtn,
-                { backgroundColor: isSpeakerOn ? BRAND_COLORS.brandCyan : 'rgba(255,255,255,0.14)' },
-              ]}
-            >
-              {isSpeakerOn ? <Volume2 size={20} color="#fff" /> : <VolumeX size={20} color="#fff" />}
-            </Pressable>
-
-            <Pressable
-              onPress={() => endCall('hangup')}
-              style={[styles.controlBtn, { backgroundColor: '#e11d48', width: 62, height: 54, borderRadius: 27 }]}
-            >
-              <PhoneOff size={22} color="#fff" />
-            </Pressable>
+              <Pressable
+                onPress={() => endCall('hangup')}
+                style={[styles.controlBtn, { backgroundColor: '#ef4444' }]}
+              >
+                <PhoneOff size={22} color="#ffffff" />
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>
@@ -1087,16 +1126,31 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '700',
   },
-  callControlsBar: {
+  callControlsWrapper: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 8,
+    backgroundColor: 'rgba(6, 9, 20, 0.94)',
+    alignItems: 'center',
+  },
+  whatsappControlsDock: {
+    width: '100%',
+    maxWidth: 420,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 6,
-    backgroundColor: 'rgba(6, 9, 20, 0.96)',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(148, 163, 184, 0.14)',
+    justifyContent: 'space-evenly',
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderRadius: 28,
+    backgroundColor: '#1b2430',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+  },
+  localFullscreenScrim: {
+    backgroundColor: 'rgba(6, 9, 20, 0.42)',
+  },
+  stageAvatarFloating: {
+    marginTop: -64,
+    zIndex: 15,
   },
 });

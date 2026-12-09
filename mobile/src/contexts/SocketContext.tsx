@@ -1603,12 +1603,49 @@ function AuthenticatedSocketManager({
   const requestUpgradeToVideo = useCallback(async () => {
     const webrtc = getWebRtcModule();
     const curr = activeCallRef.current;
-    if (!webrtc || !curr || curr.callType === 'video' || !curr.callId || !pcRef.current) return;
+    if (!curr || curr.callType === 'video') return;
+    if (!webrtc) {
+      showToast(
+        'Update APK Required',
+        'Install the latest OverThink APK release to use live video calling.',
+        'info'
+      );
+      return;
+    }
     if (upgradeState === 'outgoing_pending') return;
 
     try {
       const { stream: camStream, track } = await requestNativeCameraTrack(webrtc, 'user');
       if (!track) {
+        stopNativeMediaStream(camStream);
+        return;
+      }
+
+      // If still calling/ringing before PeerConnection is created, activate camera immediately
+      if (!pcRef.current || curr.status !== 'connected') {
+        const currStream = localStreamRef.current || new webrtc.MediaStream();
+        currStream.getVideoTracks?.().forEach((oldTrack: any) => {
+          try {
+            oldTrack.stop();
+          } catch {
+            // Ignore
+          }
+          currStream.removeTrack?.(oldTrack);
+        });
+        currStream.addTrack(track);
+        const updatedStream = new webrtc.MediaStream(currStream.getTracks());
+        localStreamRef.current = updatedStream;
+        setLocalStream(updatedStream);
+        isVideoOffRef.current = false;
+        setIsVideoOff(false);
+        facingModeRef.current = 'user';
+        setFacingMode('user');
+        setPeerMediaState((prev) => ({ ...prev, videoEnabled: true }));
+        setActiveCallSync((prev) => (prev ? { ...prev, callType: 'video' } : prev));
+        return;
+      }
+
+      if (!curr.callId) {
         stopNativeMediaStream(camStream);
         return;
       }
@@ -1621,7 +1658,7 @@ function AuthenticatedSocketManager({
     } catch (err: any) {
       showToast('Camera Needed', classifyNativeMediaError(err, 'video'), 'error');
     }
-  }, [showToast, upgradeState]);
+  }, [setActiveCallSync, showToast, upgradeState]);
 
   const respondToVideoUpgrade = useCallback(
     async (accepted: boolean) => {

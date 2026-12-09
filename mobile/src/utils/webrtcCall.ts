@@ -1,3 +1,5 @@
+import { PermissionsAndroid, Platform } from 'react-native';
+
 export interface E2eeCallState {
   active: boolean;
   protocol: string;
@@ -53,6 +55,25 @@ export function stopNativeMediaStream(stream: any): void {
   }
 }
 
+export async function ensureAndroidCallPermissions(callType: 'audio' | 'video'): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    const perms =
+      callType === 'video'
+        ? [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO, PermissionsAndroid.PERMISSIONS.CAMERA]
+        : [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];
+    const results = await PermissionsAndroid.requestMultiple(perms);
+    const micGranted =
+      results[PermissionsAndroid.PERMISSIONS.RECORD_AUDIO] === PermissionsAndroid.RESULTS.GRANTED;
+    const camGranted =
+      callType !== 'video' ||
+      results[PermissionsAndroid.PERMISSIONS.CAMERA] === PermissionsAndroid.RESULTS.GRANTED;
+    return micGranted && camGranted;
+  } catch {
+    return true;
+  }
+}
+
 export async function requestNativeCallMedia(
   webrtc: any,
   callType: 'audio' | 'video',
@@ -60,6 +81,11 @@ export async function requestNativeCallMedia(
 ): Promise<any> {
   if (!webrtc?.mediaDevices?.getUserMedia) {
     throw new Error('Native media devices are unavailable on this build.');
+  }
+
+  const permitted = await ensureAndroidCallPermissions(callType);
+  if (!permitted) {
+    throw new Error('Permission denied for microphone or camera.');
   }
 
   const audioConstraints = {
@@ -99,6 +125,10 @@ export async function requestNativeCameraTrack(
 ): Promise<{ stream: any; track: any | null }> {
   if (!webrtc?.mediaDevices?.getUserMedia) {
     throw new Error('Camera devices are unavailable on this build.');
+  }
+  const permitted = await ensureAndroidCallPermissions('video');
+  if (!permitted) {
+    throw new Error('Camera permission denied.');
   }
   const stream = await webrtc.mediaDevices.getUserMedia({
     audio: false,

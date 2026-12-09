@@ -117,6 +117,13 @@ function ActiveCallWindow({
   );
   const showRemoteVideo =
     isVideoCall && isConnected && hasRemoteVideoTrack && peerMediaState.videoEnabled !== false;
+  const showLocalFullscreen =
+    isVideoCall &&
+    !showRemoteVideo &&
+    !isTerminalNotice &&
+    !isVideoOff &&
+    hasLocalVideoTrack &&
+    !(isConnected && peerMediaState.videoEnabled === false);
 
   // Bind remote video stream (never muted)
   useEffect(() => {
@@ -155,7 +162,7 @@ function ActiveCallWindow({
     if (localStream) {
       el.play().catch(() => {});
     }
-  }, [localStream, isMinimized, isVideoCall, isVideoOff, hasLocalVideoTrack]);
+  }, [localStream, isMinimized, isVideoCall, isVideoOff, hasLocalVideoTrack, showRemoteVideo, showLocalFullscreen]);
 
   const handleSelfPointerDown = (e) => {
     if (!stageRef.current || !selfPreviewRef.current) return;
@@ -451,9 +458,29 @@ function ActiveCallWindow({
             />
           )}
 
-          {/* Avatar Placeholder (Audio call, Ringing, Connecting, or Remote Camera Off) */}
+          {/* Local Camera Fullscreen Preview while Calling / Ringing / Connecting */}
+          {showLocalFullscreen && (
+            <>
+              <video
+                ref={localVideoRef}
+                autoPlay
+                playsInline
+                muted
+                className={`absolute inset-0 w-full h-full object-cover ${
+                  facingMode === 'user' ? 'scale-x-[-1]' : ''
+                }`}
+              />
+              <div className="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/20 to-slate-950/80 pointer-events-none" />
+            </>
+          )}
+
+          {/* Avatar / Caller Overlay */}
           {!showRemoteVideo && (
-            <div className="relative z-10 flex flex-col items-center justify-center text-center px-6">
+            <div
+              className={`relative z-10 flex flex-col items-center justify-center text-center px-6 ${
+                showLocalFullscreen ? '-translate-y-12' : ''
+              }`}
+            >
               <div className="relative mb-5">
                 {!isTerminalNotice && (
                   <>
@@ -598,8 +625,8 @@ function ActiveCallWindow({
             </div>
           )}
 
-          {/* Draggable Corner Self-Preview for Video Calls */}
-          {isVideoCall && !isTerminalNotice && (
+          {/* Draggable Corner Self-Preview once remote side / camera-off stage takes over */}
+          {isVideoCall && !isTerminalNotice && !showLocalFullscreen && (
             <div
               ref={selfPreviewRef}
               onPointerDown={handleSelfPointerDown}
@@ -692,19 +719,17 @@ function ActiveCallWindow({
                 </button>
               </>
             ) : (
-              isConnected && (
-                <button
-                  type="button"
-                  onClick={requestUpgradeToVideo}
-                  disabled={upgradeState === 'outgoing_pending'}
-                  className="px-4 py-3 rounded-full bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold text-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                  title="Switch to Video Call"
-                  aria-label="Switch to Video Call"
-                >
-                  <Video className="w-4 h-4" />
-                  <span>Video</span>
-                </button>
-              )
+              <button
+                type="button"
+                onClick={requestUpgradeToVideo}
+                disabled={isTerminalNotice || upgradeState === 'outgoing_pending'}
+                className="p-3.5 sm:px-4 sm:py-3.5 rounded-full bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold text-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40"
+                title="Switch to Video Call"
+                aria-label="Switch to Video Call"
+              >
+                <Video className="w-5 h-5" />
+                <span className="hidden sm:inline">Video</span>
+              </button>
             )}
 
             <button
