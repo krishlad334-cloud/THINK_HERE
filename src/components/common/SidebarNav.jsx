@@ -25,14 +25,14 @@ export default function SidebarNav({
       id: 'my_thoughts',
       label: 'All My Thoughts',
       icon: CheckCircle2,
-      iconClass: 'text-[#020617]',
+      iconClass: 'text-[#0891b2]',
       badge: myRecentThoughts.length,
     },
     {
       id: 'messages',
       label: 'Consultation Chat & Call',
       icon: MessageSquare,
-      iconClass: 'text-[#020617]',
+      iconClass: 'text-[#0891b2]',
     },
     {
       id: 'saved_solutions',
@@ -45,13 +45,13 @@ export default function SidebarNav({
       id: 'jobs',
       label: 'Job & Career Hub',
       icon: Briefcase,
-      iconClass: 'text-[#020617]',
+      iconClass: 'text-[#0891b2]',
     },
     {
       id: 'find_consultants',
       label: 'Find Consultants',
       icon: Users,
-      iconClass: 'text-[#020617]',
+      iconClass: 'text-[#0891b2]',
     },
   ];
 
@@ -60,26 +60,26 @@ export default function SidebarNav({
       id: 'my_consultations',
       label: 'My Consultations',
       icon: FolderKanban,
-      iconClass: 'text-[#020617]',
+      iconClass: 'text-[#0891b2]',
       badge: consultationsCount,
     },
     {
       id: 'messages',
       label: 'Chat & Call Room',
       icon: MessageSquare,
-      iconClass: 'text-[#020617]',
+      iconClass: 'text-[#0891b2]',
     },
     {
       id: 'profile',
       label: 'Profile & Portfolio',
       icon: Users,
-      iconClass: 'text-[#020617]',
+      iconClass: 'text-[#0891b2]',
     },
     {
       id: 'analytics',
       label: 'Earnings & Analytics',
       icon: BarChart3,
-      iconClass: 'text-[#020617]',
+      iconClass: 'text-[#0891b2]',
     },
   ];
 
