@@ -149,7 +149,7 @@ jobs:
 
           set -o pipefail
           eas update \
-            --platform android \
+            --platform all \
             --channel "${TARGET_CHANNEL}" \
             --environment "${TARGET_CHANNEL}" \
             --message "${UPDATE_MSG}" \
