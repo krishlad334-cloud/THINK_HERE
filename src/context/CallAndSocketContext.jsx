@@ -1048,14 +1048,12 @@ function AuthenticatedCallAndSocketManager({
         return;
       }
 
-      // If still ringing/calling before RTCPeerConnection is created, enable camera immediately
       if (!pcRef.current || curr.status !== 'connected') {
         const currStream = localStreamRef.current || new MediaStream();
         currStream.getVideoTracks().forEach((oldTrack) => {
           try {
             oldTrack.stop();
           } catch {
-            // Ignore stop error
           }
           currStream.removeTrack(oldTrack);
         });
