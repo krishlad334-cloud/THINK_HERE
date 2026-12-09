@@ -2,19 +2,12 @@ import { useRouter } from 'expo-router';
 import {
   ArrowRight,
   CheckCircle2,
-  Cpu,
   FileSearch,
   Lightbulb,
   Lock,
   MessageSquare,
-  Palette,
   Plus,
   Search,
-  Send,
-  Sparkles,
-  Target,
-  TrendingUp,
-  Briefcase,
   X,
 } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
@@ -34,13 +27,12 @@ import { EmptyState } from '@/components/EmptyState';
 import { QueryStateCard } from '@/components/QueryStateCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
-import { THOUGHT_CATEGORIES, TOPIC_SUGGESTIONS } from '@/constants/config';
+import { THOUGHT_CATEGORIES } from '@/constants/config';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import {
   useAcceptThoughtMutation,
   useConversationsQuery,
-  useSubmitThoughtMutation,
   useThoughtsQuery,
 } from '@/hooks/useWorkspaceData';
 import { BRAND_COLORS, RADII } from '@/theme/tokens';
@@ -48,15 +40,6 @@ import { Thought } from '@/types';
 import { formatDate, timeAgo } from '@/utils/formatters';
 import { doesCategoryMatchFilter } from '@/utils/normalizers';
 import { isClientThought, isConsultantThought } from '@/utils/thoughtFilters';
-
-const TOPIC_ICON_MAP: Record<string, any> = {
-  Briefcase,
-  Lightbulb,
-  TrendingUp,
-  Cpu,
-  Palette,
-  Target,
-};
 
 const CONSULTANT_STATUS_TABS = [
   'Pending',
@@ -79,41 +62,16 @@ export default function HomeOrFeedTab() {
 function ClientHomeDashboard() {
   const router = useRouter();
   const { palette } = useTheme();
-  const { user, setPendingDraftThought } = useAuth();
+  const { user } = useAuth();
   const { data: thoughts = [], isLoading, isError, error, isRefetching, refetch } = useThoughtsQuery();
   const { data: conversations = [] } = useConversationsQuery();
-  const submitThought = useSubmitThoughtMutation();
-
-  const [quickPrompt, setQuickPrompt] = useState('');
 
   const myThoughts = useMemo(
     () => thoughts.filter((t) => isClientThought(t, user)),
     [thoughts, user]
   );
 
-  const solutionsReadyCount = myThoughts.filter(
-    (t) =>
-      t.status === 'answered' ||
-      t.status === 'resolved' ||
-      t.status === 'ai_fallback' ||
-      (t.solutions && t.solutions.length > 0)
-  ).length;
-  const savedCount = myThoughts.filter((t) => t.isSaved).length;
   const firstName = (user?.name || 'there').split(' ')[0];
-
-  const handleQuickSubmit = async () => {
-    const trimmed = quickPrompt.trim();
-    if (!trimmed || submitThought.isPending) return;
-    const created = await submitThought.mutateAsync({
-      title: trimmed.slice(0, 120),
-      description: trimmed,
-      category: null,
-    });
-    if (created) {
-      setQuickPrompt('');
-      router.push(`/thought/${created.id}`);
-    }
-  };
 
   const openChatOrDetail = (thought: Thought) => {
     const conv = conversations.find((c) => c.thinkId === thought.id);
@@ -133,161 +91,30 @@ function ClientHomeDashboard() {
         refreshControl={
           <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
         }
-        keyboardShouldPersistTaps="handled"
       >
-        {/* Hero Greeting Card */}
         <View
           style={[
             styles.heroCard,
             { backgroundColor: palette.card, borderColor: palette.border },
           ]}
         >
-          <View style={[styles.heroPill, { backgroundColor: palette.accentSoft }]}>
-            <Sparkles size={13} color={palette.accentText} />
-            <Text style={[styles.heroPillText, { color: palette.accentText }]}>
-              24-Hour Human & AI Guarantee
-            </Text>
-          </View>
-
           <Text style={[styles.heroTitle, { color: palette.text }]}>
             What&apos;s on your mind today, {firstName}?
           </Text>
           <Text style={[styles.heroSub, { color: palette.textMuted }]}>
-            Share a question, career dilemma, or business challenge. Get matched with a verified specialist.
+            Tap the + button below to share a thought, attach files, and start a consultation.
           </Text>
-
-          {/* Quick Thought Input */}
-          <View
-            style={[
-              styles.quickBox,
-              { backgroundColor: palette.inputBg, borderColor: palette.border },
-            ]}
-          >
-            <TextInput
-              value={quickPrompt}
-              onChangeText={setQuickPrompt}
-              placeholder="Describe your thought or pick a starter below..."
-              placeholderTextColor={palette.textMuted}
-              multiline
-              style={[styles.quickInput, { color: palette.text }]}
-            />
-            <View style={styles.quickActions}>
-              <Pressable
-                onPress={() => {
-                  if (quickPrompt.trim()) setPendingDraftThought(quickPrompt.trim());
-                  router.push('/thought/new');
-                }}
-                style={[styles.detailedBtn, { borderColor: palette.border }]}
-              >
-                <Plus size={14} color={palette.accent} />
-                <Text style={{ color: palette.textSecondary, fontSize: 11.5, fontWeight: '700' }}>
-                  Add Details / Files
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={handleQuickSubmit}
-                disabled={!quickPrompt.trim() || submitThought.isPending}
-                style={[
-                  styles.sendBtn,
-                  {
-                    backgroundColor: quickPrompt.trim() ? palette.primary : palette.surfaceSecondary,
-                  },
-                ]}
-              >
-                <Send
-                  size={15}
-                  color={quickPrompt.trim() ? BRAND_COLORS.brandSecondary : palette.textMuted}
-                />
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: '800',
-                    color: quickPrompt.trim() ? '#ffffff' : palette.textMuted,
-                  }}
-                >
-                  {submitThought.isPending ? 'Sending...' : 'Submit'}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
         </View>
 
-        {/* Stats Row */}
-        <View style={styles.statsRow}>
-          <Pressable
-            onPress={() => router.push('/(tabs)/thoughts')}
-            style={[styles.statCard, { backgroundColor: palette.card, borderColor: palette.border }]}
-          >
-            <Text style={[styles.statVal, { color: palette.text }]}>{myThoughts.length}</Text>
-            <Text style={[styles.statLabel, { color: palette.textMuted }]}>My Thoughts</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/(tabs)/messages')}
-            style={[styles.statCard, { backgroundColor: palette.card, borderColor: palette.border }]}
-          >
-            <Text style={[styles.statVal, { color: palette.accent }]}>{solutionsReadyCount}</Text>
-            <Text style={[styles.statLabel, { color: palette.textMuted }]}>Solutions</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/saved-solutions')}
-            style={[styles.statCard, { backgroundColor: palette.card, borderColor: palette.border }]}
-          >
-            <Text style={[styles.statVal, { color: BRAND_COLORS.accentYellow }]}>{savedCount}</Text>
-            <Text style={[styles.statLabel, { color: palette.textMuted }]}>Saved</Text>
-          </Pressable>
-        </View>
-
-        {/* Topic Starters */}
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: palette.text }]}>Topic Starters</Text>
-          <Pressable onPress={() => router.push('/thought/new')}>
-            <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>
-              Full Form →
-            </Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.startersGrid}>
-          {TOPIC_SUGGESTIONS.slice(0, 4).map((item) => {
-            const Icon = TOPIC_ICON_MAP[item.icon] || Lightbulb;
-            const selected = quickPrompt.trim() === item.prompt.trim();
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => setQuickPrompt(item.prompt)}
-                style={[
-                  styles.starterCard,
-                  {
-                    backgroundColor: selected ? palette.accentSoft : palette.card,
-                    borderColor: selected ? palette.accent : palette.border,
-                  },
-                ]}
-              >
-                <View style={styles.starterTop}>
-                  <View style={[styles.starterIcon, { backgroundColor: palette.surfaceSecondary }]}>
-                    <Icon size={16} color={palette.accent} />
-                  </View>
-                  <Text style={[styles.starterTitle, { color: palette.text }]} numberOfLines={2}>
-                    {item.label}
-                  </Text>
-                </View>
-                <Text style={[styles.starterPrompt, { color: palette.textMuted }]} numberOfLines={2}>
-                  &ldquo;{item.prompt}&rdquo;
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* Recent Thoughts */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: palette.text }]}>Recent Activity</Text>
-          <Pressable onPress={() => router.push('/(tabs)/thoughts')}>
-            <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>
-              View All
-            </Text>
-          </Pressable>
+          {myThoughts.length > 0 ? (
+            <Pressable onPress={() => router.push('/(tabs)/thoughts')}>
+              <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>
+                View All
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
 
         {isLoading && thoughts.length === 0 ? (
@@ -302,14 +129,12 @@ function ClientHomeDashboard() {
         ) : myThoughts.length === 0 ? (
           <EmptyState
             icon={<Lightbulb size={24} color={palette.accent} />}
-            title="No thoughts submitted yet"
-            description="Submit your first OverThink above or open the detailed form to attach files."
-            actionLabel="Submit First Thought"
-            onAction={() => router.push('/thought/new')}
+            title="No thoughts yet"
+            description="Tap the + button in the bottom-right corner to share your first thought or question."
           />
         ) : (
           <View style={{ gap: 10 }}>
-            {myThoughts.slice(0, 4).map((thought) => (
+            {myThoughts.slice(0, 6).map((thought) => (
               <Pressable
                 key={thought.id}
                 onPress={() => openChatOrDetail(thought)}
@@ -343,6 +168,15 @@ function ClientHomeDashboard() {
           </View>
         )}
       </ScrollView>
+
+      <Pressable
+        onPress={() => router.push('/thought/new')}
+        accessibilityRole="button"
+        accessibilityLabel="New Thought and Chat"
+        style={[styles.homeFab, { backgroundColor: palette.primary }]}
+      >
+        <Plus size={26} color={BRAND_COLORS.brandSecondary} />
+      </Pressable>
     </View>
   );
 }
@@ -686,7 +520,21 @@ const styles = StyleSheet.create({
   clientScroll: {
     padding: 16,
     gap: 16,
-    paddingBottom: 28,
+    paddingBottom: 96,
+  },
+  homeFab: {
+    position: 'absolute',
+    right: 18,
+    bottom: 18,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 6,
   },
   heroCard: {
     borderRadius: RADII.xxl,

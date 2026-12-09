@@ -9,7 +9,9 @@ import ThoughtDetailModal from './components/client/ThoughtDetailModal';
 import CallModal from './components/common/CallModal';
 import IncomingCallModal from './components/common/IncomingCallModal';
 import MediaPermissionModal from './components/common/MediaPermissionModal';
+import WorkspacePermissionsModal from './components/common/WorkspacePermissionsModal';
 import ContactViolationAlert from './components/common/ContactViolationAlert';
+import { hasPromptedWebPermissions } from './utils/browserPermissions';
 import ToastContainer from './components/common/ToastContainer';
 import AuthPage from './components/auth/AuthPage';
 import LinkValidationBlocked from './components/auth/LinkValidationBlocked';
@@ -133,6 +135,7 @@ function AppContent() {
   );
   const [authInitialMode, setAuthInitialMode] = useState(() => initialLocation.authMode || 'login');
   const [hasSeenLanding, setHasSeenLanding] = useState(false);
+  const [showPermissionsModal, setShowPermissionsModal] = useState(false);
 
   const isAuthenticatedRef = useRef(isAuthenticated);
   useEffect(() => {
@@ -238,6 +241,9 @@ function AppContent() {
     }
 
     navigateView(targetView, undefined, { syncHistory: false });
+    if (!hasPromptedWebPermissions()) {
+      setShowPermissionsModal(true);
+    }
   };
 
   const handleBlockedGoToLogin = () => {
@@ -516,6 +522,10 @@ function AppContent() {
           <IncomingCallModal />
           <CallModal />
           <MediaPermissionModal />
+          <WorkspacePermissionsModal
+            isOpen={showPermissionsModal}
+            onClose={() => setShowPermissionsModal(false)}
+          />
         </>
       )}
 

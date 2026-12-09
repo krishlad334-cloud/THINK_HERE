@@ -15,6 +15,7 @@ import {
 import { queryClient } from '@/services/queryClient';
 import { clearStoredSession, readStoredSession } from '@/services/sessionStorage';
 import { User, UserRole } from '@/types';
+import { requestAppPermissionsOnce } from '@/utils/permissions';
 import { useToast } from './ToastContext';
 
 interface AuthContextValue {
@@ -117,6 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (cancelled) return;
           if (restoredUser) {
             setUser(restoredUser);
+            requestAppPermissionsOnce().catch(() => {});
           } else if (authError) {
             await clearStoredSession(true);
             showToast(
@@ -150,6 +152,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (res.success && res.user) {
         setUser(res.user);
         showToast('Welcome Back', `Signed in successfully as ${res.user.name}.`, 'success');
+        requestAppPermissionsOnce(true).catch(() => {});
       }
       return res;
     },
@@ -162,6 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (res.success && res.user) {
         setUser(res.user);
         showToast('Account Created!', `Welcome to OverThink, ${res.user.name}!`, 'success');
+        requestAppPermissionsOnce(true).catch(() => {});
       }
       return res;
     },
@@ -177,6 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         'Signed in directly to Consultant Workspace (exam skipped for demo).',
         'success'
       );
+      requestAppPermissionsOnce(true).catch(() => {});
     }
     return res;
   }, [showToast]);

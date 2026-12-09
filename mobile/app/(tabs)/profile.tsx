@@ -219,8 +219,10 @@ export default function ProfileTab() {
               <Text style={[styles.statLbl, { color: palette.textMuted }]}>Solutions</Text>
             </View>
             <View style={styles.statCol}>
-              <Text style={[styles.statVal, { color: palette.text }]}>24h</Text>
-              <Text style={[styles.statLbl, { color: palette.textMuted }]}>SLA</Text>
+              <Text style={[styles.statVal, { color: palette.text }]}>
+                {userThoughts.filter((t) => t.status === 'pending' || t.status === 'accepted' || t.status === 'in_progress').length}
+              </Text>
+              <Text style={[styles.statLbl, { color: palette.textMuted }]}>Active</Text>
             </View>
           </View>
         </View>

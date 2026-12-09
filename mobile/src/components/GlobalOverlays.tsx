@@ -26,7 +26,7 @@ import { UserAvatar } from './UserAvatar';
 export function GlobalOverlays() {
   const insets = useSafeAreaInsets();
   const { palette } = useTheme();
-  const { toast, wakeupMessage, privacyAlert, closeToast, setPrivacyAlert } = useToast();
+  const { toast, privacyAlert, closeToast, setPrivacyAlert } = useToast();
   const {
     incomingCall,
     activeCall,
@@ -57,12 +57,6 @@ export function GlobalOverlays() {
 
   return (
     <>
-      {wakeupMessage ? (
-        <View style={[styles.wakeupBanner, { top: insets.top + 8 }]}>
-          <Text style={styles.wakeupText}>{wakeupMessage}</Text>
-        </View>
-      ) : null}
-
       {toast ? (
         <Animated.View
           entering={FadeInUp.duration(220)}
@@ -70,7 +64,7 @@ export function GlobalOverlays() {
           style={[
             styles.toastCard,
             {
-              top: insets.top + (wakeupMessage ? 52 : 10),
+              top: insets.top + 10,
               backgroundColor: toastStyle.bg,
               borderColor: toastStyle.border,
             },
@@ -224,25 +218,6 @@ export function GlobalOverlays() {
 }
 
 const styles = StyleSheet.create({
-  wakeupBanner: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    zIndex: 9998,
-    backgroundColor: 'rgba(15, 23, 42, 0.95)',
-    borderColor: 'rgba(250, 204, 21, 0.5)',
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 999,
-    alignItems: 'center',
-  },
-  wakeupText: {
-    color: '#fde68a',
-    fontSize: 12,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
   toastCard: {
     position: 'absolute',
     left: 14,

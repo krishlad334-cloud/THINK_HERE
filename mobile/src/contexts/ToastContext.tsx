@@ -1,5 +1,4 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { registerWakeupListener } from '@/services/apiClient';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -17,7 +16,6 @@ export interface PrivacyAlertItem {
 
 interface ToastContextValue {
   toast: ToastItem | null;
-  wakeupMessage: string | null;
   privacyAlert: PrivacyAlertItem | null;
   showToast: (title: string, message: string, type?: ToastType) => void;
   closeToast: () => void;
@@ -26,7 +24,6 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue>({
   toast: null,
-  wakeupMessage: null,
   privacyAlert: null,
   showToast: () => {},
   closeToast: () => {},
@@ -35,7 +32,6 @@ const ToastContext = createContext<ToastContextValue>({
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<ToastItem | null>(null);
-  const [wakeupMessage, setWakeupMessage] = useState<string | null>(null);
   const [privacyAlert, setPrivacyAlert] = useState<PrivacyAlertItem | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -67,9 +63,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    registerWakeupListener((msg) => setWakeupMessage(msg));
     return () => {
-      registerWakeupListener(null);
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, []);
@@ -78,7 +72,6 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider
       value={{
         toast,
-        wakeupMessage,
         privacyAlert,
         showToast,
         closeToast,
