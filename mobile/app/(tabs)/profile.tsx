@@ -197,15 +197,13 @@ export default function ProfileTab() {
                 {isConsultant && isVerified ? <VerifiedBadge size="sm" /> : null}
               </View>
               <Text style={{ color: palette.textMuted, fontSize: 12.5 }}>{user.email}</Text>
-              <View style={[styles.roleTag, { backgroundColor: palette.accentSoft }]}>
-                <Text style={{ color: palette.accentText, fontSize: 11, fontWeight: '800' }}>
-                  {isConsultant
-                    ? isVerified
-                      ? 'Verified Consultant'
-                      : 'Verification Pending'
-                    : 'Client Account'}
-                </Text>
-              </View>
+              <Text style={{ color: palette.accentText, fontSize: 12, fontWeight: '700', marginTop: 2 }}>
+                {isConsultant
+                  ? isVerified
+                    ? 'Verified Consultant'
+                    : 'Verification Pending'
+                  : 'Client Account'}
+              </Text>
             </View>
           </View>
 
@@ -227,16 +225,26 @@ export default function ProfileTab() {
           </View>
         </View>
 
-        {/* Quick Navigation Links */}
+        {/* Quick Navigation & Tools */}
         <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border, padding: 8 }]}>
-          <Pressable
-            onPress={() => router.push('/notifications')}
-            style={styles.menuRow}
-          >
-            <Bell size={18} color={palette.accent} />
-            <Text style={[styles.menuLabel, { color: palette.text }]}>Notifications</Text>
-            <ChevronRight size={17} color={palette.textMuted} />
-          </Pressable>
+          <View style={styles.menuRow}>
+            {isDark ? (
+              <Sun size={18} color={BRAND_COLORS.accentYellow} />
+            ) : (
+              <Moon size={18} color={palette.accent} />
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.menuLabel, { color: palette.text }]}>Dark Mode</Text>
+              <Text style={{ color: palette.textMuted, fontSize: 11 }}>
+                {isDark ? 'Dark theme enabled' : 'Light theme enabled'}
+              </Text>
+            </View>
+            <Switch
+              value={isDark}
+              onValueChange={toggleTheme}
+              trackColor={{ false: palette.border, true: palette.accent }}
+            />
+          </View>
 
           <Pressable
             onPress={() => router.push('/calls')}
@@ -244,6 +252,15 @@ export default function ProfileTab() {
           >
             <PhoneCall size={18} color={palette.accent} />
             <Text style={[styles.menuLabel, { color: palette.text }]}>Call History &amp; Logs</Text>
+            <ChevronRight size={17} color={palette.textMuted} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/notifications')}
+            style={[styles.menuRow, { borderTopWidth: 1, borderTopColor: palette.borderSubtle }]}
+          >
+            <Bell size={18} color={palette.accent} />
+            <Text style={[styles.menuLabel, { color: palette.text }]}>Notifications</Text>
             <ChevronRight size={17} color={palette.textMuted} />
           </Pressable>
 
@@ -357,39 +374,16 @@ export default function ProfileTab() {
           />
         </View>
 
-        {/* Appearance & Privacy Safeguards */}
+        {/* Privacy Safeguards */}
         <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
           <View style={styles.privacyHead}>
             <Shield size={18} color={palette.accent} />
             <Text style={[styles.sectionTitle, { color: palette.text }]}>
-              Appearance &amp; Privacy Safeguards
+              Privacy &amp; Notification Settings
             </Text>
           </View>
 
           <View style={styles.switchRow}>
-            <View style={{ flex: 1, paddingRight: 10 }}>
-              <View style={styles.switchTitleRow}>
-                {isDark ? (
-                  <Moon size={15} color={BRAND_COLORS.brandSecondary} />
-                ) : (
-                  <Sun size={15} color="#f59e0b" />
-                )}
-                <Text style={[styles.switchLabel, { color: palette.text }]}>
-                  Cosmic Dark Mode
-                </Text>
-              </View>
-              <Text style={{ color: palette.textMuted, fontSize: 11.5, marginTop: 2 }}>
-                Match the OverThink landing theme across all mobile screens.
-              </Text>
-            </View>
-            <Switch
-              value={isDark}
-              onValueChange={toggleTheme}
-              trackColor={{ false: palette.border, true: palette.accent }}
-            />
-          </View>
-
-          <View style={[styles.switchRow, { borderTopWidth: 1, borderTopColor: palette.borderSubtle, paddingTop: 10 }]}>
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={[styles.switchLabel, { color: palette.text }]}>In-Platform Masking</Text>
               <Text style={{ color: palette.textMuted, fontSize: 11.5, marginTop: 2 }}>
@@ -516,13 +510,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   userName: { fontSize: 18, fontWeight: '900' },
-  roleTag: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-    marginTop: 4,
-  },
   statsBar: {
     flexDirection: 'row',
     paddingTop: 12,
@@ -556,11 +543,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  switchTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
   },
   switchLabel: {
     fontSize: 13.5,

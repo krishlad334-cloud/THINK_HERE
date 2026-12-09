@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { MessageSquare, Search, X } from 'lucide-react-native';
+import { MessageSquare, PhoneCall, Search, X } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import {
   FlatList,
@@ -92,15 +92,27 @@ export default function MessagesTab() {
         </View>
 
         <View style={styles.liveRow}>
-          <View
-            style={[
-              styles.socketDot,
-              { backgroundColor: isSocketConnected ? '#10b981' : '#f59e0b' },
-            ]}
-          />
-          <Text style={{ color: palette.textMuted, fontSize: 11, fontWeight: '600' }}>
-            {isSocketConnected ? 'Real-time sync connected' : 'Connecting real-time sync...'}
-          </Text>
+          <View style={styles.liveLeft}>
+            <View
+              style={[
+                styles.socketDot,
+                { backgroundColor: isSocketConnected ? '#10b981' : '#f59e0b' },
+              ]}
+            />
+            <Text style={{ color: palette.textMuted, fontSize: 11, fontWeight: '600' }}>
+              {isSocketConnected ? 'Real-time sync connected' : 'Connecting real-time sync...'}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => router.push('/calls')}
+            style={styles.callLogsLink}
+            hitSlop={6}
+          >
+            <PhoneCall size={13} color={palette.accent} />
+            <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
+              Call History
+            </Text>
+          </Pressable>
         </View>
       </View>
 
@@ -249,8 +261,19 @@ const styles = StyleSheet.create({
   liveRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 6,
     paddingHorizontal: 2,
+  },
+  liveLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  callLogsLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   socketDot: {
     width: 7,

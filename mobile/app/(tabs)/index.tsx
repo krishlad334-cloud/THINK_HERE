@@ -144,11 +144,9 @@ function ClientHomeDashboard() {
                 ]}
               >
                 <View style={styles.recentTop}>
-                  <View style={[styles.catChip, { backgroundColor: palette.accentSoft }]}>
-                    <Text style={{ color: palette.accentText, fontSize: 10.5, fontWeight: '700' }}>
-                      {thought.category}
-                    </Text>
-                  </View>
+                  <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
+                    {timeAgo(thought.createdAt)}
+                  </Text>
                   <StatusBadge status={thought.status} pendingLabel="Pending Review" />
                 </View>
                 <Text style={[styles.recentTitle, { color: palette.text }]} numberOfLines={2}>
@@ -158,8 +156,7 @@ function ClientHomeDashboard() {
                   <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
                     {thought.assignedConsultantName
                       ? `Consultant: ${thought.assignedConsultantName}`
-                      : 'Awaiting consultant acceptance'}{' '}
-                    • {timeAgo(thought.createdAt)}
+                      : 'Awaiting consultant acceptance'}
                   </Text>
                   <ArrowRight size={15} color={palette.accent} />
                 </View>
@@ -434,18 +431,9 @@ function ConsultantFeedView() {
               ]}
             >
               <View style={styles.feedCardTop}>
-                <View style={styles.chipGroup}>
-                  <View style={[styles.idChip, { backgroundColor: palette.surfaceSecondary }]}>
-                    <Text style={{ color: palette.textSecondary, fontSize: 10.5, fontWeight: '800' }}>
-                      #{item.id.slice(-6)}
-                    </Text>
-                  </View>
-                  <View style={[styles.catChip, { backgroundColor: palette.accentSoft }]}>
-                    <Text style={{ color: palette.accentText, fontSize: 10.5, fontWeight: '700' }}>
-                      {item.category}
-                    </Text>
-                  </View>
-                </View>
+                <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '700' }}>
+                  #{item.id.slice(-6)} • {item.category}
+                </Text>
                 <StatusBadge status={item.status} pendingLabel="Available" />
               </View>
 
@@ -656,16 +644,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  catChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  idChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
   recentTitle: { fontSize: 14.5, fontWeight: '800', lineHeight: 20 },
   recentBottom: {
     flexDirection: 'row',
@@ -710,7 +688,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  chipGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   feedTitle: { fontSize: 15.5, fontWeight: '800', lineHeight: 21, marginBottom: 4 },
   feedDesc: { fontSize: 13, lineHeight: 19 },
   clientMetaRow: {

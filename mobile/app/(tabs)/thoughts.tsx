@@ -223,14 +223,9 @@ function MyThoughtsView() {
             ]}
           >
             <View style={styles.cardTop}>
-              <View style={styles.chipGroup}>
-                <View style={[styles.catChip, { backgroundColor: palette.accentSoft }]}>
-                  <Text style={{ color: palette.accentText, fontSize: 10.5, fontWeight: '700' }}>
-                    {item.category}
-                  </Text>
-                </View>
-                <Text style={{ color: palette.textMuted, fontSize: 11 }}>{timeAgo(item.createdAt)}</Text>
-              </View>
+              <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
+                {item.category} • {timeAgo(item.createdAt)}
+              </Text>
               <StatusBadge status={item.status} pendingLabel="Pending Review" />
             </View>
 
@@ -356,11 +351,9 @@ function MyConsultationsView() {
             ]}
           >
             <View style={styles.cardTop}>
-              <View style={[styles.catChip, { backgroundColor: palette.accentSoft }]}>
-                <Text style={{ color: palette.accentText, fontSize: 10.5, fontWeight: '700' }}>
-                  {item.category}
-                </Text>
-              </View>
+              <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
+                {item.category}
+              </Text>
               <StatusBadge status={item.status} />
             </View>
 
@@ -455,12 +448,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-  },
-  chipGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  catChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
   },
   cardTitle: { fontSize: 15.5, fontWeight: '800', lineHeight: 21, marginBottom: 3 },
   cardDesc: { fontSize: 13, lineHeight: 19 },

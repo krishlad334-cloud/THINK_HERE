@@ -1,19 +1,18 @@
 import { useRouter } from 'expo-router';
-import { Bell, Moon, PhoneCall, Sun } from 'lucide-react-native';
+import { Bell } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useNotificationsQuery } from '@/hooks/useWorkspaceData';
-import { BRAND_COLORS } from '@/theme/tokens';
 import { OverThinkLogo } from './OverThinkLogo';
 import { UserAvatar } from './UserAvatar';
 
 export function AppHeader({ title }: { title?: string }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { palette, isDark, toggleTheme } = useTheme();
+  const { palette } = useTheme();
   const { user, role } = useAuth();
   const { data: notifications = [] } = useNotificationsQuery();
 
@@ -42,33 +41,19 @@ export function AppHeader({ title }: { title?: string }) {
 
       <View style={styles.actions}>
         <Pressable
-          onPress={toggleTheme}
-          style={[styles.iconBtn, { backgroundColor: palette.surfaceSecondary }]}
-          hitSlop={6}
-        >
-          {isDark ? (
-            <Sun size={18} color={BRAND_COLORS.accentYellow} />
-          ) : (
-            <Moon size={18} color={palette.textSecondary} />
-          )}
-        </Pressable>
-
-        <Pressable
-          onPress={() => router.push('/calls')}
-          style={[styles.iconBtn, { backgroundColor: palette.surfaceSecondary }]}
-          hitSlop={6}
-        >
-          <PhoneCall size={18} color={palette.textSecondary} />
-        </Pressable>
-
-        <Pressable
           onPress={() => router.push('/notifications')}
           style={[styles.iconBtn, { backgroundColor: palette.surfaceSecondary }]}
           hitSlop={6}
+          accessibilityLabel="Notifications"
         >
           <Bell size={18} color={palette.textSecondary} />
           {unreadCount > 0 ? (
-            <View style={[styles.badge, { backgroundColor: palette.accent }]}>
+            <View
+              style={[
+                styles.badge,
+                { backgroundColor: palette.accent, borderColor: palette.surface },
+              ]}
+            >
               <Text style={styles.badgeText}>
                 {unreadCount > 99 ? '99+' : unreadCount}
               </Text>
@@ -133,7 +118,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: '#ffffff',
   },
   badgeText: {
     color: '#ffffff',
