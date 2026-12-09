@@ -95,9 +95,17 @@ export function ChatRoomModals({
         <Pressable style={styles.modalBackdrop} onPress={onCloseSelected}>
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            style={[styles.actionSheet, { backgroundColor: palette.card, borderColor: palette.border }]}
+            style={[
+              styles.compactPopup,
+              { backgroundColor: palette.card, borderColor: palette.border },
+            ]}
           >
-            <View style={styles.emojiBar}>
+            <View
+              style={[
+                styles.emojiBar,
+                { backgroundColor: palette.surfaceSecondary, borderColor: palette.borderSubtle },
+              ]}
+            >
               {QUICK_REACTIONS.map((emoji) => (
                 <Pressable
                   key={emoji}
@@ -107,7 +115,7 @@ export function ChatRoomModals({
                   }}
                   style={styles.emojiBtn}
                 >
-                  <Text style={{ fontSize: 22 }}>{emoji}</Text>
+                  <Text style={{ fontSize: 18 }}>{emoji}</Text>
                 </Pressable>
               ))}
             </View>
@@ -117,10 +125,10 @@ export function ChatRoomModals({
                 if (selectedMsg) onReply(selectedMsg);
                 onCloseSelected();
               }}
-              style={styles.sheetRow}
+              style={styles.popupRow}
             >
-              <Reply size={18} color={palette.text} />
-              <Text style={[styles.sheetLabel, { color: palette.text }]}>Reply</Text>
+              <Reply size={15} color={palette.textSecondary} />
+              <Text style={[styles.popupLabel, { color: palette.text }]}>Reply</Text>
             </Pressable>
 
             {selectedMsg?.text ? (
@@ -130,10 +138,10 @@ export function ChatRoomModals({
                   onNotify('Copied', 'Message copied to clipboard.', 'info');
                   onCloseSelected();
                 }}
-                style={styles.sheetRow}
+                style={styles.popupRow}
               >
-                <Copy size={18} color={palette.text} />
-                <Text style={[styles.sheetLabel, { color: palette.text }]}>Copy Text</Text>
+                <Copy size={15} color={palette.textSecondary} />
+                <Text style={[styles.popupLabel, { color: palette.text }]}>Copy</Text>
               </Pressable>
             ) : null}
 
@@ -145,11 +153,15 @@ export function ChatRoomModals({
                 }
                 onCloseSelected();
               }}
-              style={styles.sheetRow}
+              style={styles.popupRow}
             >
-              <Star size={18} color="#f59e0b" />
-              <Text style={[styles.sheetLabel, { color: palette.text }]}>
-                {selectedMsg?.isStarred ? 'Unstar Message' : 'Star Message'}
+              <Star
+                size={15}
+                color="#f59e0b"
+                fill={selectedMsg?.isStarred ? '#f59e0b' : 'none'}
+              />
+              <Text style={[styles.popupLabel, { color: palette.text }]}>
+                {selectedMsg?.isStarred ? 'Unstar' : 'Star'}
               </Text>
             </Pressable>
 
@@ -158,10 +170,10 @@ export function ChatRoomModals({
                 if (selectedMsg) onOpenForward(selectedMsg);
                 onCloseSelected();
               }}
-              style={styles.sheetRow}
+              style={styles.popupRow}
             >
-              <Forward size={18} color={palette.text} />
-              <Text style={[styles.sheetLabel, { color: palette.text }]}>Forward</Text>
+              <Forward size={15} color={palette.textSecondary} />
+              <Text style={[styles.popupLabel, { color: palette.text }]}>Forward</Text>
             </Pressable>
 
             <Pressable
@@ -169,21 +181,23 @@ export function ChatRoomModals({
                 if (selectedMsg) onOpenInfo(selectedMsg);
                 onCloseSelected();
               }}
-              style={styles.sheetRow}
+              style={styles.popupRow}
             >
-              <Info size={18} color={palette.text} />
-              <Text style={[styles.sheetLabel, { color: palette.text }]}>Message Info</Text>
+              <Info size={15} color={palette.textSecondary} />
+              <Text style={[styles.popupLabel, { color: palette.text }]}>Info</Text>
             </Pressable>
+
+            <View style={[styles.popupDivider, { backgroundColor: palette.borderSubtle }]} />
 
             <Pressable
               onPress={() => {
                 if (selectedMsg) onHideForMe(selectedMsg.id);
                 onCloseSelected();
               }}
-              style={styles.sheetRow}
+              style={styles.popupRow}
             >
-              <Trash2 size={18} color={palette.textMuted} />
-              <Text style={[styles.sheetLabel, { color: palette.textSecondary }]}>Delete for Me</Text>
+              <Trash2 size={15} color={palette.textMuted} />
+              <Text style={[styles.popupLabel, { color: palette.textSecondary }]}>Delete for Me</Text>
             </Pressable>
 
             {canDeleteSelectedForEveryone && selectedMsg ? (
@@ -192,10 +206,10 @@ export function ChatRoomModals({
                   onDeleteForEveryone(selectedMsg.id);
                   onCloseSelected();
                 }}
-                style={styles.sheetRow}
+                style={styles.popupRow}
               >
-                <Trash2 size={18} color={palette.danger} />
-                <Text style={[styles.sheetLabel, { color: palette.danger }]}>
+                <Trash2 size={15} color={palette.danger} />
+                <Text style={[styles.popupLabel, { color: palette.danger }]}>
                   Delete for Everyone
                 </Text>
               </Pressable>
@@ -375,13 +389,44 @@ const styles = StyleSheet.create({
     padding: 18,
     gap: 10,
   },
+  compactPopup: {
+    width: '74%',
+    maxWidth: 264,
+    alignSelf: 'center',
+    borderRadius: RADII.xl,
+    borderWidth: 1,
+    padding: 8,
+    gap: 1,
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 16,
+    elevation: 10,
+  },
   sheetTitle: { fontSize: 16, fontWeight: '900', marginBottom: 4 },
   emojiBar: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    paddingBottom: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    marginBottom: 4,
   },
-  emojiBtn: { padding: 4 },
+  emojiBtn: { padding: 3 },
+  popupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  popupLabel: { fontSize: 13.5, fontWeight: '600' },
+  popupDivider: {
+    height: 1,
+    marginVertical: 3,
+    marginHorizontal: 6,
+  },
   sheetRow: {
     flexDirection: 'row',
     alignItems: 'center',
