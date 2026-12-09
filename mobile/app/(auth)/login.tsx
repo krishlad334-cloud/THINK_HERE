@@ -207,18 +207,6 @@ export default function LoginScreen() {
             />
           </View>
 
-          <View
-            style={[
-              styles.securityNotice,
-              { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
-            ]}
-          >
-            <Lock size={15} color={palette.accent} />
-            <Text style={[styles.securityText, { color: palette.textSecondary }]}>
-              Protected by OverThink JWT Authentication &amp; Expo SecureStore encryption.
-            </Text>
-          </View>
-
           <AppButton
             title="Sign In to OverThink"
             onPress={handleSubmit(onSubmit)}
@@ -351,19 +339,6 @@ const styles = StyleSheet.create({
   forgotLink: {
     fontSize: 12,
     fontWeight: '700',
-  },
-  securityNotice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 11,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-  },
-  securityText: {
-    flex: 1,
-    fontSize: 11.5,
-    lineHeight: 16,
   },
   dividerRow: {
     flexDirection: 'row',
