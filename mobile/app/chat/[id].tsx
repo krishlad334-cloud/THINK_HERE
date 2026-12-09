@@ -1,6 +1,3 @@
-import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
-import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
@@ -19,7 +16,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -27,12 +23,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '@/components/AppButton';
+import { AttachmentPreviewStrip } from '@/components/chat/AttachmentPreviewStrip';
 import { ChatMessageBubble } from '@/components/chat/ChatMessageBubble';
 import { ChatRoomModals } from '@/components/chat/ChatRoomModals';
 import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
-import { MAX_UPLOAD_BYTES } from '@/constants/config';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -46,9 +42,34 @@ import {
   useThoughtsQuery,
   useUpdateThoughtStatusMutation,
 } from '@/hooks/useWorkspaceData';
-import { uploadBase64Attachment } from '@/services/thoughtsService';
 import { BRAND_COLORS } from '@/theme/tokens';
 import { Attachment, ChatMessage, Conversation, ReplyPreviewMeta } from '@/types';
+import {
+  pickAndUploadDocument,
+  pickAndUploadPhoto,
+  promptPhotoSource,
+} from '@/utils/attachmentPicker';
+import { triggerLightHaptic } from '@/utils/haptics';
+
+function getDayKey(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+function formatDayPill(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const target = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((today - target) / 86_400_000);
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
 
 export default function ChatRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -225,6 +246,7 @@ export default function ChatRoomScreen() {
     if (!trimmed && attachments.length === 0) return;
 
     isSendingRef.current = true;
+    triggerLightHaptic();
     emitTypingStop(convId);
 
     const pendingReply: ReplyPreviewMeta | null = replyingTo
@@ -258,56 +280,25 @@ export default function ChatRoomScreen() {
     }
   };
 
-  const handlePickImage = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      showToast('Permission Needed', 'Allow photo library access to send images.', 'warning');
-      return;
-    }
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.7,
-      base64: true,
+  const handlePickImage = () => {
+    promptPhotoSource(async (source) => {
+      setIsUploading(true);
+      try {
+        const uploaded = await pickAndUploadPhoto(source, showToast);
+        if (uploaded) setAttachments((prev) => [...prev, uploaded]);
+      } catch (err: any) {
+        showToast('Upload Failed', err?.message || 'Could not upload image.', 'error');
+      } finally {
+        setIsUploading(false);
+      }
     });
-    if (res.canceled || !res.assets?.[0]?.base64) return;
-    const asset = res.assets[0];
-    setIsUploading(true);
-    try {
-      const uploaded = await uploadBase64Attachment({
-        name: asset.fileName || `chat_${Date.now()}.jpg`,
-        mimeType: asset.mimeType || 'image/jpeg',
-        sizeBytes: asset.fileSize,
-        base64: asset.base64!,
-      });
-      setAttachments((prev) => [...prev, uploaded]);
-    } catch (err: any) {
-      showToast('Upload Failed', err?.message || 'Could not upload image.', 'error');
-    } finally {
-      setIsUploading(false);
-    }
   };
 
   const handlePickDocument = async () => {
-    const res = await DocumentPicker.getDocumentAsync({
-      type: ['*/*'],
-      copyToCacheDirectory: true,
-    });
-    if (res.canceled || !res.assets?.[0]) return;
-    const doc = res.assets[0];
-    if (doc.size && doc.size > MAX_UPLOAD_BYTES) {
-      showToast('File Too Large', `"${doc.name}" exceeds the 5 MB limit.`, 'error');
-      return;
-    }
     setIsUploading(true);
     try {
-      const base64 = await new File(doc.uri).base64();
-      const uploaded = await uploadBase64Attachment({
-        name: doc.name,
-        mimeType: doc.mimeType || 'application/octet-stream',
-        sizeBytes: doc.size,
-        base64,
-      });
-      setAttachments((prev) => [...prev, uploaded]);
+      const uploaded = await pickAndUploadDocument(showToast);
+      if (uploaded) setAttachments((prev) => [...prev, uploaded]);
     } catch (err: any) {
       showToast('Upload Failed', err?.message || 'Could not upload file.', 'error');
     } finally {
@@ -458,16 +449,40 @@ export default function ChatRoomScreen() {
         onContentSizeChange={() => {
           listRef.current?.scrollToEnd({ animated: false });
         }}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const isMine =
             Boolean(user?.id && item.senderId) && String(item.senderId) === String(user?.id);
+          const prevItem = index > 0 ? threadMessages[index - 1] : null;
+          const dayKey = getDayKey(item.createdAt);
+          const showDatePill =
+            !item.isProblemPost &&
+            Boolean(dayKey) &&
+            (prevItem?.isProblemPost || getDayKey(prevItem?.createdAt) !== dayKey);
+
           return (
-            <ChatMessageBubble
-              item={item}
-              isMine={isMine}
-              onLongPress={setSelectedMsg}
-              onPreviewImage={setLightboxImageUrl}
-            />
+            <>
+              {showDatePill ? (
+                <View style={styles.datePillWrap}>
+                  <View
+                    style={[
+                      styles.datePill,
+                      { backgroundColor: palette.surfaceSecondary, borderColor: palette.borderSubtle },
+                    ]}
+                  >
+                    <Text style={{ color: palette.textMuted, fontSize: 10.5, fontWeight: '700' }}>
+                      {formatDayPill(item.createdAt)}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+              <ChatMessageBubble
+                item={item}
+                isMine={isMine}
+                onLongPress={setSelectedMsg}
+                onSwipeReply={setReplyingTo}
+                onPreviewImage={setLightboxImageUrl}
+              />
+            </>
           );
         }}
       />
@@ -494,33 +509,10 @@ export default function ChatRoomScreen() {
         </View>
       ) : null}
 
-      {attachments.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={[styles.attStrip, { backgroundColor: palette.surface, borderTopColor: palette.border }]}
-          contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}
-        >
-          {attachments.map((att) => (
-            <View
-              key={att.id}
-              style={[
-                styles.attChip,
-                { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
-              ]}
-            >
-              <Text style={{ color: palette.text, fontSize: 11.5, maxWidth: 130 }} numberOfLines={1}>
-                {att.name}
-              </Text>
-              <Pressable
-                onPress={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
-              >
-                <X size={14} color={palette.danger} />
-              </Pressable>
-            </View>
-          ))}
-        </ScrollView>
-      ) : null}
+      <AttachmentPreviewStrip
+        attachments={attachments}
+        onRemove={(attId) => setAttachments((prev) => prev.filter((a) => a.id !== attId))}
+      />
 
       {/* Composer */}
       <View
@@ -656,7 +648,17 @@ const styles = StyleSheet.create({
   },
   threadList: {
     padding: 14,
-    gap: 10,
+    gap: 8,
+  },
+  datePillWrap: {
+    alignItems: 'center',
+    marginVertical: 6,
+  },
+  datePill: {
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   replyBar: {
     flexDirection: 'row',
@@ -667,16 +669,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   replyAccent: { width: 3, height: 32, borderRadius: 2 },
-  attStrip: { borderTopWidth: 1, maxHeight: 54 },
-  attChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',

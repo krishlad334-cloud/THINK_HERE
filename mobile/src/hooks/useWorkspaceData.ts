@@ -21,7 +21,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from '@/services/notificationsService';
-import { QUERY_KEYS, queryClient } from '@/services/queryClient';
+import { QUERY_KEYS, queryClient, scheduleUserQueryPersist } from '@/services/queryClient';
 import {
   acceptThink,
   createReply,
@@ -80,6 +80,7 @@ export function useThoughtsQuery() {
       const res = isStaff
         ? await getAllThoughts({ limit: 100 }, normalizeOpts)
         : await getMyThoughts({ limit: 100 }, normalizeOpts);
+      scheduleUserQueryPersist(user?.id);
       return res.thoughts;
     },
   });
@@ -130,7 +131,11 @@ export function useConversationsQuery() {
     enabled: isAuthenticated && Boolean(user?.id),
     refetchInterval: 15_000,
     placeholderData: (prev) => prev,
-    queryFn: getConversations,
+    queryFn: async () => {
+      const list = await getConversations();
+      scheduleUserQueryPersist(user?.id);
+      return list;
+    },
   });
 }
 

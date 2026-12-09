@@ -23,6 +23,7 @@ import { AppButton } from '@/components/AppButton';
 import { AppHeader } from '@/components/AppHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { QueryStateCard } from '@/components/QueryStateCard';
+import { SkeletonCardList } from '@/components/SkeletonCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { THOUGHT_CATEGORIES } from '@/constants/config';
@@ -201,7 +202,7 @@ function MyThoughtsView() {
         }
         ListEmptyComponent={
           isLoading ? (
-            <QueryStateCard mode="loading" title="Loading your thoughts..." />
+            <SkeletonCardList variant="thought" count={3} />
           ) : isError ? (
             <QueryStateCard
               mode="error"
@@ -328,7 +329,7 @@ function MyConsultationsView() {
         }
         ListEmptyComponent={
           isLoading ? (
-            <QueryStateCard mode="loading" title="Loading your consultations..." />
+            <SkeletonCardList variant="thought" count={3} />
           ) : isError ? (
             <QueryStateCard
               mode="error"

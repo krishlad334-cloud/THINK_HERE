@@ -32,6 +32,7 @@ import { AppButton } from '@/components/AppButton';
 import { AppHeader } from '@/components/AppHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { QueryStateCard } from '@/components/QueryStateCard';
+import { SkeletonCardList } from '@/components/SkeletonCard';
 import { UserAvatar } from '@/components/UserAvatar';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { JOB_INDUSTRIES, WORK_MODE_FILTERS } from '@/constants/jobsCatalog';
@@ -280,7 +281,7 @@ function ClientExploreHub() {
           }
           ListEmptyComponent={
             isLoading ? (
-              <QueryStateCard mode="loading" title="Loading verified consultants..." />
+              <SkeletonCardList variant="consultant" count={3} />
             ) : isError ? (
               <QueryStateCard
                 mode="error"

@@ -1,6 +1,3 @@
-import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
-import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import {
   ArrowLeft,
@@ -10,11 +7,11 @@ import {
   MessageSquare,
   Paperclip,
   Send,
-  X,
 } from 'lucide-react-native';
 import React, { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -25,7 +22,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MAX_UPLOAD_BYTES } from '@/constants/config';
+import { AttachmentPreviewStrip } from '@/components/chat/AttachmentPreviewStrip';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -34,9 +31,14 @@ import {
   useSendMessageMutation,
   useSubmitThoughtMutation,
 } from '@/hooks/useWorkspaceData';
-import { uploadBase64Attachment } from '@/services/thoughtsService';
 import { BRAND_COLORS, RADII } from '@/theme/tokens';
 import { Attachment, Thought } from '@/types';
+import {
+  pickAndUploadDocument,
+  pickAndUploadPhoto,
+  promptPhotoSource,
+} from '@/utils/attachmentPicker';
+import { triggerLightHaptic } from '@/utils/haptics';
 
 interface DraftChatBubble {
   id: string;
@@ -82,58 +84,25 @@ export default function NewThoughtScreen() {
     [conversations, submittedThought]
   );
 
-  const handlePickImage = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      showToast('Permission Needed', 'Please allow photo access to attach images.', 'warning');
-      return;
-    }
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.7,
-      base64: true,
+  const handlePickImage = () => {
+    promptPhotoSource(async (source) => {
+      setIsUploading(true);
+      try {
+        const uploaded = await pickAndUploadPhoto(source, showToast);
+        if (uploaded) setAttachments((prev) => [...prev, uploaded]);
+      } catch (err: any) {
+        showToast('Upload Failed', err?.message || 'Could not upload image.', 'error');
+      } finally {
+        setIsUploading(false);
+      }
     });
-    if (res.canceled || !res.assets?.[0]?.base64) return;
-
-    const asset = res.assets[0];
-    setIsUploading(true);
-    try {
-      const uploaded = await uploadBase64Attachment({
-        name: asset.fileName || `image_${Date.now()}.jpg`,
-        mimeType: asset.mimeType || 'image/jpeg',
-        sizeBytes: asset.fileSize,
-        base64: asset.base64!,
-      });
-      setAttachments((prev) => [...prev, uploaded]);
-    } catch (err: any) {
-      showToast('Upload Failed', err?.message || 'Could not upload image.', 'error');
-    } finally {
-      setIsUploading(false);
-    }
   };
 
   const handlePickDocument = async () => {
-    const res = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'text/plain', 'application/msword', '*/*'],
-      copyToCacheDirectory: true,
-    });
-    if (res.canceled || !res.assets?.[0]) return;
-    const doc = res.assets[0];
-    if (doc.size && doc.size > MAX_UPLOAD_BYTES) {
-      showToast('File Too Large', `"${doc.name}" exceeds the 5 MB limit.`, 'error');
-      return;
-    }
-
     setIsUploading(true);
     try {
-      const base64 = await new File(doc.uri).base64();
-      const uploaded = await uploadBase64Attachment({
-        name: doc.name,
-        mimeType: doc.mimeType || 'application/octet-stream',
-        sizeBytes: doc.size,
-        base64,
-      });
-      setAttachments((prev) => [...prev, uploaded]);
+      const uploaded = await pickAndUploadDocument(showToast);
+      if (uploaded) setAttachments((prev) => [...prev, uploaded]);
     } catch (err: any) {
       showToast('Upload Failed', err?.message || 'Could not upload document.', 'error');
     } finally {
@@ -159,6 +128,7 @@ export default function NewThoughtScreen() {
 
     // If a specialist has already accepted this thought, continue directly in the live conversation.
     if (matchedConversation) {
+      triggerLightHaptic();
       setInputText('');
       setAttachments([]);
       try {
@@ -197,6 +167,7 @@ export default function NewThoughtScreen() {
 
     setInputText('');
     setAttachments([]);
+    triggerLightHaptic();
 
     const tempBubbleId = `temp-bubble-${Date.now()}`;
     setSentBubbles((prev) => [
@@ -342,23 +313,32 @@ export default function NewThoughtScreen() {
 
                   {item.attachments.length > 0 ? (
                     <View style={{ gap: 6, marginTop: item.text ? 8 : 0 }}>
-                      {item.attachments.map((att) => (
-                        <View
-                          key={att.id}
-                          style={[
-                            styles.sentAttChip,
-                            { backgroundColor: 'rgba(255,255,255,0.12)' },
-                          ]}
-                        >
-                          <FileText size={13} color={BRAND_COLORS.brandSecondary} />
-                          <Text
-                            style={{ color: palette.primaryText, fontSize: 11.5, flex: 1 }}
-                            numberOfLines={1}
+                      {item.attachments.map((att) =>
+                        att.type === 'image' && att.url ? (
+                          <Image
+                            key={att.id}
+                            source={{ uri: att.url }}
+                            style={styles.sentImage}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <View
+                            key={att.id}
+                            style={[
+                              styles.sentAttChip,
+                              { backgroundColor: 'rgba(255,255,255,0.12)' },
+                            ]}
                           >
-                            {att.name}
-                          </Text>
-                        </View>
-                      ))}
+                            <FileText size={13} color={BRAND_COLORS.brandSecondary} />
+                            <Text
+                              style={{ color: palette.primaryText, fontSize: 11.5, flex: 1 }}
+                              numberOfLines={1}
+                            >
+                              {att.name}
+                            </Text>
+                          </View>
+                        )
+                      )}
                     </View>
                   ) : null}
 
@@ -454,39 +434,10 @@ export default function NewThoughtScreen() {
         )}
       </ScrollView>
 
-      {/* Pending Attachments Strip */}
-      {attachments.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={[
-            styles.attStrip,
-            { backgroundColor: palette.surface, borderTopColor: palette.border },
-          ]}
-          contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}
-        >
-          {attachments.map((att) => (
-            <View
-              key={att.id}
-              style={[
-                styles.attChip,
-                { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
-              ]}
-            >
-              <FileText size={13} color={palette.accent} />
-              <Text style={{ color: palette.text, fontSize: 11.5, maxWidth: 150 }} numberOfLines={1}>
-                {att.name}
-              </Text>
-              <Pressable
-                onPress={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
-                hitSlop={6}
-              >
-                <X size={14} color={palette.danger} />
-              </Pressable>
-            </View>
-          ))}
-        </ScrollView>
-      ) : null}
+      <AttachmentPreviewStrip
+        attachments={attachments}
+        onRemove={(attId) => setAttachments((prev) => prev.filter((a) => a.id !== attId))}
+      />
 
       {/* Simple Bottom Chat Composer */}
       <View
@@ -634,6 +585,11 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 8,
   },
+  sentImage: {
+    width: 190,
+    height: 140,
+    borderRadius: 10,
+  },
   statusBubble: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -652,19 +608,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
-  },
-  attStrip: {
-    maxHeight: 52,
-    borderTopWidth: 1,
-  },
-  attChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
   },
   composer: {
     flexDirection: 'row',

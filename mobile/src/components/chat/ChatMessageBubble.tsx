@@ -1,28 +1,73 @@
-import { Check, CheckCheck, FileText, Star } from 'lucide-react-native';
+import { Check, CheckCheck, FileText, Reply, Star } from 'lucide-react-native';
 import React from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import { useTheme } from '@/contexts/ThemeContext';
 import { BRAND_COLORS, RADII } from '@/theme/tokens';
 import { Attachment, ChatMessage } from '@/types';
 import { formatShortTime } from '@/utils/formatters';
+import { triggerLightHaptic } from '@/utils/haptics';
 
 interface ChatMessageBubbleProps {
   item: ChatMessage;
   isMine: boolean;
   onLongPress: (msg: ChatMessage) => void;
+  onSwipeReply?: (msg: ChatMessage) => void;
   onPreviewImage: (url: string) => void;
 }
 
 /**
- * Renders an individual consultation message bubble or pinned problem brief card.
+ * Renders an individual consultation message bubble or pinned problem brief card,
+ * with swipe-right gesture support for instant replies.
  */
 export function ChatMessageBubble({
   item,
   isMine,
   onLongPress,
+  onSwipeReply,
   onPreviewImage,
 }: ChatMessageBubbleProps) {
   const { palette, isDark } = useTheme();
+  const translateX = useSharedValue(0);
+  const triggeredReply = useSharedValue(false);
+
+  const fireSwipeReply = () => {
+    triggerLightHaptic();
+    onSwipeReply?.(item);
+  };
+
+  const panGesture = Gesture.Pan()
+    .enabled(Boolean(onSwipeReply) && !item.isProblemPost)
+    .activeOffsetX([14, 999])
+    .failOffsetY([-12, 12])
+    .onUpdate((e) => {
+      const clamped = Math.max(0, Math.min(64, e.translationX));
+      translateX.value = clamped;
+      if (clamped >= 44 && !triggeredReply.value) {
+        triggeredReply.value = true;
+        runOnJS(fireSwipeReply)();
+      }
+    })
+    .onEnd(() => {
+      translateX.value = withSpring(0, { damping: 18, stiffness: 220 });
+      triggeredReply.value = false;
+    });
+
+  const rowAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
+  const replyHintStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, translateX.value / 36),
+    transform: [{ scale: Math.min(1, 0.7 + translateX.value / 120) }],
+  }));
+
   const reactionsList = item.reactions
     ? (Object.entries(item.reactions) as [string, string[]][])
     : [];
@@ -35,8 +80,8 @@ export function ChatMessageBubble({
           { backgroundColor: palette.card, borderColor: palette.accent },
         ]}
       >
-        <Text style={{ color: palette.accent, fontSize: 10.5, fontWeight: '900' }}>
-          ORIGINAL OVERTHINK BRIEF • {item.problemCategory || 'General'}
+        <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '800' }}>
+          {item.problemCategory || 'General Consultation'}
         </Text>
         <Text style={{ color: palette.text, fontSize: 14.5, fontWeight: '800' }}>
           {item.problemTitle || item.text}
@@ -51,10 +96,22 @@ export function ChatMessageBubble({
   }
 
   return (
-    <Pressable
-      onLongPress={() => onLongPress(item)}
-      style={[styles.msgRow, isMine ? styles.msgRowRight : styles.msgRowLeft]}
-    >
+    <GestureDetector gesture={panGesture}>
+      <View style={styles.swipeWrap}>
+        <Animated.View style={[styles.swipeHint, replyHintStyle]}>
+          <View style={[styles.swipeHintCircle, { backgroundColor: palette.accentSoft }]}>
+            <Reply size={14} color={palette.accent} />
+          </View>
+        </Animated.View>
+
+        <Animated.View style={rowAnimStyle}>
+          <Pressable
+            onLongPress={() => {
+              triggerLightHaptic();
+              onLongPress(item);
+            }}
+            style={[styles.msgRow, isMine ? styles.msgRowRight : styles.msgRowLeft]}
+          >
       <View
         style={[
           styles.bubble,
@@ -200,7 +257,10 @@ export function ChatMessageBubble({
           </View>
         ) : null}
       </View>
-    </Pressable>
+          </Pressable>
+        </Animated.View>
+      </View>
+    </GestureDetector>
   );
 }
 
@@ -211,6 +271,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 5,
     marginBottom: 6,
+  },
+  swipeWrap: {
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  swipeHint: {
+    position: 'absolute',
+    left: 4,
+    zIndex: 0,
+  },
+  swipeHintCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   msgRow: {
     flexDirection: 'row',

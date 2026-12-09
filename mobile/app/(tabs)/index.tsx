@@ -25,6 +25,7 @@ import { AppButton } from '@/components/AppButton';
 import { AppHeader } from '@/components/AppHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { QueryStateCard } from '@/components/QueryStateCard';
+import { SkeletonCardList } from '@/components/SkeletonCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { THOUGHT_CATEGORIES } from '@/constants/config';
@@ -39,6 +40,7 @@ import {
 import { BRAND_COLORS, RADII } from '@/theme/tokens';
 import { Thought } from '@/types';
 import { formatDate, timeAgo } from '@/utils/formatters';
+import { triggerLightHaptic } from '@/utils/haptics';
 import { doesCategoryMatchFilter } from '@/utils/normalizers';
 import { isClientThought, isConsultantThought } from '@/utils/thoughtFilters';
 
@@ -120,7 +122,7 @@ function ClientHomeDashboard() {
         </View>
 
         {isLoading && thoughts.length === 0 ? (
-          <QueryStateCard mode="loading" title="Loading your thoughts..." />
+          <SkeletonCardList variant="thought" count={3} />
         ) : isError && thoughts.length === 0 ? (
           <QueryStateCard
             mode="error"
@@ -169,7 +171,10 @@ function ClientHomeDashboard() {
       </ScrollView>
 
       <Pressable
-        onPress={() => router.push('/thought/new')}
+        onPress={() => {
+          triggerLightHaptic();
+          router.push('/thought/new');
+        }}
         accessibilityRole="button"
         accessibilityLabel="New Thought and Chat"
         style={[styles.homeFab, { backgroundColor: palette.primary }]}
@@ -397,7 +402,7 @@ function ConsultantFeedView() {
         }
         ListEmptyComponent={
           isLoading ? (
-            <QueryStateCard mode="loading" title="Loading client submissions..." />
+            <SkeletonCardList variant="thought" count={3} />
           ) : isError ? (
             <QueryStateCard
               mode="error"
