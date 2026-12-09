@@ -7,11 +7,13 @@ import {
   FileText,
   MessageSquare,
   Send,
+  Share2,
   Sparkles,
 } from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -36,8 +38,10 @@ import {
   useThoughtsQuery,
   useToggleSaveThoughtMutation,
   useTriggerAIFallbackMutation,
+  useUpdateThoughtStatusMutation,
 } from '@/hooks/useWorkspaceData';
 import { BRAND_COLORS, RADII } from '@/theme/tokens';
+import { shareOrDownloadAttachment } from '@/utils/fileActions';
 import { formatDate, timeAgo } from '@/utils/formatters';
 
 export default function ThoughtDetailScreen() {
@@ -55,6 +59,7 @@ export default function ThoughtDetailScreen() {
   const acceptThink = useAcceptThoughtMutation();
   const submitReply = useSubmitReplyMutation();
   const triggerAI = useTriggerAIFallbackMutation();
+  const updateStatus = useUpdateThoughtStatusMutation();
 
   const [replyMessage, setReplyMessage] = useState('');
   const [checklistText, setChecklistText] = useState('');
@@ -258,11 +263,64 @@ export default function ThoughtDetailScreen() {
                     <Text style={{ flex: 1, color: palette.text, fontSize: 12, fontWeight: '700' }}>
                       {att.name}
                     </Text>
+                    <Pressable
+                      onPress={() => shareOrDownloadAttachment(att.url, att.name)}
+                      hitSlop={6}
+                      style={{ paddingHorizontal: 6 }}
+                    >
+                      <Share2 size={14} color={palette.accent} />
+                    </Pressable>
                     <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '700' }}>
                       Open
                     </Text>
                   </Pressable>
                 ))}
+              </View>
+            ) : null}
+
+            {!isConsultantOrAdmin && thought.status !== 'closed' && thought.status !== 'resolved' ? (
+              <View style={styles.clientStatusActions}>
+                {(thought.status === 'answered' || thought.status === 'accepted' || thought.status === 'in_progress') ? (
+                  <AppButton
+                    title="Mark Resolved"
+                    size="sm"
+                    loading={updateStatus.isPending}
+                    onPress={() => {
+                      Alert.alert(
+                        'Mark as Resolved?',
+                        'Confirm that your consultation question has been answered.',
+                        [
+                          { text: 'Cancel', style: 'cancel' },
+                          {
+                            text: 'Mark Resolved',
+                            onPress: () => updateStatus.mutate({ thinkId: thought.id, status: 'resolved' }),
+                          },
+                        ]
+                      );
+                    }}
+                  />
+                ) : (
+                  <AppButton
+                    title="Close Request"
+                    variant="outline"
+                    size="sm"
+                    loading={updateStatus.isPending}
+                    onPress={() => {
+                      Alert.alert(
+                        'Close Request?',
+                        'This will close your pending consultation request.',
+                        [
+                          { text: 'Keep Open', style: 'cancel' },
+                          {
+                            text: 'Close Request',
+                            style: 'destructive',
+                            onPress: () => updateStatus.mutate({ thinkId: thought.id, status: 'closed' }),
+                          },
+                        ]
+                      );
+                    }}
+                  />
+                )}
               </View>
             ) : null}
           </View>
@@ -451,6 +509,11 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: RADII.md,
     borderWidth: 1,
+  },
+  clientStatusActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 6,
   },
   solHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   solHeading: { fontSize: 15, fontWeight: '800' },

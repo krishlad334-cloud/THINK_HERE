@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { Copy, FileText, Forward, Info, Reply, Star, Trash2 } from 'lucide-react-native';
+import { Copy, FileText, Forward, Info, Reply, Share2, Star, Trash2 } from 'lucide-react-native';
 import React from 'react';
 import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppButton } from '@/components/AppButton';
@@ -7,6 +7,7 @@ import { CHAT_STATUS_OPTIONS, QUICK_REACTIONS } from '@/constants/chat';
 import { useTheme } from '@/contexts/ThemeContext';
 import { RADII } from '@/theme/tokens';
 import { Attachment, ChatMessage, Conversation, Thought } from '@/types';
+import { shareOrDownloadAttachment } from '@/utils/fileActions';
 import { formatDate } from '@/utils/formatters';
 
 interface ChatRoomModalsProps {
@@ -338,16 +339,24 @@ export function ChatRoomModals({
             </Text>
             <ScrollView style={{ maxHeight: 180 }}>
               {sharedAttachments.map((att, idx) => (
-                <Pressable
-                  key={att.id || idx}
-                  onPress={() => att.url && Linking.openURL(att.url).catch(() => {})}
-                  style={styles.sheetRow}
-                >
-                  <FileText size={15} color={palette.accent} />
-                  <Text style={{ color: palette.text, fontSize: 12.5, flex: 1 }} numberOfLines={1}>
-                    {att.name}
-                  </Text>
-                </Pressable>
+                <View key={att.id || idx} style={styles.sheetRow}>
+                  <Pressable
+                    onPress={() => att.url && Linking.openURL(att.url).catch(() => {})}
+                    style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+                  >
+                    <FileText size={15} color={palette.accent} />
+                    <Text style={{ color: palette.text, fontSize: 12.5, flex: 1 }} numberOfLines={1}>
+                      {att.name}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => shareOrDownloadAttachment(att.url, att.name)}
+                    hitSlop={6}
+                    style={{ padding: 4 }}
+                  >
+                    <Share2 size={15} color={palette.accent} />
+                  </Pressable>
+                </View>
               ))}
             </ScrollView>
 
@@ -364,11 +373,23 @@ export function ChatRoomModals({
       >
         <Pressable style={styles.lightbox} onPress={onCloseLightbox}>
           {lightboxImageUrl ? (
-            <Image
-              source={{ uri: lightboxImageUrl }}
-              style={{ width: '92%', height: '75%' }}
-              resizeMode="contain"
-            />
+            <>
+              <Image
+                source={{ uri: lightboxImageUrl }}
+                style={{ width: '92%', height: '75%' }}
+                resizeMode="contain"
+              />
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  shareOrDownloadAttachment(lightboxImageUrl, 'OverThink-Image.jpg');
+                }}
+                style={styles.lightboxShareBtn}
+              >
+                <Share2 size={16} color="#020617" />
+                <Text style={styles.lightboxShareText}>Share / Save Image</Text>
+              </Pressable>
+            </>
           ) : null}
         </Pressable>
       </Modal>
@@ -439,5 +460,20 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.92)',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 16,
+  },
+  lightboxShareBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#5EEAD4',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 999,
+  },
+  lightboxShareText: {
+    color: '#020617',
+    fontSize: 13.5,
+    fontWeight: '800',
   },
 });

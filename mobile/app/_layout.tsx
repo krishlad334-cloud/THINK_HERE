@@ -10,8 +10,10 @@ import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { GlobalOverlays } from '@/components/GlobalOverlays';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { LanguageProvider } from '@/contexts/LanguageContext';
 import { SocketProvider } from '@/contexts/SocketContext';
 import { ThemeProvider, useTheme } from '@/contexts/ThemeContext';
 import { ToastProvider } from '@/contexts/ToastContext';
@@ -130,22 +132,26 @@ export default function RootLayout() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <ThemeProvider>
-            <ToastProvider>
-              <AuthProvider>
-                <SocketProvider>
-                  <RootNavigator />
-                  {otaUpdateReady ? <UpdateReadyBanner /> : null}
-                </SocketProvider>
-              </AuthProvider>
-            </ToastProvider>
-          </ThemeProvider>
-        </QueryClientProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <ErrorBoundary>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <QueryClientProvider client={queryClient}>
+            <ThemeProvider>
+              <LanguageProvider>
+                <ToastProvider>
+                  <AuthProvider>
+                    <SocketProvider>
+                      <RootNavigator />
+                      {otaUpdateReady ? <UpdateReadyBanner /> : null}
+                    </SocketProvider>
+                  </AuthProvider>
+                </ToastProvider>
+              </LanguageProvider>
+            </ThemeProvider>
+          </QueryClientProvider>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </ErrorBoundary>
   );
 }
 

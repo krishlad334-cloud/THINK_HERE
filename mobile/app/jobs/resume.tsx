@@ -87,11 +87,25 @@ export default function ResumeAnalyzerScreen() {
         text = await new File(doc.uri).text();
       } else {
         const raw = await new File(doc.uri).text().catch(() => '');
-        const ascii = raw.replace(/[^\x20-\x7E\r\n]/g, ' ');
-        text = ascii.trim().length > 40 ? ascii : doc.name;
-        if (ascii.trim().length <= 40) {
+        // Extract literal PDF text operators `( ... )` and filter out PDF structure keywords.
+        const pdfLiterals = Array.from(raw.matchAll(/\(([^()\\]{3,160})\)/g))
+          .map((m) => m[1])
+          .filter((s) => /[a-zA-Z]{2,}/.test(s) && !/^(Type|Font|Page|Catalog|Filter|FlateDecode|Length)/i.test(s))
+          .join(' ');
+        const cleanedAscii = raw
+          .replace(/[^\x20-\x7E\r\n]/g, ' ')
+          .replace(/\b(obj|endobj|stream|endstream|xref|trailer|startxref|FlateDecode|ASCII85Decode|FontDescriptor|MediaBox|Resources|Contents|Parent|Kids|Count)\b/gi, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        const candidate = pdfLiterals.length >= 60 ? pdfLiterals : cleanedAscii;
+        const readableWords = candidate.match(/[a-zA-Z]{3,}/g) || [];
+        if (readableWords.length >= 12) {
+          text = candidate;
+        } else {
+          text = doc.name;
           warning =
-            'Binary PDF/DOCX text extraction on mobile uses filename/ASCII heuristics. Paste your text below for highest accuracy.';
+            'This compressed/scanned PDF could not be decoded on-device. Paste your resume text below for exact skill matching.';
         }
       }
       await runAnalysis(text, {

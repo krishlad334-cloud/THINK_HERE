@@ -6,6 +6,7 @@ import {
   Bookmark,
   Camera,
   ChevronRight,
+  Languages,
   LogOut,
   Moon,
   PhoneCall,
@@ -35,6 +36,7 @@ import { ConsultantPortfolioSection } from '@/components/ConsultantPortfolioSect
 import { UserAvatar } from '@/components/UserAvatar';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useThoughtsQuery } from '@/hooks/useWorkspaceData';
@@ -46,6 +48,7 @@ import { profileSettingsSchema } from '@/utils/validation';
 export default function ProfileTab() {
   const router = useRouter();
   const { palette, isDark, toggleTheme } = useTheme();
+  const { language, setLanguage, t } = useLanguage();
   const { user, role, updateProfile, logout } = useAuth();
   const { showToast } = useToast();
   const { data: thoughts = [] } = useThoughtsQuery();
@@ -167,7 +170,7 @@ export default function ProfileTab() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={[styles.flex, { backgroundColor: palette.background }]}
     >
-      <AppHeader title="Profile & Settings" />
+      <AppHeader title={t('profileTitle')} />
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {/* Profile Hero Card */}
@@ -234,7 +237,7 @@ export default function ProfileTab() {
               <Moon size={18} color={palette.accent} />
             )}
             <View style={{ flex: 1 }}>
-              <Text style={[styles.menuLabel, { color: palette.text }]}>Dark Mode</Text>
+              <Text style={[styles.menuLabel, { color: palette.text }]}>{t('darkMode')}</Text>
               <Text style={{ color: palette.textMuted, fontSize: 11 }}>
                 {isDark ? 'Dark theme enabled' : 'Light theme enabled'}
               </Text>
@@ -246,12 +249,47 @@ export default function ProfileTab() {
             />
           </View>
 
+          <View style={[styles.menuRow, { borderTopWidth: 1, borderTopColor: palette.borderSubtle }]}>
+            <Languages size={18} color={palette.accent} />
+            <Text style={[styles.menuLabel, { color: palette.text }]}>{t('languageLabel')}</Text>
+            <View
+              style={[
+                styles.langSwitch,
+                { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
+              ]}
+            >
+              {(['en', 'hi'] as const).map((lang) => {
+                const active = language === lang;
+                return (
+                  <Pressable
+                    key={lang}
+                    onPress={() => setLanguage(lang)}
+                    style={[
+                      styles.langPill,
+                      active && { backgroundColor: palette.primary },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: '800',
+                        color: active ? palette.primaryText : palette.textSecondary,
+                      }}
+                    >
+                      {lang === 'en' ? 'EN' : 'हिंदी'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
           <Pressable
             onPress={() => router.push('/calls')}
             style={[styles.menuRow, { borderTopWidth: 1, borderTopColor: palette.borderSubtle }]}
           >
             <PhoneCall size={18} color={palette.accent} />
-            <Text style={[styles.menuLabel, { color: palette.text }]}>Call History &amp; Logs</Text>
+            <Text style={[styles.menuLabel, { color: palette.text }]}>{t('callHistory')}</Text>
             <ChevronRight size={17} color={palette.textMuted} />
           </Pressable>
 
@@ -260,7 +298,7 @@ export default function ProfileTab() {
             style={[styles.menuRow, { borderTopWidth: 1, borderTopColor: palette.borderSubtle }]}
           >
             <Bell size={18} color={palette.accent} />
-            <Text style={[styles.menuLabel, { color: palette.text }]}>Notifications</Text>
+            <Text style={[styles.menuLabel, { color: palette.text }]}>{t('notifications')}</Text>
             <ChevronRight size={17} color={palette.textMuted} />
           </Pressable>
 
@@ -270,7 +308,7 @@ export default function ProfileTab() {
               style={[styles.menuRow, { borderTopWidth: 1, borderTopColor: palette.borderSubtle }]}
             >
               <Bookmark size={18} color={BRAND_COLORS.accentYellow} />
-              <Text style={[styles.menuLabel, { color: palette.text }]}>Saved Solutions</Text>
+              <Text style={[styles.menuLabel, { color: palette.text }]}>{t('savedSolutions')}</Text>
               <ChevronRight size={17} color={palette.textMuted} />
             </Pressable>
           ) : null}
@@ -532,6 +570,18 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontWeight: '700',
+  },
+  langSwitch: {
+    flexDirection: 'row',
+    padding: 3,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 2,
+  },
+  langPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 7,
   },
   sectionTitle: { fontSize: 15.5, fontWeight: '800' },
   privacyHead: {
