@@ -9,9 +9,7 @@ import {
   MessageSquare,
   Paperclip,
   PhoneCall,
-  Search,
   Send,
-  Star,
   Video,
   X,
 } from 'lucide-react-native';
@@ -130,9 +128,6 @@ export default function ChatRoomScreen() {
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
   const [showContextModal, setShowContextModal] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
-  const [showSearchBar, setShowSearchBar] = useState(false);
-  const [msgSearchQuery, setMsgSearchQuery] = useState('');
-  const [showStarredOnly, setShowStarredOnly] = useState(false);
 
   const listRef = useRef<FlatList>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -203,21 +198,6 @@ export default function ChatRoomScreen() {
       .filter((m) => !isMessageHidden(m.id))
       .map((m) => getMessageWithExtras(m));
   }, [conversation, activeThought, isMessageHidden, getMessageWithExtras]);
-
-  const visibleMessages = useMemo(() => {
-    const q = msgSearchQuery.trim().toLowerCase();
-    return threadMessages.filter((m) => {
-      if (showStarredOnly && !m.isStarred) return false;
-      if (q) {
-        return (
-          String(m.text || '').toLowerCase().includes(q) ||
-          String(m.senderName || '').toLowerCase().includes(q) ||
-          (m.attachments || []).some((a) => String(a.name || '').toLowerCase().includes(q))
-        );
-      }
-      return true;
-    });
-  }, [threadMessages, showStarredOnly, msgSearchQuery]);
 
   const sharedAttachments = useMemo(
     () =>
@@ -432,6 +412,7 @@ export default function ChatRoomScreen() {
             onPress={() => handleStartCall('audio')}
             disabled={Boolean(activeCall)}
             style={styles.headerIcon}
+            accessibilityLabel="Start audio call"
           >
             <PhoneCall size={18} color={palette.accent} />
           </Pressable>
@@ -439,56 +420,19 @@ export default function ChatRoomScreen() {
             onPress={() => handleStartCall('video')}
             disabled={Boolean(activeCall)}
             style={styles.headerIcon}
+            accessibilityLabel="Start video call"
           >
             <Video size={18} color={palette.accent} />
           </Pressable>
           <Pressable
-            onPress={() => setShowSearchBar((p) => !p)}
-            style={[styles.headerIcon, showSearchBar && { backgroundColor: palette.accentSoft }]}
+            onPress={() => setShowContextModal(true)}
+            style={styles.headerIcon}
+            accessibilityLabel="Consultation details"
           >
-            <Search size={18} color={showSearchBar ? palette.accent : palette.textSecondary} />
-          </Pressable>
-          <Pressable
-            onPress={() => setShowStarredOnly((p) => !p)}
-            style={[styles.headerIcon, showStarredOnly && { backgroundColor: palette.warningSoft }]}
-          >
-            <Star
-              size={18}
-              color={showStarredOnly ? '#d97706' : palette.textSecondary}
-              fill={showStarredOnly ? '#d97706' : 'none'}
-            />
-          </Pressable>
-          <Pressable onPress={() => setShowContextModal(true)} style={styles.headerIcon}>
             <Info size={18} color={palette.textSecondary} />
           </Pressable>
         </View>
       </View>
-
-      {showSearchBar ? (
-        <View
-          style={[
-            styles.msgSearchRow,
-            { backgroundColor: palette.surface, borderBottomColor: palette.border },
-          ]}
-        >
-          <Search size={15} color={palette.textMuted} />
-          <TextInput
-            value={msgSearchQuery}
-            onChangeText={setMsgSearchQuery}
-            placeholder="Search messages in this chat..."
-            placeholderTextColor={palette.textMuted}
-            style={{ flex: 1, fontSize: 13, color: palette.text }}
-          />
-          <Pressable
-            onPress={() => {
-              setMsgSearchQuery('');
-              setShowSearchBar(false);
-            }}
-          >
-            <X size={16} color={palette.textMuted} />
-          </Pressable>
-        </View>
-      ) : null}
 
       <Pressable
         onPress={() => (canChangeStatus ? setShowStatusModal(true) : setShowContextModal(true))}
@@ -506,15 +450,13 @@ export default function ChatRoomScreen() {
       {/* Messages Thread */}
       <FlatList
         ref={listRef}
-        data={visibleMessages}
+        data={threadMessages}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.threadList}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         onContentSizeChange={() => {
-          if (!msgSearchQuery && !showStarredOnly) {
-            listRef.current?.scrollToEnd({ animated: false });
-          }
+          listRef.current?.scrollToEnd({ animated: false });
         }}
         renderItem={({ item }) => {
           const isMine =
@@ -703,14 +645,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  msgSearchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
   },
   topicStrip: {
     flexDirection: 'row',
