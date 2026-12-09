@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Lock,
   Maximize2,
   Mic,
   MicOff,
@@ -32,6 +33,7 @@ export default function CallModal() {
     connectionStatus,
     peerMediaState,
     upgradeState,
+    e2eeState,
     endCall,
     toggleMute,
     toggleCamera,
@@ -58,6 +60,7 @@ export default function CallModal() {
       connectionStatus={connectionStatus}
       peerMediaState={peerMediaState}
       upgradeState={upgradeState}
+      e2eeState={e2eeState}
       endCall={endCall}
       toggleMute={toggleMute}
       toggleCamera={toggleCamera}
@@ -82,6 +85,7 @@ function ActiveCallWindow({
   connectionStatus,
   peerMediaState,
   upgradeState,
+  e2eeState,
   endCall,
   toggleMute,
   toggleCamera,
@@ -97,6 +101,7 @@ function ActiveCallWindow({
 
   // Draggable corner self-preview offset relative to bottom-right anchor
   const [previewOffset, setPreviewOffset] = useState({ x: 0, y: 0 });
+  const [showE2eeDetails, setShowE2eeDetails] = useState(false);
   const dragStateRef = useRef(null);
 
   const isVideoCall = activeCall.callType === 'video';
@@ -395,10 +400,24 @@ function ActiveCallWindow({
           </div>
 
           <div className="flex items-center gap-2 flex-shrink-0">
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-slate-800/90 rounded-full text-xs text-slate-300 border border-slate-700/70">
+            <button
+              type="button"
+              onClick={() => setShowE2eeDetails((prev) => !prev)}
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-xs border transition-colors cursor-pointer ${
+                e2eeState?.active
+                  ? 'bg-emerald-950/70 border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/60'
+                  : 'bg-slate-800/90 border-slate-700/70 text-slate-300 hover:bg-slate-800'
+              }`}
+              title="View end-to-end encryption details"
+            >
               <ShieldCheck className="w-3.5 h-3.5 text-[#0891b2]" />
-              <span>End-to-End WebRTC</span>
-            </div>
+              <span className="hidden xs:inline sm:inline">
+                {e2eeState?.safetyCode ? `E2EE · ${e2eeState.safetyCode}` : 'End-to-End WebRTC'}
+              </span>
+              <span className="xs:hidden sm:hidden">
+                {e2eeState?.safetyCode ? e2eeState.safetyCode : 'E2EE'}
+              </span>
+            </button>
 
             {!isTerminalNotice && (
               <button
@@ -479,6 +498,56 @@ function ActiveCallWindow({
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* E2EE Verification Popover */}
+          {showE2eeDetails && (
+            <div className="absolute top-3 right-3 z-30 w-72 max-w-[calc(100%-1.5rem)] rounded-2xl bg-slate-900/95 border border-emerald-500/40 p-3.5 shadow-2xl backdrop-blur-md text-left">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-1.5 text-emerald-300 text-xs font-bold">
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>End-to-End Encrypted Call</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowE2eeDetails(false)}
+                  className="text-[11px] text-slate-400 hover:text-white cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Audio and video streams are peer-to-peer encrypted using WebRTC{' '}
+                <span className="font-semibold text-white">{e2eeState?.protocol || 'DTLS-SRTP'}</span>.
+              </p>
+              {e2eeState?.safetyCode ? (
+                <div className="mt-2.5 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                      Safety Code
+                    </p>
+                    <p className="text-base font-mono font-bold text-emerald-300 tracking-widest">
+                      {e2eeState.safetyCode}
+                    </p>
+                  </div>
+                  {e2eeState.fingerprintTag && (
+                    <div className="text-right">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-500">Digest</p>
+                      <p className="text-[11px] font-mono text-slate-300">
+                        {e2eeState.fingerprintTag}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-2 text-[11px] text-cyan-300">
+                  Verifying DTLS session keys once connected...
+                </p>
+              )}
+              <p className="mt-2 text-[10px] text-slate-400">
+                Compare this code with {activeCall.participantName} to confirm zero interception.
+              </p>
             </div>
           )}
 
