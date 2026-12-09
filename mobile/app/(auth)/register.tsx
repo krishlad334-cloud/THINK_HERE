@@ -38,15 +38,13 @@ const ACCOUNT_OPTIONS = [
   {
     id: 'client' as const,
     title: 'Client Account',
-    badge: '24h AI + Human Guarantee',
     description:
-      'Submit problems, business challenges, or technical questions and get guaranteed solutions from top consultants.',
+      'Share problems, business challenges, or technical questions and get solutions from verified consultants.',
     icon: User,
   },
   {
     id: 'consultant' as const,
     title: 'Consultant Account',
-    badge: 'Verified Network',
     description:
       'Browse client submissions, claim consultation ownership, advise founders, and earn on successful delivery.',
     icon: Briefcase,
@@ -248,16 +246,9 @@ export default function RegisterScreen() {
                   </View>
 
                   <View style={styles.roleBody}>
-                    <View style={styles.roleTitleRow}>
-                      <Text style={[styles.roleTitle, { color: palette.text }]}>
-                        {option.title}
-                      </Text>
-                      <View style={[styles.roleBadge, { backgroundColor: palette.surface }]}>
-                        <Text style={[styles.roleBadgeText, { color: palette.accent }]}>
-                          {option.badge}
-                        </Text>
-                      </View>
-                    </View>
+                    <Text style={[styles.roleTitle, { color: palette.text }]}>
+                      {option.title}
+                    </Text>
                     <Text style={[styles.roleDesc, { color: palette.textMuted }]}>
                       {option.description}
                     </Text>

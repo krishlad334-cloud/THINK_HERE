@@ -3,7 +3,6 @@ import {
   API_BASE_URL,
   API_ORIGIN,
   REQUEST_TIMEOUT_MS,
-  WAKEUP_NOTICE_DELAY_MS,
   WAKEUP_RETRY_DELAY_MS,
 } from '@/constants/config';
 import {
@@ -19,17 +18,11 @@ let hasBackendResponded = false;
 let hasAttemptedFirstRetry = false;
 
 type UnauthorizedListener = (detail: { code: string; message: string }) => void;
-type WakeupListener = (message: string | null) => void;
 
 let unauthorizedListener: UnauthorizedListener | null = null;
-let wakeupListener: WakeupListener | null = null;
 
 export function registerUnauthorizedListener(fn: UnauthorizedListener | null) {
   unauthorizedListener = fn;
-}
-
-export function registerWakeupListener(fn: WakeupListener | null) {
-  wakeupListener = fn;
 }
 
 export function getSocketConfig() {
@@ -115,15 +108,6 @@ export async function apiRequest<T = any>(
     requestHeaders['Content-Type'] = 'application/json';
   }
 
-  let slowTimer: ReturnType<typeof setTimeout> | null = null;
-  if (!hasBackendResponded) {
-    slowTimer = setTimeout(() => {
-      wakeupListener?.(
-        'OverThink server is waking up (free Render tier sleeps when idle) — please hold on...'
-      );
-    }, WAKEUP_NOTICE_DELAY_MS);
-  }
-
   const execute = () =>
     apiClient.request({
       url: normalizedEndpoint,
@@ -148,11 +132,6 @@ export async function apiRequest<T = any>(
 
       if (!hasBackendResponded && !hasAttemptedFirstRetry && isNetworkOrTimeout) {
         hasAttemptedFirstRetry = true;
-        wakeupListener?.(
-          `OverThink server is waking up — retrying automatically in ${Math.round(
-            WAKEUP_RETRY_DELAY_MS / 1000
-          )}s...`
-        );
         await wait(WAKEUP_RETRY_DELAY_MS);
         response = await execute();
       } else {
@@ -160,9 +139,6 @@ export async function apiRequest<T = any>(
       }
     }
   } catch (err) {
-    if (slowTimer) clearTimeout(slowTimer);
-    wakeupListener?.(null);
-
     const axiosErr = err as AxiosError<any>;
     if (axiosErr.response) {
       const resStatus = axiosErr.response.status;
@@ -207,10 +183,8 @@ export async function apiRequest<T = any>(
     throw new ApiError(networkMsg, { code: 'NETWORK_ERROR' });
   }
 
-  if (slowTimer) clearTimeout(slowTimer);
   if (!WAKEUP_STATUS_CODES.has(response.status)) {
     hasBackendResponded = true;
-    wakeupListener?.(null);
   }
 
   const payload = response.data;

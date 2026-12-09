@@ -24,9 +24,6 @@ export default function SamplePreview({ reducedMotion = false }) {
           reducedMotion={reducedMotion}
           className="mx-auto mb-10 sm:mb-12 max-w-3xl text-center space-y-3"
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#5EEAD4]/35 bg-[#15122B]/80 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#5EEAD4]">
-            Inside the Workspace
-          </span>
           <h2 className="font-display text-3xl font-bold tracking-tight text-[#F5F3FF] sm:text-5xl">
             See How Your{' '}
             <span className="bg-gradient-to-r from-[#A855F7] to-[#5EEAD4] bg-clip-text text-transparent">

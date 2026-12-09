@@ -15,6 +15,7 @@
         "NSCameraUsageDescription": "OverThink uses your camera for profile photos and live consultation video calls.",
         "NSMicrophoneUsageDescription": "OverThink uses your microphone for voice input and live consultation audio/video calls.",
         "NSPhotoLibraryUsageDescription": "OverThink accesses your photo library so you can attach images to thoughts and chats.",
+        "NSContactsUsageDescription": "OverThink uses contacts access only when you choose to share contact details or connect.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -30,6 +31,8 @@
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
+        "android.permission.READ_CONTACTS",
+        "android.permission.POST_NOTIFICATIONS",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
@@ -58,7 +61,8 @@
           "photosPermission": "Allow OverThink to access your photos for profile pictures and chat attachments.",
           "cameraPermission": "Allow OverThink to use your camera for profile pictures and attachments."
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true

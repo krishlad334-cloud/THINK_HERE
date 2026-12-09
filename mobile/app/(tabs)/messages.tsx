@@ -127,13 +127,11 @@ export default function MessagesTab() {
               title="No active consultation chats"
               description={
                 isClientRole
-                  ? 'Submit an OverThink and once a consultant accepts it, your 1-on-1 chat room appears here.'
+                  ? 'Tap the + button on Home to share a thought. Once a consultant accepts it, your 1-on-1 chat room appears here.'
                   : 'Accept a client OverThink from the Feed tab to open a consultation room.'
               }
-              actionLabel={isClientRole ? 'Submit OverThink' : 'Browse Feed'}
-              onAction={() =>
-                router.push(isClientRole ? '/thought/new' : '/(tabs)')
-              }
+              actionLabel={isClientRole ? 'Go to Home' : 'Browse Feed'}
+              onAction={() => router.push('/(tabs)')}
             />
           )
         }

@@ -4,7 +4,6 @@ import {
   Lightbulb,
   MessageSquare,
   PhoneCall,
-  Plus,
   Search,
   Video,
   X,
@@ -212,9 +211,7 @@ function MyThoughtsView() {
             <EmptyState
               icon={<Lightbulb size={24} color={palette.accent} />}
               title="No thoughts match your filters"
-              description="Submit a new OverThink or clear your search filters to see your consultations."
-              actionLabel="Submit New Thought"
-              onAction={() => router.push('/thought/new')}
+              description="Tap the + button on Home to share a new thought, or clear your filters."
             />
           )
         }
@@ -284,13 +281,6 @@ function MyThoughtsView() {
           </View>
         )}
       />
-
-      <Pressable
-        onPress={() => router.push('/thought/new')}
-        style={[styles.fab, { backgroundColor: palette.primary }]}
-      >
-        <Plus size={24} color={BRAND_COLORS.brandSecondary} />
-      </Pressable>
     </View>
   );
 }

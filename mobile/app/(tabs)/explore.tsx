@@ -151,11 +151,11 @@ function ClientExploreHub() {
     }
     setPreferredConsultant(consultant);
     showToast(
-      'Request Consultation',
-      `Submit your OverThink to request ${consultant.name}.`,
+      'Consultant Selected',
+      `Tap the + button on Home to start a consultation with ${consultant.name}.`,
       'info'
     );
-    router.push('/thought/new');
+    router.push('/(tabs)');
   };
 
   return (
@@ -290,9 +290,9 @@ function ClientExploreHub() {
               <EmptyState
                 icon={<ShieldCheck size={24} color={palette.accent} />}
                 title="No consultants match your filters"
-                description="Try clearing your skill filter or submit your OverThink directly."
-                actionLabel="Submit OverThink"
-                onAction={() => router.push('/thought/new')}
+                description="Try clearing your skill filter or tap + on Home to share your thought."
+                actionLabel="Go to Home"
+                onAction={() => router.push('/(tabs)')}
               />
             )
           }

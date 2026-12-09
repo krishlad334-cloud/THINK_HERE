@@ -25,9 +25,8 @@ export const API_BASE_URL = normalizeApiBaseUrl(
 );
 export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 
-const WAKEUP_NOTICE_DELAY_MS = 3500;
-const WAKEUP_RETRY_DELAY_MS = 7000;
 const REQUEST_TIMEOUT_MS = 45000;
+const WAKEUP_RETRY_DELAY_MS = 7000;
 const WAKEUP_STATUS_CODES = new Set([502, 503, 504]);
 
 let hasBackendResponded = false;
@@ -53,46 +52,6 @@ export function resolveAssetUrl(pathOrUrl = '') {
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const showWakeBanner = (message) => {
-  if (typeof document === 'undefined' || !document.body) return;
-  let banner = document.getElementById('overthink-wake-banner');
-  if (!banner) {
-    banner = document.createElement('div');
-    banner.id = 'overthink-wake-banner';
-    banner.setAttribute('role', 'status');
-    banner.setAttribute('aria-live', 'polite');
-    banner.style.cssText = [
-      'position: fixed',
-      'top: 14px',
-      'left: 50%',
-      'transform: translateX(-50%)',
-      'z-index: 9999',
-      'max-width: calc(100vw - 32px)',
-      'padding: 10px 18px',
-      'border-radius: 9999px',
-      'background: rgba(15, 23, 42, 0.94)',
-      'border: 1px solid rgba(251, 191, 36, 0.45)',
-      'color: #fde68a',
-      'font-size: 13px',
-      'font-weight: 500',
-      'box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35)',
-      'text-align: center',
-      'backdrop-filter: blur(8px)',
-    ].join('; ');
-    document.body.appendChild(banner);
-  }
-  banner.textContent = message;
-  banner.style.display = 'block';
-};
-
-const hideWakeBanner = () => {
-  if (typeof document === 'undefined') return;
-  const banner = document.getElementById('overthink-wake-banner');
-  if (banner) {
-    banner.style.display = 'none';
-  }
-};
 
 const fetchWithTimeout = async (url, fetchOptions) => {
   const controller = new AbortController();
@@ -196,15 +155,6 @@ export async function apiRequest(endpoint, options = {}) {
     body: requestBody,
   };
 
-  let slowNoticeTimer = null;
-  if (!hasBackendResponded) {
-    slowNoticeTimer = setTimeout(() => {
-      showWakeBanner(
-        'OverThink server is waking up (free hosting sleeps when idle) — please hold on...'
-      );
-    }, WAKEUP_NOTICE_DELAY_MS);
-  }
-
   let response;
   try {
     try {
@@ -220,11 +170,6 @@ export async function apiRequest(endpoint, options = {}) {
 
       if (!hasBackendResponded && !hasAttemptedFirstRetry && isNetworkOrTimeout) {
         hasAttemptedFirstRetry = true;
-        showWakeBanner(
-          `OverThink server is waking up — retrying automatically in ${
-            WAKEUP_RETRY_DELAY_MS / 1000
-          } seconds...`
-        );
         await wait(WAKEUP_RETRY_DELAY_MS);
         response = await fetchWithTimeout(requestUrl, fetchOptions);
       } else {
@@ -232,20 +177,15 @@ export async function apiRequest(endpoint, options = {}) {
       }
     }
   } catch (networkErr) {
-    if (slowNoticeTimer) clearTimeout(slowNoticeTimer);
-    hideWakeBanner();
     const message =
       networkErr?.name === 'AbortError'
-        ? 'OverThink server is taking longer than expected to wake up. Please retry in a few seconds.'
+        ? 'OverThink server is taking longer than expected to respond. Please retry in a few seconds.'
         : 'Unable to reach OverThink server. Please ensure the backend is online or try again shortly.';
     throw new Error(message);
   }
 
-  if (slowNoticeTimer) clearTimeout(slowNoticeTimer);
-
   if (!WAKEUP_STATUS_CODES.has(response.status)) {
     hasBackendResponded = true;
-    hideWakeBanner();
   }
 
   let payload = null;

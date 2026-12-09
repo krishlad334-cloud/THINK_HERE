@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { ArrowRight, Briefcase, MessageSquare, ShieldCheck, Sparkles } from 'lucide-react-native';
+import { ArrowRight, Briefcase, MessageSquare, Sparkles } from 'lucide-react-native';
 import React, { useRef, useState } from 'react';
 import {
   Dimensions,
@@ -14,35 +14,32 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '@/components/AppButton';
 import { OverThinkLogo } from '@/components/OverThinkLogo';
 import { useAuth } from '@/contexts/AuthContext';
-import { BRAND_COLORS, RADII } from '@/theme/tokens';
+import { BRAND_COLORS } from '@/theme/tokens';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const SLIDES = [
   {
     id: '1',
-    badge: '24-Hour SLA Guarantee',
     title: 'Turn Every OverThink Into a Clear Action Plan',
     description:
-      'Submit career, startup, engineering, or strategy challenges and receive verified human consultant guidance within 24 hours — backed by AI fallback.',
+      'Share career, startup, engineering, or strategy challenges and get clear guidance from verified human consultants within 24 hours.',
     icon: Sparkles,
     accent: BRAND_COLORS.brandSecondary,
   },
   {
     id: '2',
-    badge: 'Encrypted 1-on-1 Rooms',
     title: 'Real-Time Chat & Consultation Calls',
     description:
-      'Collaborate directly with domain veterans inside privacy-shielded chat rooms with instant file sharing, replies, and audio/video call signaling.',
+      'Collaborate directly with domain specialists in private 1-on-1 chat rooms with instant file sharing, replies, and audio/video calls.',
     icon: MessageSquare,
     accent: BRAND_COLORS.brandPrimary,
   },
   {
     id: '3',
-    badge: 'Career & Consultant Network',
-    title: 'AI Resume Matching & Verified Experts',
+    title: 'Career Hub & Verified Experts',
     description:
-      'Scan your resume against 21 industries, apply with 3-step Easy Apply, or join as a certified consultant after passing the qualification exam.',
+      'Match your resume across 21 industries, apply with 3-step Easy Apply, or join as a verified consultant.',
     icon: Briefcase,
     accent: BRAND_COLORS.accentYellow,
   },
@@ -97,11 +94,6 @@ export default function OnboardingScreen() {
             <View style={[styles.slide, { width: SCREEN_WIDTH }]}>
               <View style={styles.iconCard}>
                 <SlideIcon size={44} color={item.accent} />
-              </View>
-
-              <View style={styles.pill}>
-                <ShieldCheck size={14} color={BRAND_COLORS.brandSecondary} />
-                <Text style={styles.pillText}>{item.badge}</Text>
               </View>
 
               <Text style={styles.title}>{item.title}</Text>
@@ -184,22 +176,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
-  },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: RADII.pill,
-    backgroundColor: 'rgba(94, 234, 212, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(94, 234, 212, 0.28)',
-  },
-  pillText: {
-    color: BRAND_COLORS.brandSecondary,
-    fontSize: 12,
-    fontWeight: '700',
   },
   title: {
     color: '#F5F3FF',

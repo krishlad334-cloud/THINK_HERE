@@ -5,7 +5,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import {
   ArrowRight,
-  Clock,
   FileText,
   Image as ImageIcon,
   Paperclip,
@@ -25,7 +24,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '@/components/AppButton';
 import { AppInput } from '@/components/AppInput';
-import { MAX_UPLOAD_BYTES, THOUGHT_CATEGORIES } from '@/constants/config';
+import { MAX_UPLOAD_BYTES, THOUGHT_CATEGORIES, TOPIC_SUGGESTIONS } from '@/constants/config';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -175,9 +174,9 @@ export default function NewThoughtScreen() {
         ]}
       >
         <View style={{ flex: 1 }}>
-          <Text style={[styles.headerTitle, { color: palette.text }]}>Submit an OverThink</Text>
+          <Text style={[styles.headerTitle, { color: palette.text }]}>New Thought &amp; Chat</Text>
           <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
-            Direct connection to verified consultants
+            Share your challenge and attach files for a specialist
           </Text>
         </View>
         <Pressable
@@ -211,6 +210,32 @@ export default function NewThoughtScreen() {
             </Pressable>
           </View>
         ) : null}
+
+        <View style={{ gap: 8 }}>
+          <Text style={[styles.sectionLabel, { color: palette.textSecondary }]}>
+            Quick Topic Starters (Optional)
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {TOPIC_SUGGESTIONS.slice(0, 4).map((item) => (
+              <Pressable
+                key={item.id}
+                onPress={() => {
+                  setValue('title', item.label);
+                  setValue('category', item.category);
+                  setValue('description', item.prompt);
+                }}
+                style={[
+                  styles.starterChip,
+                  { backgroundColor: palette.card, borderColor: palette.border },
+                ]}
+              >
+                <Text style={{ color: palette.text, fontSize: 12, fontWeight: '700' }}>
+                  {item.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
 
         <Controller
           control={control}
@@ -353,26 +378,13 @@ export default function NewThoughtScreen() {
           ))}
         </View>
 
-        <View
-          style={[
-            styles.slaBox,
-            { backgroundColor: palette.accentSoft, borderColor: palette.accent },
-          ]}
-        >
-          <Clock size={16} color={palette.accent} />
-          <Text style={{ flex: 1, color: palette.textSecondary, fontSize: 12, lineHeight: 17 }}>
-            <Text style={{ fontWeight: '800', color: palette.text }}>Instant Workflow: </Text>
-            Submitted immediately and visible in the Consultant Panel.
-          </Text>
-        </View>
-
         <AppButton
           title={
             isUploading
               ? 'Uploading Attachment...'
               : submitThought.isPending
-                ? 'Submitting OverThink...'
-                : 'Submit OverThink & Send to Consultants'
+                ? 'Sending...'
+                : 'Share & Start Consultation'
           }
           loading={submitThought.isPending || isUploading}
           size="lg"
@@ -444,12 +456,10 @@ const styles = StyleSheet.create({
     borderRadius: RADII.md,
     borderWidth: 1,
   },
-  slaBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: RADII.md,
+  starterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
     borderWidth: 1,
   },
 });
