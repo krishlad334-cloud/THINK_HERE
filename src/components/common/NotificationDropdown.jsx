@@ -65,7 +65,7 @@ export default function NotificationDropdown() {
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-[#0891b2] rounded-full ring-2 ring-white">
+          <span className="absolute top-0.5 right-0.5 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-[#0891b2] rounded-full ring-2 ring-white">
             {unreadCount}
           </span>
         )}
@@ -147,7 +147,7 @@ export default function NotificationDropdown() {
             )}
           </div>
 
-          <div className="p-2.5 bg-slate-50/80 border-t border-slate-100 text-center">
+          <div className="p-2.5 bg-slate-50/70 border-t border-slate-100 text-center">
             <span className="text-[11px] text-slate-500 font-medium">
               OverThink Real-time Notifications
             </span>
