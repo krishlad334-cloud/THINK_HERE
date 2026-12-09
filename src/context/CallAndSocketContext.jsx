@@ -14,7 +14,9 @@ import {
 } from '../lib/api';
 import {
   classifyMediaError,
+  computeCallSafetyCode,
   extractCallId,
+  extractDtlsFingerprintFromSdp,
   normalizeCallPayload,
   requestCameraTrack,
   requestUserMediaForCall,
@@ -51,6 +53,7 @@ const IDLE_CALL_SOCKET_VALUE = {
   connectionStatus: 'idle',
   peerMediaState: { audioEnabled: true, videoEnabled: true },
   upgradeState: null,
+  e2eeState: { active: false, protocol: 'DTLS-SRTP', safetyCode: null, fingerprintTag: null },
   mediaPermissionError: null,
   clearMediaPermissionError: () => {},
   startCall: async () => false,
@@ -130,6 +133,12 @@ function AuthenticatedCallAndSocketManager({
     videoEnabled: true,
   });
   const [upgradeState, setUpgradeState] = useState(null); // null | 'outgoing_pending' | 'incoming_request'
+  const [e2eeState, setE2eeState] = useState({
+    active: false,
+    protocol: 'DTLS-SRTP',
+    safetyCode: null,
+    fingerprintTag: null,
+  });
   const [mediaPermissionError, setMediaPermissionError] = useState(null);
 
   // Operational refs so socket/WebRTC callbacks never suffer stale closures
@@ -266,7 +275,22 @@ function AuthenticatedCallAndSocketManager({
     setConnectionStatus('idle');
     setPeerMediaState({ audioEnabled: true, videoEnabled: true });
     setUpgradeState(null);
+    setE2eeState({ active: false, protocol: 'DTLS-SRTP', safetyCode: null, fingerprintTag: null });
   }, [clearTimers]);
+
+  const syncE2eeFromPeerConnection = useCallback((pc, callId) => {
+    if (!pc) return;
+    const localFp = extractDtlsFingerprintFromSdp(pc.localDescription?.sdp);
+    const remoteFp = extractDtlsFingerprintFromSdp(pc.remoteDescription?.sdp);
+    if (!localFp || !remoteFp) return;
+    const verified = computeCallSafetyCode(localFp, remoteFp, callId);
+    setE2eeState({
+      active: true,
+      protocol: 'DTLS-SRTP',
+      safetyCode: verified?.safetyCode || null,
+      fingerprintTag: verified?.fingerprintTag || null,
+    });
+  }, []);
 
   const resetAllCallState = useCallback(() => {
     teardownMediaAndWebRTC();
@@ -484,6 +508,7 @@ function AuthenticatedCallAndSocketManager({
 
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
+        syncE2eeFromPeerConnection(pc, callId);
 
         socketRef.current?.emit('call:answer', {
           callId,
@@ -504,7 +529,7 @@ function AuthenticatedCallAndSocketManager({
         console.warn('[WebRTC] Failed handling call:offer:', err.message);
       }
     },
-    [flushPendingIceCandidates, setActiveCallSync]
+    [flushPendingIceCandidates, setActiveCallSync, syncE2eeFromPeerConnection]
   );
 
   const scheduleAutoClose = useCallback(
@@ -1527,6 +1552,7 @@ function AuthenticatedCallAndSocketManager({
       try {
         await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
         await flushPendingIceCandidates(pc);
+        syncE2eeFromPeerConnection(pc, callId);
         setActiveCallSync((prev) =>
           prev && String(prev.callId) === String(callId)
             ? {
@@ -1810,6 +1836,7 @@ function AuthenticatedCallAndSocketManager({
     setActiveCallSync,
     setIncomingCallSync,
     syncActiveCallsFromServer,
+    syncE2eeFromPeerConnection,
     teardownMediaAndWebRTC,
   ]);
 
@@ -1878,6 +1905,7 @@ function AuthenticatedCallAndSocketManager({
       connectionStatus,
       peerMediaState,
       upgradeState,
+      e2eeState,
       mediaPermissionError,
       clearMediaPermissionError: () => setMediaPermissionError(null),
 
@@ -1912,6 +1940,7 @@ function AuthenticatedCallAndSocketManager({
       connectionStatus,
       peerMediaState,
       upgradeState,
+      e2eeState,
       mediaPermissionError,
       startCall,
       acceptIncomingCall,
