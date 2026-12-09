@@ -1038,12 +1038,39 @@ function AuthenticatedCallAndSocketManager({
 
   const requestUpgradeToVideo = useCallback(async () => {
     const curr = activeCallRef.current;
-    if (!curr || curr.callType === 'video' || !curr.callId || !pcRef.current) return;
+    if (!curr || curr.callType === 'video') return;
     if (upgradeState === 'outgoing_pending') return;
 
     try {
       const { stream: camStream, track } = await requestCameraTrack('user');
       if (!track) {
+        stopMediaStream(camStream);
+        return;
+      }
+
+      // If still ringing/calling before RTCPeerConnection is created, enable camera immediately
+      if (!pcRef.current || curr.status !== 'connected') {
+        const currStream = localStreamRef.current || new MediaStream();
+        currStream.getVideoTracks().forEach((oldTrack) => {
+          try {
+            oldTrack.stop();
+          } catch {
+            // Ignore stop error
+          }
+          currStream.removeTrack(oldTrack);
+        });
+        currStream.addTrack(track);
+        const updatedStream = new MediaStream(currStream.getTracks());
+        localStreamRef.current = updatedStream;
+        setLocalStream(updatedStream);
+        isVideoOffRef.current = false;
+        setIsVideoOff(false);
+        setPeerMediaState((prev) => ({ ...prev, videoEnabled: true }));
+        setActiveCallSync((prev) => (prev ? { ...prev, callType: 'video' } : prev));
+        return;
+      }
+
+      if (!curr.callId) {
         stopMediaStream(camStream);
         return;
       }
@@ -1056,7 +1083,7 @@ function AuthenticatedCallAndSocketManager({
     } catch (err) {
       setMediaPermissionError(err.mediaError || classifyMediaError(err, 'video'));
     }
-  }, [upgradeState]);
+  }, [setActiveCallSync, upgradeState]);
 
   const respondToVideoUpgrade = useCallback(
     async (accepted) => {
