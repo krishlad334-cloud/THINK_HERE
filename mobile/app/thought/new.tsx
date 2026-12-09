@@ -24,6 +24,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AttachmentPreviewStrip } from '@/components/chat/AttachmentPreviewStrip';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
 import {
@@ -51,6 +52,7 @@ export default function NewThoughtScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { palette } = useTheme();
+  const { t } = useLanguage();
   const { showToast } = useToast();
   const {
     preferredConsultant,
@@ -248,10 +250,10 @@ export default function NewThoughtScreen() {
 
         <View style={{ flex: 1 }}>
           <Text style={[styles.headerTitle, { color: palette.text }]}>
-            New Thought &amp; Chat
+            {t('newChatTitle')}
           </Text>
           <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
-            Describe your problem &amp; details below
+            {t('newChatSub')}
           </Text>
         </View>
       </View>
@@ -293,10 +295,10 @@ export default function NewThoughtScreen() {
             </View>
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={{ color: palette.text, fontSize: 14, fontWeight: '800' }}>
-                Share your problem
+                {t('shareProblemTitle')}
               </Text>
               <Text style={{ color: palette.textSecondary, fontSize: 13, lineHeight: 19 }}>
-                Write your question or problem details below and tap Send. You can also attach an image or file.
+                {t('shareProblemDesc')}
               </Text>
             </View>
           </View>
@@ -482,7 +484,7 @@ export default function NewThoughtScreen() {
               ? 'Uploading attachment...'
               : composerDisabled
                 ? 'Sent! Tap "New Message" above to ask another...'
-                : 'Describe your problem & details...'
+                : t('composerPlaceholder')
           }
           placeholderTextColor={palette.textMuted}
           multiline

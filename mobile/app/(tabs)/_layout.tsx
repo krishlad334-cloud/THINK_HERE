@@ -13,6 +13,7 @@ import {
 import React from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useConversationsQuery, useThoughtsQuery } from '@/hooks/useWorkspaceData';
 import { isClientThought } from '@/utils/thoughtFilters';
@@ -20,6 +21,7 @@ import { isClientThought } from '@/utils/thoughtFilters';
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { palette } = useTheme();
+  const { t } = useLanguage();
   const { user, role } = useAuth();
   const { data: conversations = [] } = useConversationsQuery();
   const { data: thoughts = [] } = useThoughtsQuery();
@@ -67,7 +69,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: isStaff ? 'Feed' : 'Home',
+          title: isStaff ? t('tabFeed') : t('tabHome'),
           tabBarIcon: ({ color, size }) =>
             isStaff ? <FileSearch size={size - 1} color={color} /> : <Home size={size - 1} color={color} />,
         }}
@@ -75,7 +77,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="thoughts"
         options={{
-          title: isStaff ? 'Consults' : 'Thoughts',
+          title: isStaff ? t('tabConsults') : t('tabThoughts'),
           tabBarBadge: thoughtsBadgeCount > 0 ? thoughtsBadgeCount : undefined,
           tabBarIcon: ({ color, size }) =>
             isStaff ? (
@@ -88,7 +90,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="messages"
         options={{
-          title: 'Messages',
+          title: t('tabMessages'),
           tabBarBadge: unreadMessagesCount > 0 ? unreadMessagesCount : undefined,
           tabBarIcon: ({ color, size }) => <MessageSquare size={size - 1} color={color} />,
         }}
@@ -96,7 +98,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="explore"
         options={{
-          title: isStaff ? 'Analytics' : 'Explore',
+          title: isStaff ? t('tabAnalytics') : t('tabExplore'),
           tabBarIcon: ({ color, size }) =>
             isStaff ? (
               <BarChart3 size={size - 1} color={color} />
@@ -108,7 +110,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
+          title: t('tabProfile'),
           tabBarIcon: ({ color, size }) =>
             isStaff ? <Briefcase size={size - 1} color={color} /> : <UserIcon size={size - 1} color={color} />,
         }}

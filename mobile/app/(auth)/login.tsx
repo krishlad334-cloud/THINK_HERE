@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { AlertCircle, ArrowRight, Briefcase, Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
@@ -22,15 +23,13 @@ import { checkApiHealth } from '@/services/authService';
 import { BRAND_COLORS, RADII } from '@/theme/tokens';
 import { loginSchema } from '@/utils/validation';
 
+const LAST_IDENTIFIER_KEY = 'overthink_last_identifier_v1';
+
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { palette } = useTheme();
   const { login, loginDemoConsultant } = useAuth();
-
-  useEffect(() => {
-    checkApiHealth().catch(() => {});
-  }, []);
 
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState('');
@@ -39,6 +38,7 @@ export default function LoginScreen() {
   const {
     control,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(loginSchema),
@@ -48,15 +48,28 @@ export default function LoginScreen() {
     },
   });
 
+  useEffect(() => {
+    checkApiHealth().catch(() => {});
+    AsyncStorage.getItem(LAST_IDENTIFIER_KEY)
+      .then((saved) => {
+        if (saved && saved.trim()) {
+          setValue('identifier', saved.trim());
+        }
+      })
+      .catch(() => {});
+  }, [setValue]);
+
   const typedIdentifier = useWatch({ control, name: 'identifier' });
 
   const onSubmit = async (values: { identifier: string; password: string }) => {
     setServerError('');
-    const res = await login(values.identifier.trim(), values.password);
+    const trimmedId = values.identifier.trim();
+    const res = await login(trimmedId, values.password);
     if (!res?.success) {
       setServerError(res?.error || res?.message || 'Invalid email/mobile number or password.');
       return;
     }
+    AsyncStorage.setItem(LAST_IDENTIFIER_KEY, trimmedId).catch(() => {});
     if (res.user?.role === 'consultant' && !res.user?.assessmentPassed) {
       router.replace('/assessment');
     } else {

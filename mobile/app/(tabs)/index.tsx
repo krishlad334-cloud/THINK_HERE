@@ -30,6 +30,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { THOUGHT_CATEGORIES } from '@/constants/config';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useManualRefresh } from '@/hooks/useManualRefresh';
 import {
@@ -65,6 +66,7 @@ export default function HomeOrFeedTab() {
 function ClientHomeDashboard() {
   const router = useRouter();
   const { palette } = useTheme();
+  const { t } = useLanguage();
   const { user } = useAuth();
   const { data: thoughts = [], isLoading, isError, error, refetch } = useThoughtsQuery();
   const { refreshing, onRefresh } = useManualRefresh(refetch);
@@ -103,19 +105,19 @@ function ClientHomeDashboard() {
           ]}
         >
           <Text style={[styles.heroTitle, { color: palette.text }]}>
-            What&apos;s on your mind today, {firstName}?
+            {t('homeGreetingPrefix')} {firstName}?
           </Text>
           <Text style={[styles.heroSub, { color: palette.textMuted }]}>
-            Tap the + button below to share a thought, attach files, and start a consultation.
+            {t('homeTapPlus')}
           </Text>
         </View>
 
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: palette.text }]}>Recent Activity</Text>
+          <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('recentActivity')}</Text>
           {myThoughts.length > 0 ? (
             <Pressable onPress={() => router.push('/(tabs)/thoughts')}>
               <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>
-                View All
+                {t('viewAll')}
               </Text>
             </Pressable>
           ) : null}
@@ -133,8 +135,8 @@ function ClientHomeDashboard() {
         ) : myThoughts.length === 0 ? (
           <EmptyState
             icon={<Lightbulb size={24} color={palette.accent} />}
-            title="No thoughts yet"
-            description="Tap the + button in the bottom-right corner to share your first thought or question."
+            title={t('noThoughtsYet')}
+            description={t('noThoughtsHint')}
           />
         ) : (
           <View style={{ gap: 10 }}>
@@ -188,6 +190,7 @@ function ClientHomeDashboard() {
 function ConsultantFeedView() {
   const router = useRouter();
   const { palette } = useTheme();
+  const { t } = useLanguage();
   const { user } = useAuth();
   const { data: thoughts = [], isLoading, isError, error, refetch } = useThoughtsQuery();
   const { refreshing, onRefresh } = useManualRefresh(refetch);
