@@ -3,7 +3,6 @@ name: Mobile Android EAS Build
 on:
   push:
     branches:
-      - main
       - preview
     paths:
       - 'mobile/package.json'
@@ -36,7 +35,7 @@ jobs:
     name: Build Android (${{ github.event.inputs.profile || 'preview' }})
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
 
     env:
       BUILD_PROFILE: ${{ github.event.inputs.profile || 'preview' }}
@@ -109,6 +108,26 @@ jobs:
               fs.appendFileSync(out, `artifact_url=${artifactUrl}\n`);
             }
           '
+
+      - name: Download APK for permanent release
+        if: steps.eas_build.outputs.build_status == 'finished' && env.BUILD_PROFILE == 'preview' && steps.eas_build.outputs.artifact_url != ''
+        run: |
+          curl -fsSL -o OverThink.apk "${{ steps.eas_build.outputs.artifact_url }}"
+          ls -lh OverThink.apk
+
+      - name: Publish permanent preview APK release
+        if: steps.eas_build.outputs.build_status == 'finished' && env.BUILD_PROFILE == 'preview' && steps.eas_build.outputs.artifact_url != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: preview-latest
+          name: OverThink Android Preview APK
+          prerelease: true
+          make_latest: true
+          files: OverThink.apk
+          body: |
+            Latest OverThink Android Preview APK.
+            - **Permanent Direct APK Download:** https://github.com/krishlad334-cloud/THINK_HERE/releases/download/preview-latest/OverThink.apk
+            - **Expo Build:** ${{ steps.eas_build.outputs.expo_url }}
 
       - name: Publish build summary
         if: always()

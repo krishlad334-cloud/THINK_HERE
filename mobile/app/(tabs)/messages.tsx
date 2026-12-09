@@ -19,6 +19,7 @@ import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useManualRefresh } from '@/hooks/useManualRefresh';
 import { useConversationsQuery, useThoughtsQuery } from '@/hooks/useWorkspaceData';
 import { RADII } from '@/theme/tokens';
 import { timeAgo } from '@/utils/formatters';
@@ -28,7 +29,8 @@ export default function MessagesTab() {
   const { palette } = useTheme();
   const { user, role } = useAuth();
   const { isUserOnline, typingByConv, isSocketConnected } = useSocket();
-  const { data: conversations = [], isLoading, isError, error, isRefetching, refetch } = useConversationsQuery();
+  const { data: conversations = [], isLoading, isError, error, refetch } = useConversationsQuery();
+  const { refreshing, onRefresh } = useManualRefresh(refetch);
   const { data: thoughts = [] } = useThoughtsQuery();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -121,7 +123,7 @@ export default function MessagesTab() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
         }
         ListEmptyComponent={
           isLoading ? (

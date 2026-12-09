@@ -15,9 +15,9 @@ export const API_BASE_URL = normalizeApiBaseUrl(
 
 export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 
-export const REQUEST_TIMEOUT_MS = 45000;
+export const REQUEST_TIMEOUT_MS = 25000;
 export const WAKEUP_NOTICE_DELAY_MS = 3500;
-export const WAKEUP_RETRY_DELAY_MS = 6500;
+export const WAKEUP_RETRY_DELAY_MS = 3500;
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 export const SECURE_STORE_KEYS = {

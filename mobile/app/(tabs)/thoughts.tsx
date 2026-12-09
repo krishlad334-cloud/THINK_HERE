@@ -29,6 +29,7 @@ import { THOUGHT_CATEGORIES } from '@/constants/config';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useManualRefresh } from '@/hooks/useManualRefresh';
 import { useConversationsQuery, useThoughtsQuery } from '@/hooks/useWorkspaceData';
 import { BRAND_COLORS, RADII } from '@/theme/tokens';
 import { Thought } from '@/types';
@@ -46,7 +47,8 @@ function MyThoughtsView() {
   const router = useRouter();
   const { palette } = useTheme();
   const { user } = useAuth();
-  const { data: thoughts = [], isLoading, isError, error, isRefetching, refetch } = useThoughtsQuery();
+  const { data: thoughts = [], isLoading, isError, error, refetch } = useThoughtsQuery();
+  const { refreshing, onRefresh } = useManualRefresh(refetch);
   const { data: conversations = [] } = useConversationsQuery();
 
   const [filterMode, setFilterMode] = useState<'all' | 'consultant_responses' | 'ai_responses'>('all');
@@ -104,7 +106,7 @@ function MyThoughtsView() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
         }
         ListHeaderComponent={
           <View style={styles.headerBlock}>
@@ -285,7 +287,8 @@ function MyConsultationsView() {
   const { palette } = useTheme();
   const { user } = useAuth();
   const { startCall, activeCall } = useSocket();
-  const { data: thoughts = [], isLoading, isError, error, isRefetching, refetch } = useThoughtsQuery();
+  const { data: thoughts = [], isLoading, isError, error, refetch } = useThoughtsQuery();
+  const { refreshing, onRefresh } = useManualRefresh(refetch);
   const { data: conversations = [] } = useConversationsQuery();
 
   const myConsultations = useMemo(
@@ -321,7 +324,7 @@ function MyConsultationsView() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
         }
         ListEmptyComponent={
           isLoading ? (

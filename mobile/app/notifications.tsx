@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/EmptyState';
 import { QueryStateCard } from '@/components/QueryStateCard';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useManualRefresh } from '@/hooks/useManualRefresh';
 import {
   useConversationsQuery,
   useMarkAllNotificationsReadMutation,
@@ -20,7 +21,8 @@ export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { palette } = useTheme();
-  const { data: notifications = [], isLoading, isError, error, isRefetching, refetch } = useNotificationsQuery();
+  const { data: notifications = [], isLoading, isError, error, refetch } = useNotificationsQuery();
+  const { refreshing, onRefresh } = useManualRefresh(refetch);
   const { data: conversations = [] } = useConversationsQuery();
   const markRead = useMarkNotificationReadMutation();
   const markAllRead = useMarkAllNotificationsReadMutation();
@@ -95,7 +97,7 @@ export default function NotificationsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
         }
         ListEmptyComponent={
           isLoading ? (
