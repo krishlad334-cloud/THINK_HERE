@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { AlertCircle, ArrowRight, Briefcase, Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
@@ -18,6 +18,7 @@ import { AppInput } from '@/components/AppInput';
 import { OverThinkLogo } from '@/components/OverThinkLogo';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { checkApiHealth } from '@/services/authService';
 import { BRAND_COLORS, RADII } from '@/theme/tokens';
 import { loginSchema } from '@/utils/validation';
 
@@ -26,6 +27,10 @@ export default function LoginScreen() {
   const router = useRouter();
   const { palette } = useTheme();
   const { login, loginDemoConsultant } = useAuth();
+
+  useEffect(() => {
+    checkApiHealth().catch(() => {});
+  }, []);
 
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState('');

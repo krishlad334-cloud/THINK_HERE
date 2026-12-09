@@ -38,6 +38,7 @@ import { JOB_INDUSTRIES, WORK_MODE_FILTERS } from '@/constants/jobsCatalog';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
+import { useManualRefresh } from '@/hooks/useManualRefresh';
 import {
   useConsultantsQuery,
   useConversationsQuery,
@@ -71,7 +72,8 @@ function ClientExploreHub() {
   const { palette } = useTheme();
   const { user, setPreferredConsultant } = useAuth();
   const { showToast } = useToast();
-  const { data: consultants = [], isLoading, isError, error, isRefetching, refetch } = useConsultantsQuery();
+  const { data: consultants = [], isLoading, isError, error, refetch } = useConsultantsQuery();
+  const { refreshing, onRefresh } = useManualRefresh(refetch);
   const { data: thoughts = [] } = useThoughtsQuery();
   const { data: conversations = [] } = useConversationsQuery();
   const syncedJobs = useSyncedJobs();
@@ -221,7 +223,7 @@ function ClientExploreHub() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
           }
           ListHeaderComponent={
             <View style={{ gap: 10, marginBottom: 4 }}>
@@ -594,7 +596,8 @@ function ClientExploreHub() {
 function ConsultantAnalyticsView() {
   const { palette } = useTheme();
   const { user } = useAuth();
-  const { data: thoughts = [], isRefetching, refetch } = useThoughtsQuery();
+  const { data: thoughts = [], refetch } = useThoughtsQuery();
+  const { refreshing, onRefresh } = useManualRefresh(refetch);
   const [referenceDate] = useState(() => new Date());
 
   const myConsultations = useMemo(
@@ -660,7 +663,7 @@ function ConsultantAnalyticsView() {
       <ScrollView
         contentContainerStyle={styles.analyticsScroll}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
         }
       >
         <View style={styles.kpiGrid}>

@@ -198,6 +198,18 @@ export default function NewThoughtScreen() {
     setInputText('');
     setAttachments([]);
 
+    const tempBubbleId = `temp-bubble-${Date.now()}`;
+    setSentBubbles((prev) => [
+      ...prev,
+      {
+        id: tempBubbleId,
+        text: descriptionText,
+        attachments: pendingAttachments,
+        timeLabel: 'Sending...',
+      },
+    ]);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+
     try {
       const created = await submitThought.mutateAsync({
         title: derivedTitle,
@@ -213,18 +225,15 @@ export default function NewThoughtScreen() {
       if (created) {
         setSubmittedThought(created);
         setPreferredConsultant(null);
-        setSentBubbles((prev) => [
-          ...prev,
-          {
-            id: created.id || `thought-${Date.now()}`,
-            text: descriptionText,
-            attachments: pendingAttachments,
-            timeLabel: 'Just now',
-          },
-        ]);
+        setSentBubbles((prev) =>
+          prev.map((b) =>
+            b.id === tempBubbleId ? { ...b, id: created.id || b.id, timeLabel: 'Just now' } : b
+          )
+        );
         setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
       }
     } catch {
+      setSentBubbles((prev) => prev.filter((b) => b.id !== tempBubbleId));
       setInputText((prev) => prev || trimmed);
       setAttachments((prev) => (prev.length ? prev : pendingAttachments));
     }

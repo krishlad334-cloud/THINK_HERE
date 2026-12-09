@@ -75,6 +75,7 @@ export function useThoughtsQuery() {
     queryKey: isStaff ? QUERY_KEYS.ALL_THOUGHTS : QUERY_KEYS.MY_THOUGHTS,
     enabled: isAuthenticated && Boolean(user?.id),
     refetchInterval: 20_000,
+    placeholderData: (prev) => prev,
     queryFn: async () => {
       const res = isStaff
         ? await getAllThoughts({ limit: 100 }, normalizeOpts)
@@ -128,6 +129,7 @@ export function useConversationsQuery() {
     queryKey: QUERY_KEYS.CONVERSATIONS,
     enabled: isAuthenticated && Boolean(user?.id),
     refetchInterval: 15_000,
+    placeholderData: (prev) => prev,
     queryFn: getConversations,
   });
 }
@@ -215,15 +217,55 @@ export function useSubmitThoughtMutation() {
         attachments: input.attachments || [],
       });
     },
-    onSuccess: (created) => {
-      queryClient.setQueryData<Thought[]>(queryKey, (prev = []) => [created, ...prev]);
+    onMutate: (input) => {
+      const tempId = `temp_think_${Date.now()}`;
+      const aiAnalysis = analyzeThought(input.title, input.description, input.attachments || []);
+      const assignedCategory = input.category || aiAnalysis.category || 'General Consultation';
+      const optimistic: Thought = {
+        id: tempId,
+        isOptimistic: true,
+        clientId: user?.id || null,
+        clientName: user?.name || 'You',
+        clientEmail: user?.email || null,
+        clientAvatar: user?.avatar || null,
+        consultantId: null,
+        assignedConsultantId: null,
+        assignedConsultantName: null,
+        assignedConsultantAvatar: null,
+        title: input.title.trim(),
+        description: (input.description || input.title).trim(),
+        backendCategory: 'other',
+        category: assignedCategory,
+        urgency: input.urgency || 'Standard',
+        solverType: 'human',
+        status: 'pending',
+        tags: input.tags || aiAnalysis.tags || [assignedCategory],
+        attachments: input.attachments || [],
+        replies: [],
+        solutions: [],
+        isSaved: false,
+        createdAt: new Date().toISOString(),
+      };
+      queryClient.setQueryData<Thought[]>(queryKey, (prev = []) => [optimistic, ...prev]);
+      return { tempId };
+    },
+    onSuccess: (created, _vars, ctx) => {
+      queryClient.setQueryData<Thought[]>(queryKey, (prev = []) => {
+        const filtered = prev.filter((t) => t.id !== ctx?.tempId && t.id !== created.id);
+        return [created, ...filtered];
+      });
       showToast(
         'OverThink Submitted!',
         `"${created.title.slice(0, 42)}..." is now live for consultants to review.`,
         'success'
       );
     },
-    onError: (err: any) => {
+    onError: (err: any, _vars, ctx) => {
+      if (ctx?.tempId) {
+        queryClient.setQueryData<Thought[]>(queryKey, (prev = []) =>
+          prev.filter((t) => t.id !== ctx.tempId)
+        );
+      }
       showToast('Submission Failed', err?.message || 'Could not submit OverThink.', 'error');
     },
   });

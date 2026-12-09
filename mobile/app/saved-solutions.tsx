@@ -8,6 +8,7 @@ import { QueryStateCard } from '@/components/QueryStateCard';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useManualRefresh } from '@/hooks/useManualRefresh';
 import { useThoughtsQuery, useToggleSaveThoughtMutation } from '@/hooks/useWorkspaceData';
 import { BRAND_COLORS, RADII } from '@/theme/tokens';
 import { isClientThought } from '@/utils/thoughtFilters';
@@ -17,7 +18,8 @@ export default function SavedSolutionsScreen() {
   const router = useRouter();
   const { palette } = useTheme();
   const { user } = useAuth();
-  const { data: thoughts = [], isLoading, isError, error, isRefetching, refetch } = useThoughtsQuery();
+  const { data: thoughts = [], isLoading, isError, error, refetch } = useThoughtsQuery();
+  const { refreshing, onRefresh } = useManualRefresh(refetch);
   const toggleSave = useToggleSaveThoughtMutation();
 
   const savedThoughts = useMemo(
@@ -53,7 +55,7 @@ export default function SavedSolutionsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
         }
         ListEmptyComponent={
           isLoading ? (

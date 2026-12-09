@@ -30,6 +30,7 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { THOUGHT_CATEGORIES } from '@/constants/config';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useManualRefresh } from '@/hooks/useManualRefresh';
 import {
   useAcceptThoughtMutation,
   useConversationsQuery,
@@ -63,7 +64,8 @@ function ClientHomeDashboard() {
   const router = useRouter();
   const { palette } = useTheme();
   const { user } = useAuth();
-  const { data: thoughts = [], isLoading, isError, error, isRefetching, refetch } = useThoughtsQuery();
+  const { data: thoughts = [], isLoading, isError, error, refetch } = useThoughtsQuery();
+  const { refreshing, onRefresh } = useManualRefresh(refetch);
   const { data: conversations = [] } = useConversationsQuery();
 
   const myThoughts = useMemo(
@@ -89,7 +91,7 @@ function ClientHomeDashboard() {
       <ScrollView
         contentContainerStyle={styles.clientScroll}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
         }
       >
         <View
@@ -182,7 +184,8 @@ function ConsultantFeedView() {
   const router = useRouter();
   const { palette } = useTheme();
   const { user } = useAuth();
-  const { data: thoughts = [], isLoading, isError, error, isRefetching, refetch } = useThoughtsQuery();
+  const { data: thoughts = [], isLoading, isError, error, refetch } = useThoughtsQuery();
+  const { refreshing, onRefresh } = useManualRefresh(refetch);
   const { data: conversations = [] } = useConversationsQuery();
   const acceptMutation = useAcceptThoughtMutation();
 
@@ -276,7 +279,7 @@ function ConsultantFeedView() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.feedList}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
         }
         ListHeaderComponent={
           <View style={styles.feedHeader}>

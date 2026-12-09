@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { QueryStateCard } from '@/components/QueryStateCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useManualRefresh } from '@/hooks/useManualRefresh';
 import { useCallsQuery } from '@/hooks/useWorkspaceData';
 import { RADII } from '@/theme/tokens';
 import { formatCallTimer, formatDate } from '@/utils/formatters';
@@ -16,7 +17,8 @@ export default function CallsScreen() {
   const router = useRouter();
   const { palette } = useTheme();
   const { user } = useAuth();
-  const { data, isLoading, isError, error, isRefetching, refetch } = useCallsQuery();
+  const { data, isLoading, isError, error, refetch } = useCallsQuery();
+  const { refreshing, onRefresh } = useManualRefresh(refetch);
 
   const calls = data?.calls || [];
 
@@ -48,7 +50,7 @@ export default function CallsScreen() {
         keyExtractor={(item: any, idx) => String(item.id || item._id || idx)}
         contentContainerStyle={styles.list}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor={palette.accent} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
         }
         ListEmptyComponent={
           isLoading ? (
