@@ -148,7 +148,8 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-          if [ "${{ steps.eas_build.outputs.build_status }}" != "finished" ]; then
+          BUILD_STATUS_LOWER=$(printf '%s' "${{ steps.eas_build.outputs.build_status }}" | tr '[:upper:]' '[:lower:]')
+          if [ "${BUILD_STATUS_LOWER}" != "finished" ]; then
             echo "::error::EAS build did not finish successfully (status=${{ steps.eas_build.outputs.build_status }})"
             exit 1
           fi
