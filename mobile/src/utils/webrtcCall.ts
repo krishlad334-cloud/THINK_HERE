@@ -39,7 +39,8 @@ export function getWebRtcModule(): any | null {
 }
 
 export function isWebRtcNativeAvailable(): boolean {
-  return Boolean(getWebRtcModule());
+  if (Platform.OS === 'web') return false;
+  return Boolean(NativeModules && NativeModules.WebRTCModule);
 }
 
 export function stopNativeMediaStream(stream: any): void {
