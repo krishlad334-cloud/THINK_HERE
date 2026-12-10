@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/useApp';
 import UserAvatar from '../common/UserAvatar';
+import AvatarPhotoEditor from '../common/AvatarPhotoEditor';
 import VerifiedBadge from '../common/VerifiedBadge';
 import { isClientThought, isConsultantThought } from '../../utils/thoughtFilters';
 import { compressImageToDataUrl } from '../../utils/imageUtils';
@@ -10,10 +11,8 @@ import {
   CheckCircle,
   Lock,
   Save,
-  Camera,
   ShieldCheck,
   Clock,
-  Trash2,
   AlertCircle,
   Moon,
   Sun,
@@ -30,7 +29,6 @@ export default function ClientSettings() {
     toggleWorkspaceTheme,
   } = useApp();
 
-  const fileInputRef = useRef(null);
   const saveTimerRef = useRef(null);
 
   useEffect(() => {
@@ -66,9 +64,7 @@ export default function ClientSettings() {
     setDraft((prev) => ({ ...(prev || {}), [field]: value }));
   };
 
-  const handlePhotoUpload = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+  const handlePhotoUpload = async (file) => {
     if (!file) return;
 
     try {
@@ -192,31 +188,11 @@ export default function ClientSettings() {
                 size="2xl"
                 className="ring-4 ring-slate-100 shadow-md mx-auto"
               />
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handlePhotoUpload}
-                accept="image/*"
-                className="hidden"
+              <AvatarPhotoEditor
+                hasPhoto={Boolean(avatar)}
+                onPhotoSelected={handlePhotoUpload}
+                onRemovePhoto={handleRemovePhoto}
               />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="absolute bottom-0 right-0 p-2 rounded-full bg-[#020617] hover:bg-[#091528] text-white shadow-md cursor-pointer transition-transform hover:scale-110"
-                title="Upload Photo"
-              >
-                <Camera className="w-3.5 h-3.5 text-[#0891b2]" />
-              </button>
-              {avatar && (
-                <button
-                  type="button"
-                  onClick={handleRemovePhoto}
-                  className="absolute bottom-0 left-0 p-1.5 rounded-full bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 shadow-sm cursor-pointer"
-                  title="Remove Photo"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              )}
             </div>
 
             <div>

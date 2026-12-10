@@ -4,17 +4,16 @@ import { useRouter } from 'expo-router';
 import {
   Bell,
   Bookmark,
-  Camera,
   ChevronRight,
   Languages,
   LogOut,
   Moon,
   PhoneCall,
+  Pencil,
   Save,
   Shield,
   ShieldCheck,
   Sun,
-  Trash2,
 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -29,6 +28,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import type { AlertButton } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { AppHeader } from '@/components/AppHeader';
 import { AppInput } from '@/components/AppInput';
@@ -104,33 +104,87 @@ export default function ProfileTab() {
   const isVerified = Boolean(user?.assessmentPassed || user?.isVerified);
 
   const handlePickPhoto = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      showToast('Permission Needed', 'Please allow photo library access to upload an avatar.', 'warning');
-      return;
-    }
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        showToast('Permission Needed', 'Please allow photo library access to upload an avatar.', 'warning');
+        return;
+      }
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.45,
-      base64: true,
-    });
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.45,
+        base64: true,
+      });
 
-    if (result.canceled || !result.assets?.[0]) return;
-    const asset = result.assets[0];
-    if (!asset.base64) {
-      showToast('Image Error', 'Could not read selected image data.', 'error');
-      return;
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      if (!asset.base64) {
+        showToast('Image Error', 'Could not read selected image data.', 'error');
+        return;
+      }
+      const mime = asset.mimeType || 'image/jpeg';
+      const dataUrl = `data:${mime};base64,${asset.base64}`;
+      await updateProfile({ avatar: dataUrl, profileImage: dataUrl });
+    } catch (error: any) {
+      showToast('Image Error', error?.message || 'Could not upload photo.', 'error');
     }
-    const mime = asset.mimeType || 'image/jpeg';
-    const dataUrl = `data:${mime};base64,${asset.base64}`;
-    await updateProfile({ avatar: dataUrl, profileImage: dataUrl });
+  };
+
+  const handleTakePhoto = async () => {
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        showToast('Permission Needed', 'Please allow camera access to take a profile photo.', 'warning');
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.45,
+        base64: true,
+      });
+
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      if (!asset.base64) {
+        showToast('Image Error', 'Could not read captured image data.', 'error');
+        return;
+      }
+      const mime = asset.mimeType || 'image/jpeg';
+      const dataUrl = `data:${mime};base64,${asset.base64}`;
+      await updateProfile({ avatar: dataUrl, profileImage: dataUrl });
+    } catch (error: any) {
+      showToast('Camera Error', error?.message || 'Could not take a profile photo.', 'error');
+    }
   };
 
   const handleRemovePhoto = async () => {
-    await updateProfile({ avatar: '', profileImage: '' });
+    try {
+      await updateProfile({ avatar: '', profileImage: '' });
+    } catch (error: any) {
+      showToast('Update Failed', error?.message || 'Could not delete profile photo.', 'error');
+    }
+  };
+
+  const promptPhotoOptions = () => {
+    const options: AlertButton[] = [
+      { text: 'Change picture', onPress: () => void handlePickPhoto() },
+      { text: 'Take photo', onPress: () => void handleTakePhoto() },
+    ];
+    if (user?.avatar || user?.profileImage) {
+      options.push({
+        text: 'Delete photo',
+        style: 'destructive',
+        onPress: () => void handleRemovePhoto(),
+      });
+    }
+    options.push({ text: 'Cancel', style: 'cancel' });
+    Alert.alert('Edit profile photo', 'Choose an option', options);
   };
 
   const onSubmitProfile = async (values: any) => {
@@ -177,21 +231,15 @@ export default function ProfileTab() {
         <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
           <View style={styles.avatarRow}>
             <View style={styles.avatarWrap}>
-              <UserAvatar src={user.avatar} name={user.name} role={role} size="2xl" />
+              <UserAvatar src={user.avatar || user.profileImage} name={user.name} role={role} size="2xl" />
               <Pressable
-                onPress={handlePickPhoto}
+                accessibilityRole="button"
+                accessibilityLabel="Edit profile photo"
+                onPress={promptPhotoOptions}
                 style={[styles.camBtn, { backgroundColor: palette.primary }]}
               >
-                <Camera size={14} color={BRAND_COLORS.brandSecondary} />
+                <Pencil size={12} color={BRAND_COLORS.brandSecondary} />
               </Pressable>
-              {user.avatar ? (
-                <Pressable
-                  onPress={handleRemovePhoto}
-                  style={[styles.trashBtn, { backgroundColor: palette.surface, borderColor: palette.border }]}
-                >
-                  <Trash2 size={13} color={palette.danger} />
-                </Pressable>
-              ) : null}
             </View>
 
             <View style={{ flex: 1, gap: 3 }}>
@@ -528,17 +576,6 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  trashBtn: {
-    position: 'absolute',
-    left: -2,
-    bottom: -2,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
