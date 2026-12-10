@@ -29,6 +29,7 @@ import {
   extractDtlsFingerprintFromSdp,
   getWebRtcModule,
   INITIAL_E2EE_STATE,
+  isWebRtcNativeAvailable,
   requestNativeCameraTrack,
   requestNativeCallMedia,
   stopNativeMediaStream,
@@ -257,7 +258,7 @@ function AuthenticatedSocketManager({
   const [upgradeState, setUpgradeState] = useState<'outgoing_pending' | 'incoming_request' | null>(null);
   const [e2eeState, setE2eeState] = useState<E2eeCallState>(INITIAL_E2EE_STATE);
 
-  const webrtcSupported = useMemo(() => Boolean(getWebRtcModule()), []);
+  const webrtcSupported = useMemo(() => isWebRtcNativeAvailable(), []);
 
   const socketRef = useRef<Socket | null>(null);
   const pcRef = useRef<any | null>(null);

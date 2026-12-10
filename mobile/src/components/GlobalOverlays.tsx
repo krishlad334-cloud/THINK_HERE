@@ -66,7 +66,10 @@ export function GlobalOverlays() {
   } = useSocket();
   const [showE2eeCard, setShowE2eeCard] = useState(false);
 
-  const RTCView = useMemo(() => getWebRtcModule()?.RTCView || null, []);
+  const RTCView = useMemo(
+    () => (activeCall ? getWebRtcModule()?.RTCView || null : null),
+    [activeCall]
+  );
 
   const isVideoCall = activeCall?.callType === 'video';
   const isConnected = activeCall?.status === 'connected';
