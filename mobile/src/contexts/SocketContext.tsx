@@ -32,12 +32,19 @@ import {
   isWebRtcNativeAvailable,
   requestNativeCameraTrack,
   requestNativeCallMedia,
+  serializeIceCandidate,
+  serializeSdp,
   stopNativeMediaStream,
 } from '@/utils/webrtcCall';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 
-const FALLBACK_ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
+const FALLBACK_ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
 
 interface TypingEntry {
   userId: string | null;
@@ -67,6 +74,7 @@ interface SocketContextValue {
   incomingCall: ActiveCallState | null;
   localStream: any | null;
   remoteStream: any | null;
+  remoteMediaTick: number;
   callSeconds: number;
   isMuted: boolean;
   isVideoOff: boolean;
@@ -104,6 +112,7 @@ const SocketContext = createContext<SocketContextValue>({
   incomingCall: null,
   localStream: null,
   remoteStream: null,
+  remoteMediaTick: 0,
   callSeconds: 0,
   isMuted: false,
   isVideoOff: false,
@@ -203,6 +212,7 @@ const DEFAULT_SOCKET_VALUE: SocketContextValue = {
   incomingCall: null,
   localStream: null,
   remoteStream: null,
+  remoteMediaTick: 0,
   callSeconds: 0,
   isMuted: false,
   isVideoOff: false,
@@ -245,6 +255,7 @@ function AuthenticatedSocketManager({
   const [incomingCall, setIncomingCall] = useState<ActiveCallState | null>(null);
   const [localStream, setLocalStream] = useState<any | null>(null);
   const [remoteStream, setRemoteStream] = useState<any | null>(null);
+  const [remoteMediaTick, setRemoteMediaTick] = useState(0);
   const [callElapsedSeconds, setCallElapsedSeconds] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
@@ -349,10 +360,7 @@ function AuthenticatedSocketManager({
       stopNativeMediaStream(localStreamRef.current);
       localStreamRef.current = null;
     }
-    if (remoteStreamRef.current) {
-      stopNativeMediaStream(remoteStreamRef.current);
-      remoteStreamRef.current = null;
-    }
+    remoteStreamRef.current = null;
 
     pendingIceCandidatesRef.current = [];
     pendingOfferRef.current = null;
@@ -364,6 +372,7 @@ function AuthenticatedSocketManager({
 
     setLocalStream(null);
     setRemoteStream(null);
+    setRemoteMediaTick(0);
     setCallElapsedSeconds(0);
     setIsMuted(false);
     setIsVideoOff(false);
@@ -423,11 +432,14 @@ function AuthenticatedSocketManager({
     try {
       const offer = await pc.createOffer({ iceRestart: true });
       await pc.setLocalDescription(offer);
-      socket.emit('call:offer', {
-        callId,
-        sdp: pc.localDescription,
-        iceRestart: true,
-      });
+      const serialized = serializeSdp(pc.localDescription);
+      if (serialized) {
+        socket.emit('call:offer', {
+          callId,
+          sdp: serialized,
+          iceRestart: true,
+        });
+      }
     } catch {
       // Ignore ICE restart failure
     }
@@ -467,26 +479,46 @@ function AuthenticatedSocketManager({
 
       pc.onicecandidate = (event: any) => {
         if (event?.candidate && socketRef.current?.connected) {
-          socketRef.current.emit('call:ice-candidate', {
-            callId,
-            candidate: event.candidate,
-          });
+          const cand = serializeIceCandidate(event.candidate);
+          if (cand) {
+            socketRef.current.emit('call:ice-candidate', {
+              callId,
+              candidate: cand,
+            });
+          }
         }
       };
 
       pc.ontrack = (event: any) => {
-        const incomingStream = event?.streams?.[0];
-        const prevTracks = remoteStreamRef.current ? remoteStreamRef.current.getTracks() : [];
-        const mergedTracks = incomingStream
-          ? incomingStream.getTracks()
-          : [...prevTracks.filter((t: any) => t.id !== event.track?.id), event.track].filter(Boolean);
+        const incomingStream = event?.streams?.[0] || null;
+        let nextRemoteStream = incomingStream;
 
-        const nextRemoteStream = new webrtc.MediaStream(mergedTracks);
-        remoteStreamRef.current = nextRemoteStream;
-        setRemoteStream(nextRemoteStream);
+        if (!nextRemoteStream && event?.track) {
+          const existing = remoteStreamRef.current;
+          if (existing && typeof existing.addTrack === 'function') {
+            existing.addTrack(event.track);
+            nextRemoteStream = existing;
+          } else {
+            nextRemoteStream = new webrtc.MediaStream([event.track]);
+          }
+        }
 
-        if (event?.track?.kind === 'video') {
-          setPeerMediaState((prev) => ({ ...prev, videoEnabled: true }));
+        if (nextRemoteStream) {
+          nextRemoteStream.onaddtrack = () => {
+            setRemoteMediaTick((t) => t + 1);
+          };
+          remoteStreamRef.current = nextRemoteStream;
+          setRemoteStream(nextRemoteStream);
+          setRemoteMediaTick((t) => t + 1);
+        }
+
+        if (event?.track) {
+          event.track.onunmute = () => {
+            setRemoteMediaTick((t) => t + 1);
+          };
+          if (event.track.kind === 'video') {
+            setPeerMediaState((prev) => ({ ...prev, videoEnabled: true }));
+          }
         }
       };
 
@@ -589,10 +621,13 @@ function AuthenticatedSocketManager({
         await pc.setLocalDescription(answer);
         syncE2eeFromPeerConnection(pc, callId);
 
-        socketRef.current?.emit('call:answer', {
-          callId,
-          sdp: pc.localDescription,
-        });
+        const serializedAnswer = serializeSdp(pc.localDescription);
+        if (serializedAnswer) {
+          socketRef.current?.emit('call:answer', {
+            callId,
+            sdp: serializedAnswer,
+          });
+        }
 
         setActiveCallSync((prev) => {
           if (!prev || String(prev.callId) !== String(callId) || prev.status === 'connected') {
@@ -971,12 +1006,18 @@ function AuthenticatedSocketManager({
       try {
         const pc = await createConfiguredPeerConnection(resolvedCallId, localStreamRef.current);
         if (!pc) return;
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        socket.emit('call:offer', {
-          callId: resolvedCallId,
-          sdp: pc.localDescription,
+        const offer = await pc.createOffer({
+          offerToReceiveAudio: true,
+          offerToReceiveVideo: true,
         });
+        await pc.setLocalDescription(offer);
+        const serializedOffer = serializeSdp(pc.localDescription);
+        if (serializedOffer) {
+          socket.emit('call:offer', {
+            callId: resolvedCallId,
+            sdp: serializedOffer,
+          });
+        }
       } catch {
         // Ignore offer creation failure
       }
@@ -1128,13 +1169,19 @@ function AuthenticatedSocketManager({
       });
 
       try {
-        const offer = await pcRef.current.createOffer();
-        await pcRef.current.setLocalDescription(offer);
-        socket.emit('call:offer', {
-          callId: curr.callId,
-          sdp: pcRef.current.localDescription,
-          isRenegotiation: true,
+        const offer = await pcRef.current.createOffer({
+          offerToReceiveAudio: true,
+          offerToReceiveVideo: true,
         });
+        await pcRef.current.setLocalDescription(offer);
+        const serializedUpgrade = serializeSdp(pcRef.current.localDescription);
+        if (serializedUpgrade) {
+          socket.emit('call:offer', {
+            callId: curr.callId,
+            sdp: serializedUpgrade,
+            isRenegotiation: true,
+          });
+        }
       } catch {
         // Ignore renegotiation failure
       }
@@ -1720,6 +1767,7 @@ function AuthenticatedSocketManager({
       incomingCall,
       localStream,
       remoteStream,
+      remoteMediaTick,
       callSeconds,
       isMuted,
       isVideoOff,
@@ -1756,6 +1804,7 @@ function AuthenticatedSocketManager({
       incomingCall,
       localStream,
       remoteStream,
+      remoteMediaTick,
       callSeconds,
       isMuted,
       isVideoOff,

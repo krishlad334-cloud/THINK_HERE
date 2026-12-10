@@ -29,7 +29,12 @@ import {
   stopAllCallTones,
 } from '../utils/callSounds';
 
-const FALLBACK_ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
+const FALLBACK_ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
 
 const IDLE_CALL_SOCKET_VALUE = {
   isSocketConnected: false,
@@ -44,6 +49,7 @@ const IDLE_CALL_SOCKET_VALUE = {
   incomingCall: null,
   localStream: null,
   remoteStream: null,
+  remoteMediaTick: 0,
   isMuted: false,
   isVideoOff: false,
   facingMode: 'user',
@@ -122,6 +128,7 @@ function AuthenticatedCallAndSocketManager({
   const [incomingCall, setIncomingCall] = useState(null);
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
+  const [remoteMediaTick, setRemoteMediaTick] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [facingMode, setFacingMode] = useState('user');
@@ -267,6 +274,7 @@ function AuthenticatedCallAndSocketManager({
 
     setLocalStream(null);
     setRemoteStream(null);
+    setRemoteMediaTick(0);
     setIsMuted(false);
     setIsVideoOff(false);
     setFacingMode('user');
@@ -396,9 +404,15 @@ function AuthenticatedCallAndSocketManager({
         const nextRemoteStream = new MediaStream(mergedTracks);
         remoteStreamRef.current = nextRemoteStream;
         setRemoteStream(nextRemoteStream);
+        setRemoteMediaTick((t) => t + 1);
 
-        if (event.track.kind === 'video') {
-          setPeerMediaState((prev) => ({ ...prev, videoEnabled: true }));
+        if (event.track) {
+          event.track.onunmute = () => {
+            setRemoteMediaTick((t) => t + 1);
+          };
+          if (event.track.kind === 'video') {
+            setPeerMediaState((prev) => ({ ...prev, videoEnabled: true }));
+          }
         }
       };
 
@@ -1503,11 +1517,16 @@ function AuthenticatedCallAndSocketManager({
 
       try {
         const pc = await createConfiguredPeerConnection(resolvedCallId, localStreamRef.current);
-        const offer = await pc.createOffer();
+        const offer = await pc.createOffer({
+          offerToReceiveAudio: true,
+          offerToReceiveVideo: true,
+        });
         await pc.setLocalDescription(offer);
         socket.emit('call:offer', {
           callId: resolvedCallId,
-          sdp: pc.localDescription,
+          sdp: pc.localDescription
+            ? { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
+            : offer,
         });
       } catch (err) {
         console.warn('[WebRTC] Failed creating offer after call:accepted:', err.message);
@@ -1921,6 +1940,7 @@ function AuthenticatedCallAndSocketManager({
       incomingCall,
       localStream,
       remoteStream,
+      remoteMediaTick,
       isMuted,
       isVideoOff,
       facingMode,
@@ -1957,6 +1977,7 @@ function AuthenticatedCallAndSocketManager({
       incomingCall,
       localStream,
       remoteStream,
+      remoteMediaTick,
       isMuted,
       isVideoOff,
       facingMode,

@@ -24,6 +24,7 @@ export default function CallModal() {
     activeCall,
     localStream,
     remoteStream,
+    remoteMediaTick,
     isMuted,
     isVideoOff,
     facingMode,
@@ -51,6 +52,7 @@ export default function CallModal() {
       currentUser={currentUser}
       localStream={localStream}
       remoteStream={remoteStream}
+      remoteMediaTick={remoteMediaTick}
       isMuted={isMuted}
       isVideoOff={isVideoOff}
       facingMode={facingMode}
@@ -76,6 +78,7 @@ function ActiveCallWindow({
   currentUser,
   localStream,
   remoteStream,
+  remoteMediaTick,
   isMuted,
   isVideoOff,
   facingMode,
@@ -110,13 +113,14 @@ function ActiveCallWindow({
   const isReconnecting = connectionStatus === 'reconnecting' || activeCall.status === 'reconnecting';
 
   const hasRemoteVideoTrack = Boolean(
-    remoteStream?.getVideoTracks?.().some((track) => track.readyState === 'live')
+    remoteMediaTick >= 0 &&
+      remoteStream?.getVideoTracks?.().some((track) => track.readyState === 'live')
   );
   const hasLocalVideoTrack = Boolean(
     localStream?.getVideoTracks?.().some((track) => track.readyState === 'live')
   );
   const showRemoteVideo =
-    isVideoCall && isConnected && hasRemoteVideoTrack && peerMediaState.videoEnabled !== false;
+    isVideoCall && !isTerminalNotice && hasRemoteVideoTrack && peerMediaState.videoEnabled !== false;
   const showLocalFullscreen =
     isVideoCall &&
     !showRemoteVideo &&
@@ -136,7 +140,7 @@ function ActiveCallWindow({
     if (remoteStream) {
       el.play().catch(() => {});
     }
-  }, [remoteStream, isMinimized, isVideoCall, showRemoteVideo]);
+  }, [remoteStream, remoteMediaTick, isMinimized, isVideoCall, showRemoteVideo]);
 
   // Bind remote audio element for audio calls (or when remote video element isn't mounted)
   useEffect(() => {
@@ -149,7 +153,7 @@ function ActiveCallWindow({
     if (remoteStream) {
       el.play().catch(() => {});
     }
-  }, [remoteStream, isMinimized, isVideoCall]);
+  }, [remoteStream, remoteMediaTick, isMinimized, isVideoCall]);
 
   // Bind local preview video stream (always muted to prevent feedback)
   useEffect(() => {
