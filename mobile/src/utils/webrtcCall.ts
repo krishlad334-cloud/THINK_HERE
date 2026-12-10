@@ -1,4 +1,4 @@
-import { PermissionsAndroid, Platform } from 'react-native';
+import { NativeModules, PermissionsAndroid, Platform, UIManager } from 'react-native';
 
 export interface E2eeCallState {
   active: boolean;
@@ -18,11 +18,19 @@ let cachedWebRtcModule: any | null | undefined;
 
 export function getWebRtcModule(): any | null {
   if (cachedWebRtcModule !== undefined) return cachedWebRtcModule;
+  if (Platform.OS === 'web' || !NativeModules || !NativeModules.WebRTCModule) {
+    cachedWebRtcModule = null;
+    return null;
+  }
   try {
     const mod = require('react-native-webrtc');
     if (mod && typeof mod.RTCPeerConnection === 'function' && mod.mediaDevices) {
-      cachedWebRtcModule = mod;
-      return mod;
+      const hasRtcView =
+        typeof UIManager?.getViewManagerConfig === 'function'
+          ? Boolean(UIManager.getViewManagerConfig('RTCVideoView'))
+          : true;
+      cachedWebRtcModule = hasRtcView ? mod : { ...mod, RTCView: null };
+      return cachedWebRtcModule;
     }
   } catch {
   }
