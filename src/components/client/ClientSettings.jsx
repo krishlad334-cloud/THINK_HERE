@@ -277,7 +277,6 @@ export default function ClientSettings() {
                 <User className="w-4 h-4 text-[#020617]" />
                 <span>Personal Profile Information</span>
               </h3>
-              <span className="text-xs text-slate-400">Saved permanently in database</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
