@@ -629,17 +629,6 @@ function AuthenticatedSocketManager({
           });
         }
 
-        setActiveCallSync((prev) => {
-          if (!prev || String(prev.callId) !== String(callId) || prev.status === 'connected') {
-            return prev;
-          }
-          return {
-            ...prev,
-            status: 'connected',
-            statusText: '',
-            connectedAt: prev.connectedAt || prev.acceptedAt || Date.now(),
-          };
-        });
       } catch {
         // Ignore offer negotiation failure
       }
@@ -974,19 +963,12 @@ function AuthenticatedSocketManager({
       const webrtc = getWebRtcModule();
 
       if (!webrtc || !resolvedCallId) {
-        setConnectionStatus('connected');
-        setActiveCallSync((prev) =>
-          prev
-            ? {
-                ...prev,
-                callId: resolvedCallId,
-                status: 'connected',
-                statusText: '',
-                acceptedAt: prev.acceptedAt || Date.now(),
-                connectedAt: prev.connectedAt || Date.now(),
-              }
-            : prev
+        showToast(
+          'Call Unavailable',
+          'Live calls require the latest OverThink mobile app with calling support.',
+          'error'
         );
+        resetCallState();
         return;
       }
 
@@ -1018,8 +1000,9 @@ function AuthenticatedSocketManager({
             sdp: serializedOffer,
           });
         }
-      } catch {
-        // Ignore offer creation failure
+      } catch (err: any) {
+        showToast('Call Failed', err?.message || 'Could not establish the call connection.', 'error');
+        resetCallState();
       }
     });
 
@@ -1059,17 +1042,6 @@ function AuthenticatedSocketManager({
         await pc.setRemoteDescription(new webrtc.RTCSessionDescription(payload.sdp));
         await flushPendingIceCandidates(pc);
         syncE2eeFromPeerConnection(pc, callId);
-        setConnectionStatus('connected');
-        setActiveCallSync((prev) =>
-          prev && String(prev.callId) === String(callId)
-            ? {
-                ...prev,
-                status: 'connected',
-                statusText: '',
-                connectedAt: prev.connectedAt || prev.acceptedAt || Date.now(),
-              }
-            : prev
-        );
       } catch {
         // Ignore answer error
       }
@@ -1345,23 +1317,30 @@ function AuthenticatedSocketManager({
       isEndingRef.current = false;
 
       const webrtc = getWebRtcModule();
-      if (webrtc) {
-        try {
-          const stream = await requestNativeCallMedia(webrtc, callType, 'user');
-          if (cancelledCallAttemptRef.current) {
-            stopNativeMediaStream(stream);
-            return false;
-          }
-          localStreamRef.current = stream;
-          setLocalStream(stream);
-        } catch (err: any) {
-          showToast(
-            callType === 'video' ? 'Camera / Mic Permission Needed' : 'Microphone Permission Needed',
-            classifyNativeMediaError(err, callType),
-            'error'
-          );
+      if (!webrtc) {
+        showToast(
+          'Calling Unavailable',
+          'Live calls require the latest OverThink mobile app with calling support.',
+          'error'
+        );
+        return false;
+      }
+
+      try {
+        const stream = await requestNativeCallMedia(webrtc, callType, 'user');
+        if (cancelledCallAttemptRef.current) {
+          stopNativeMediaStream(stream);
           return false;
         }
+        localStreamRef.current = stream;
+        setLocalStream(stream);
+      } catch (err: any) {
+        showToast(
+          callType === 'video' ? 'Camera / Mic Permission Needed' : 'Microphone Permission Needed',
+          classifyNativeMediaError(err, callType),
+          'error'
+        );
+        return false;
       }
 
       isMutedRef.current = false;
@@ -1443,6 +1422,33 @@ function AuthenticatedSocketManager({
   const acceptIncomingCall = useCallback(async () => {
     const inc = incomingCallRef.current;
     if (!inc?.callId || isAcceptingRef.current) return;
+    const webrtc = getWebRtcModule();
+    if (!webrtc) {
+      showToast(
+        'Calling Unavailable',
+        'Live calls require the latest OverThink mobile app with calling support.',
+        'error'
+      );
+      setIncomingCallSync(null);
+      if (socketRef.current?.connected) {
+        socketRef.current.emit('call:reject', {
+          callId: inc.callId,
+          reason: 'unsupported_device',
+        });
+      } else {
+        try {
+          await apiRejectCall(inc.callId, { reason: 'unsupported_device' });
+        } catch (err: any) {
+          showToast(
+            'Could Not Decline Call',
+            err?.message || 'The call may continue ringing until it times out.',
+            'error'
+          );
+        }
+      }
+      return;
+    }
+
     isAcceptingRef.current = true;
     setIncomingCallSync(null);
     setIsMinimized(false);
@@ -1450,52 +1456,49 @@ function AuthenticatedSocketManager({
     setUpgradeState(null);
     setE2eeState(INITIAL_E2EE_STATE);
 
-    const webrtc = getWebRtcModule();
     const now = Date.now();
     setActiveCallSync({
       ...inc,
-      status: webrtc ? 'connecting' : 'connected',
-      statusText: webrtc ? 'Connecting...' : '',
+      status: 'connecting',
+      statusText: 'Connecting...',
       isCaller: false,
       acceptedAt: now,
-      connectedAt: webrtc ? null : now,
+      connectedAt: null,
     });
-    setConnectionStatus(webrtc ? 'connecting' : 'connected');
+    setConnectionStatus('connecting');
 
-    if (webrtc) {
-      try {
-        const stream = await requestNativeCallMedia(webrtc, inc.callType, 'user');
-        if (!activeCallRef.current || String(activeCallRef.current.callId) !== String(inc.callId)) {
-          stopNativeMediaStream(stream);
-          isAcceptingRef.current = false;
-          return;
-        }
-        localStreamRef.current = stream;
-        setLocalStream(stream);
-        isMutedRef.current = false;
-        isVideoOffRef.current = inc.callType !== 'video';
-        facingModeRef.current = 'user';
-        setIsMuted(false);
-        setIsVideoOff(inc.callType !== 'video');
-        setFacingMode('user');
-        await createConfiguredPeerConnection(inc.callId, stream);
-      } catch (err: any) {
-        showToast(
-          inc.callType === 'video' ? 'Camera / Mic Permission Needed' : 'Microphone Permission Needed',
-          classifyNativeMediaError(err, inc.callType),
-          'error'
-        );
-        if (socketRef.current?.connected) {
-          socketRef.current.emit('call:reject', {
-            callId: inc.callId,
-            reason: 'media_permission_denied',
-          });
-        } else {
-          await apiRejectCall(inc.callId, { reason: 'media_permission_denied' }).catch(() => {});
-        }
-        resetCallState();
+    try {
+      const stream = await requestNativeCallMedia(webrtc, inc.callType, 'user');
+      if (!activeCallRef.current || String(activeCallRef.current.callId) !== String(inc.callId)) {
+        stopNativeMediaStream(stream);
+        isAcceptingRef.current = false;
         return;
       }
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+      isMutedRef.current = false;
+      isVideoOffRef.current = inc.callType !== 'video';
+      facingModeRef.current = 'user';
+      setIsMuted(false);
+      setIsVideoOff(inc.callType !== 'video');
+      setFacingMode('user');
+      await createConfiguredPeerConnection(inc.callId, stream);
+    } catch (err: any) {
+      showToast(
+        inc.callType === 'video' ? 'Camera / Mic Permission Needed' : 'Microphone Permission Needed',
+        classifyNativeMediaError(err, inc.callType),
+        'error'
+      );
+      if (socketRef.current?.connected) {
+        socketRef.current.emit('call:reject', {
+          callId: inc.callId,
+          reason: 'media_permission_denied',
+        });
+      } else {
+        await apiRejectCall(inc.callId, { reason: 'media_permission_denied' }).catch(() => {});
+      }
+      resetCallState();
+      return;
     }
 
     if (socketRef.current?.connected) {
@@ -1514,7 +1517,14 @@ function AuthenticatedSocketManager({
       pendingOfferRef.current = null;
       await processIncomingOffer(bufferedOffer);
     }
-  }, [createConfiguredPeerConnection, processIncomingOffer, resetCallState, setActiveCallSync, setIncomingCallSync, showToast]);
+  }, [
+    createConfiguredPeerConnection,
+    processIncomingOffer,
+    resetCallState,
+    setActiveCallSync,
+    setIncomingCallSync,
+    showToast,
+  ]);
 
   const rejectIncomingCall = useCallback(
     async (reason = 'declined') => {
