@@ -31,7 +31,7 @@ export default function CallsScreen() {
 
   const calls = data?.calls || [];
   const currentUserId = user?.id || user?._id;
-
+  
   return (
     <View style={[styles.flex, { backgroundColor: palette.background }]}>
       <View
