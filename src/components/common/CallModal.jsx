@@ -735,7 +735,7 @@ function ActiveCallWindow({
             <button
               type="button"
               onClick={() => endCall('hangup')}
-              className="px-5 py-3.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-2 shadow-lg shadow-rose-600/30 transition-all ml-1 cursor-pointer"
+              className="px-5 py-3.5 rounded-full bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-bold flex items-center gap-2 shadow-lg shadow-rose-600/30 transition-all ml-1 cursor-pointer ring-1 ring-rose-300/20"
               title="End Call"
               aria-label="End Call"
             >

@@ -1027,6 +1027,9 @@ function AuthenticatedSocketManager({
       const callId = extractCallId(payload);
       const curr = activeCallRef.current;
       if (!curr || cancelledCallAttemptRef.current) return;
+      // Acceptance can be broadcast to both participants. Offer creation is
+      // caller-only; the callee waits for the caller's call:offer.
+      if (!curr.isCaller) return;
       if (curr.callId && callId && String(curr.callId) !== String(callId)) return;
 
       const resolvedCallId = curr.callId || callId;
@@ -1272,9 +1275,16 @@ function AuthenticatedSocketManager({
       }
     });
 
-    socket.on('call:ended', () => {
+    socket.on('call:ended', (payload: any) => {
       if (isDisposed) return;
-      resetCallState();
+      const callId = extractCallId(payload);
+      const matchesIncoming =
+        incomingCallRef.current &&
+        (!callId || String(incomingCallRef.current.callId) === String(callId));
+      const matchesActive =
+        activeCallRef.current &&
+        (!callId || String(activeCallRef.current.callId) === String(callId));
+      if (matchesIncoming || matchesActive) resetCallState();
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.CALLS });
     });
 

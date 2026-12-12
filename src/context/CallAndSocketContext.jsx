@@ -1524,6 +1524,9 @@ function AuthenticatedCallAndSocketManager({
       const callId = extractCallId(payload);
       const curr = activeCallRef.current;
       if (!curr || cancelledCallAttemptRef.current) return;
+      // The callee may also receive the broadcast acceptance event. Only the
+      // original caller creates the offer; the callee waits for call:offer.
+      if (!curr.isCaller) return;
       if (curr.callId && callId && String(curr.callId) !== String(callId)) return;
 
       const resolvedCallId = curr.callId || callId;

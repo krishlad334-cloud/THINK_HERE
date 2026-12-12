@@ -242,7 +242,7 @@ export function GlobalOverlays() {
 
               <Pressable
                 onPress={() => acceptIncomingCall()}
-                style={[styles.roundCallBtn, { backgroundColor: '#10b981' }]}
+                style={[styles.roundCallBtn, { backgroundColor: '#06b6d4' }]}
               >
                 {incomingCall?.callType === 'video' ? (
                   <Video size={24} color="#ffffff" />
