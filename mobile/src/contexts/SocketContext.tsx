@@ -1240,11 +1240,12 @@ function AuthenticatedSocketManager({
     socket.on('call:rejected', (payload: any) => {
       if (isDisposed) return;
       const callId = extractCallId(payload);
-      if (incomingCallRef.current && (!callId || incomingCallRef.current.callId === callId)) {
+      if (!callId) return;
+      if (incomingCallRef.current && incomingCallRef.current.callId === callId) {
         setIncomingCallSync(null);
         return;
       }
-      if (activeCallRef.current && (!callId || activeCallRef.current.callId === callId)) {
+      if (activeCallRef.current && activeCallRef.current.callId === callId) {
         setActiveCallSync((prev) =>
           prev
             ? {
@@ -1258,9 +1259,11 @@ function AuthenticatedSocketManager({
       }
     });
 
-    socket.on('call:missed', () => {
+    socket.on('call:missed', (payload: any) => {
       if (isDisposed) return;
-      if (incomingCallRef.current) {
+      const callId = extractCallId(payload);
+      if (!callId) return;
+      if (incomingCallRef.current && incomingCallRef.current.callId === callId) {
         showToast(
           'Missed Call',
           `Missed ${incomingCallRef.current.callType} call from ${incomingCallRef.current.participantName}`,
@@ -1269,7 +1272,7 @@ function AuthenticatedSocketManager({
         setIncomingCallSync(null);
         return;
       }
-      if (activeCallRef.current) {
+      if (activeCallRef.current && activeCallRef.current.callId === callId) {
         setActiveCallSync((prev) => (prev ? { ...prev, status: 'missed', statusText: 'No answer' } : prev));
         scheduleAutoClose(1800);
       }
@@ -1278,12 +1281,13 @@ function AuthenticatedSocketManager({
     socket.on('call:ended', (payload: any) => {
       if (isDisposed) return;
       const callId = extractCallId(payload);
+      if (!callId) return;
       const matchesIncoming =
         incomingCallRef.current &&
-        (!callId || String(incomingCallRef.current.callId) === String(callId));
+        String(incomingCallRef.current.callId) === String(callId);
       const matchesActive =
         activeCallRef.current &&
-        (!callId || String(activeCallRef.current.callId) === String(callId));
+        String(activeCallRef.current.callId) === String(callId);
       if (matchesIncoming || matchesActive) resetCallState();
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.CALLS });
     });

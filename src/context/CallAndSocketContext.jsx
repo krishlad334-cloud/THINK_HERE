@@ -1758,9 +1758,10 @@ function AuthenticatedCallAndSocketManager({
     socket.on('call:answered-elsewhere', (payload) => {
       if (isDisposed) return;
       const callId = extractCallId(payload);
+      if (!callId) return;
       if (
         incomingCallRef.current &&
-        (!callId || String(incomingCallRef.current.callId) === String(callId))
+        String(incomingCallRef.current.callId) === String(callId)
       ) {
         stopAllCallTones();
         setIncomingCallSync(null);
@@ -1770,16 +1771,17 @@ function AuthenticatedCallAndSocketManager({
     socket.on('call:rejected', (payload) => {
       if (isDisposed) return;
       const callId = extractCallId(payload);
+      if (!callId) return;
       if (
         incomingCallRef.current &&
-        (!callId || String(incomingCallRef.current.callId) === String(callId))
+        String(incomingCallRef.current.callId) === String(callId)
       ) {
         stopAllCallTones();
         setIncomingCallSync(null);
         return;
       }
       const curr = activeCallRef.current;
-      if (curr && (!callId || String(curr.callId) === String(callId))) {
+      if (curr && String(curr.callId) === String(callId)) {
         stopAllCallTones();
         teardownMediaAndWebRTC();
         setActiveCallSync((prev) =>
@@ -1798,9 +1800,10 @@ function AuthenticatedCallAndSocketManager({
     socket.on('call:missed', (payload) => {
       if (isDisposed) return;
       const callId = extractCallId(payload);
+      if (!callId) return;
       if (
         incomingCallRef.current &&
-        (!callId || String(incomingCallRef.current.callId) === String(callId))
+        String(incomingCallRef.current.callId) === String(callId)
       ) {
         stopAllCallTones();
         setIncomingCallSync(null);
@@ -1812,7 +1815,7 @@ function AuthenticatedCallAndSocketManager({
         return;
       }
       const curr = activeCallRef.current;
-      if (curr && (!callId || String(curr.callId) === String(callId))) {
+      if (curr && String(curr.callId) === String(callId)) {
         stopAllCallTones();
         teardownMediaAndWebRTC();
         setActiveCallSync((prev) =>
@@ -1825,15 +1828,16 @@ function AuthenticatedCallAndSocketManager({
     socket.on('call:ended', (payload) => {
       if (isDisposed) return;
       const callId = extractCallId(payload);
+      if (!callId) return;
       if (
         incomingCallRef.current &&
-        (!callId || String(incomingCallRef.current.callId) === String(callId))
+        String(incomingCallRef.current.callId) === String(callId)
       ) {
         stopAllCallTones();
         setIncomingCallSync(null);
       }
       const curr = activeCallRef.current;
-      if (curr && (!callId || String(curr.callId) === String(callId))) {
+      if (curr && String(curr.callId) === String(callId)) {
         playCallEndTone();
         resetAllCallState();
       }
