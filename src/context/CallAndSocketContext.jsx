@@ -874,8 +874,6 @@ function AuthenticatedCallAndSocketManager({
     setIsVideoOff(inc.callType !== 'video');
     setFacingMode('user');
 
-    await createConfiguredPeerConnection(inc.callId, stream);
-
     if (socketRef.current?.connected) {
       const acceptAck = await new Promise((resolve) => {
         socketRef.current.emit('call:accept', { callId: inc.callId }, resolve);
@@ -903,6 +901,7 @@ function AuthenticatedCallAndSocketManager({
     ) {
       const bufferedOffer = pendingOfferRef.current;
       pendingOfferRef.current = null;
+      await createConfiguredPeerConnection(inc.callId, stream);
       await processIncomingOffer(bufferedOffer);
     }
   }, [
@@ -1619,6 +1618,12 @@ function AuthenticatedCallAndSocketManager({
 
       if (!pcRef.current) {
         pendingOfferRef.current = payload;
+        const curr = activeCallRef.current;
+        if (curr && !curr.isCaller && localStreamRef.current) {
+          pendingOfferRef.current = null;
+          await createConfiguredPeerConnection(callId, localStreamRef.current);
+          await processIncomingOffer(payload);
+        }
         return;
       }
 

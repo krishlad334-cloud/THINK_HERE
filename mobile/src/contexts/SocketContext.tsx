@@ -1094,6 +1094,12 @@ function AuthenticatedSocketManager({
       if (!activeCallRef.current || String(activeCallRef.current.callId) !== String(callId)) return;
       if (!pcRef.current) {
         pendingOfferRef.current = payload;
+        const curr = activeCallRef.current;
+        if (curr && !curr.isCaller && localStreamRef.current) {
+          pendingOfferRef.current = null;
+          await createConfiguredPeerConnection(callId, localStreamRef.current);
+          await processIncomingOffer(payload);
+        }
         return;
       }
       await processIncomingOffer({
@@ -1568,7 +1574,6 @@ function AuthenticatedSocketManager({
       setIsMuted(false);
       setIsVideoOff(inc.callType !== 'video');
       setFacingMode('user');
-      await createConfiguredPeerConnection(inc.callId, stream);
     } catch (err: any) {
       showToast(
         inc.callType === 'video' ? 'Camera / Mic Permission Needed' : 'Microphone Permission Needed',
@@ -1614,6 +1619,7 @@ function AuthenticatedSocketManager({
     ) {
       const bufferedOffer = pendingOfferRef.current;
       pendingOfferRef.current = null;
+      await createConfiguredPeerConnection(inc.callId, localStreamRef.current);
       await processIncomingOffer(bufferedOffer);
     }
   }, [
