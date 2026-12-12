@@ -817,6 +817,8 @@ function AuthenticatedCallAndSocketManager({
     const inc = incomingCallRef.current;
     if (!inc || isAcceptingRef.current) return;
     isAcceptingRef.current = true;
+    cancelledCallAttemptRef.current = false;
+    isEndingRef.current = false;
 
     stopAllCallTones();
     if (ringTimeoutTimerRef.current) {
@@ -875,7 +877,14 @@ function AuthenticatedCallAndSocketManager({
     await createConfiguredPeerConnection(inc.callId, stream);
 
     if (socketRef.current?.connected) {
-      socketRef.current.emit('call:accept', { callId: inc.callId });
+      const acceptAck = await new Promise((resolve) => {
+        socketRef.current.emit('call:accept', { callId: inc.callId }, resolve);
+      });
+      if (!acceptAck?.success) {
+        showToastRef.current?.('Call Error', acceptAck?.message || 'The call could not be accepted.', 'error');
+        resetAllCallState();
+        return;
+      }
     } else {
       try {
         await apiAcceptCall(inc.callId);

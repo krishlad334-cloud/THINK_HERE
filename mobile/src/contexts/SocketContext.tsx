@@ -1506,6 +1506,8 @@ function AuthenticatedSocketManager({
   const acceptIncomingCall = useCallback(async () => {
     const inc = incomingCallRef.current;
     if (!inc?.callId || isAcceptingRef.current) return;
+    cancelledCallAttemptRef.current = false;
+    isEndingRef.current = false;
     const webrtc = getWebRtcModule();
     if (!webrtc) {
       showToast(
@@ -1586,9 +1588,22 @@ function AuthenticatedSocketManager({
     }
 
     if (socketRef.current?.connected) {
-      socketRef.current.emit('call:accept', { callId: inc.callId });
+      const acceptAck: any = await new Promise((resolve) => {
+        socketRef.current?.emit('call:accept', { callId: inc.callId }, resolve);
+      });
+      if (!acceptAck?.success) {
+        showToast('Call Error', acceptAck?.message || 'The call could not be accepted.', 'error');
+        resetCallState();
+        return;
+      }
     } else {
-      await apiAcceptCall(inc.callId).catch(() => {});
+      try {
+        await apiAcceptCall(inc.callId);
+      } catch (err: any) {
+        showToast('Call Error', err?.message || 'Could not accept call.', 'error');
+        resetCallState();
+        return;
+      }
     }
 
     isAcceptingRef.current = false;
