@@ -73,6 +73,10 @@ export default function SplashRoute() {
         <Animated.Text entering={FadeInDown.delay(260).duration(450)} style={styles.tagline}>
           Every Thought Deserves a Solution
         </Animated.Text>
+
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>24-Hour Human & AI Consultation Network</Text>
+        </View>
       </Animated.View>
 
       <View style={styles.footer}>
@@ -132,6 +136,20 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#A9A4C8',
+  },
+  badge: {
+    marginTop: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(94, 234, 212, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(94, 234, 212, 0.3)',
+  },
+  badgeText: {
+    color: BRAND_COLORS.brandSecondary,
+    fontSize: 11,
+    fontWeight: '700',
   },
   footer: {
     position: 'absolute',
