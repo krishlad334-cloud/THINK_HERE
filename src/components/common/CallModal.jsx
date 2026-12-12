@@ -109,7 +109,7 @@ function ActiveCallWindow({
 
   const isVideoCall = activeCall.callType === 'video';
   const isConnected = activeCall.status === 'connected';
-  const isTerminalNotice = ['busy', 'rejected', 'missed'].includes(activeCall.status);
+  const isTerminalNotice = ['busy', 'rejected', 'missed', 'failed'].includes(activeCall.status);
   const isReconnecting = connectionStatus === 'reconnecting' || activeCall.status === 'reconnecting';
 
   const hasRemoteVideoTrack = Boolean(

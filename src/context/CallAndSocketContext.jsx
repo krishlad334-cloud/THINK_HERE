@@ -170,6 +170,7 @@ function AuthenticatedCallAndSocketManager({
   const initiateFallbackTimerRef = useRef(null);
   const autoCloseTimerRef = useRef(null);
   const disconnectRestartTimerRef = useRef(null);
+  const connectionTimeoutTimerRef = useRef(null);
   const lastIceRestartAtRef = useRef(0);
   const isAcceptingRef = useRef(false);
   const isEndingRef = useRef(false);
@@ -225,6 +226,10 @@ function AuthenticatedCallAndSocketManager({
     if (disconnectRestartTimerRef.current) {
       clearTimeout(disconnectRestartTimerRef.current);
       disconnectRestartTimerRef.current = null;
+    }
+    if (connectionTimeoutTimerRef.current) {
+      clearTimeout(connectionTimeoutTimerRef.current);
+      connectionTimeoutTimerRef.current = null;
     }
   }, []);
 
@@ -379,6 +384,25 @@ function AuthenticatedCallAndSocketManager({
       const pc = new RTCPeerConnection({ iceServers });
       pcRef.current = pc;
 
+      // Signaling can complete while ICE is still blocked by NAT/firewall.
+      // Keep the UI in connecting until the peer really reaches ICE/DTLS
+      // connected, then surface a deterministic failure instead of hanging.
+      connectionTimeoutTimerRef.current = setTimeout(() => {
+        if (
+          pcRef.current === pc &&
+          pc.iceConnectionState !== 'connected' &&
+          pc.iceConnectionState !== 'completed' &&
+          pc.connectionState !== 'connected'
+        ) {
+          setConnectionStatus('failed');
+          setActiveCallSync((prev) =>
+            prev && String(prev.callId) === String(callId)
+              ? { ...prev, status: 'failed', statusText: 'Could not connect. Check your network and try again.' }
+              : prev
+          );
+        }
+      }, 20000);
+
       if (stream) {
         stream.getTracks().forEach((track) => {
           pc.addTrack(track, stream);
@@ -427,6 +451,10 @@ function AuthenticatedCallAndSocketManager({
             disconnectRestartTimerRef.current = null;
           }
           setConnectionStatus('connected');
+          if (connectionTimeoutTimerRef.current) {
+            clearTimeout(connectionTimeoutTimerRef.current);
+            connectionTimeoutTimerRef.current = null;
+          }
           setActiveCallSync((prev) => {
             if (!prev || String(prev.callId) !== String(callId)) return prev;
             const connectedAt = prev.connectedAt || prev.acceptedAt || Date.now();
@@ -471,6 +499,10 @@ function AuthenticatedCallAndSocketManager({
         const curr = activeCallRef.current;
         if (!curr || String(curr.callId) !== String(callId)) return;
         if (state === 'connected') {
+          if (connectionTimeoutTimerRef.current) {
+            clearTimeout(connectionTimeoutTimerRef.current);
+            connectionTimeoutTimerRef.current = null;
+          }
           setConnectionStatus('connected');
           setActiveCallSync((prev) => {
             if (!prev || String(prev.callId) !== String(callId)) return prev;
@@ -483,6 +515,12 @@ function AuthenticatedCallAndSocketManager({
             };
           });
         } else if (state === 'failed') {
+          setConnectionStatus('reconnecting');
+          setActiveCallSync((prev) =>
+            prev && String(prev.callId) === String(callId)
+              ? { ...prev, status: 'reconnecting', statusText: 'Reconnecting...' }
+              : prev
+          );
           attemptIceRestart(callId);
         }
       };
@@ -529,16 +567,9 @@ function AuthenticatedCallAndSocketManager({
           sdp: pc.localDescription,
         });
 
-        setActiveCallSync((prev) => {
-          if (!prev || String(prev.callId) !== String(callId)) return prev;
-          if (prev.status === 'connected') return prev;
-          return {
-            ...prev,
-            status: 'connected',
-            statusText: '',
-            connectedAt: prev.connectedAt || prev.acceptedAt || Date.now(),
-          };
-        });
+        // Do not infer connection from SDP signaling. ICE/DTLS must complete
+        // first; createConfiguredPeerConnection owns the connected transition.
+        setConnectionStatus('connecting');
       } catch (err) {
         console.warn('[WebRTC] Failed handling call:offer:', err.message);
       }
@@ -1597,16 +1628,9 @@ function AuthenticatedCallAndSocketManager({
         await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
         await flushPendingIceCandidates(pc);
         syncE2eeFromPeerConnection(pc, callId);
-        setActiveCallSync((prev) =>
-          prev && String(prev.callId) === String(callId)
-            ? {
-                ...prev,
-                status: 'connected',
-                statusText: '',
-                connectedAt: prev.connectedAt || prev.acceptedAt || Date.now(),
-              }
-            : prev
-        );
+        // The answer only completes signaling. The peer connection state
+        // handler changes the UI to connected after ICE/DTLS succeeds.
+        setConnectionStatus('connecting');
       } catch (err) {
         console.warn('[WebRTC] Failed handling call:answer:', err.message);
       }
@@ -1830,10 +1854,26 @@ function AuthenticatedCallAndSocketManager({
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
+    const handleBeforeUnload = () => {
+      const curr = activeCallRef.current;
+      if (curr?.callId && socket.connected) {
+        socket.emit('call:end', {
+          callId: curr.callId,
+          durationSeconds: curr.connectedAt
+            ? Math.max(0, Math.round((Date.now() - curr.connectedAt) / 1000))
+            : 0,
+          reason: 'page_unload',
+        });
+      }
+      teardownMediaAndWebRTC();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
     const expireTimersMap = typingExpireTimersRef.current;
     return () => {
       isDisposed = true;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
       expireTimersMap.forEach((timer) => clearTimeout(timer));
       expireTimersMap.clear();
       clearTimers();

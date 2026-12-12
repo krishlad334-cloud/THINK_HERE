@@ -76,7 +76,7 @@ export function GlobalOverlays() {
   const isConnected = activeCall?.status === 'connected';
   const isReconnecting =
     connectionStatus === 'reconnecting' || activeCall?.status === 'reconnecting';
-  const isTerminal = activeCall ? ['busy', 'rejected', 'missed'].includes(activeCall.status) : false;
+  const isTerminal = activeCall ? ['busy', 'rejected', 'missed', 'failed'].includes(activeCall.status) : false;
 
   const remoteStreamUrl =
     remoteStream && typeof remoteStream.toURL === 'function' ? remoteStream.toURL() : null;

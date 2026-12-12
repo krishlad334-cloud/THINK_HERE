@@ -82,7 +82,7 @@ interface SocketContextValue {
   isMinimized: boolean;
   setIsMinimized: React.Dispatch<React.SetStateAction<boolean>>;
   isSpeakerOn: boolean;
-  connectionStatus: 'idle' | 'calling' | 'connecting' | 'connected' | 'reconnecting';
+  connectionStatus: 'idle' | 'calling' | 'connecting' | 'connected' | 'reconnecting' | 'failed';
   peerMediaState: { audioEnabled: boolean; videoEnabled: boolean };
   upgradeState: 'outgoing_pending' | 'incoming_request' | null;
   e2eeState: E2eeCallState;
@@ -263,13 +263,25 @@ function AuthenticatedSocketManager({
   const [isMinimized, setIsMinimized] = useState(false);
   const [isSpeakerOn, setIsSpeakerOn] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<
-    'idle' | 'calling' | 'connecting' | 'connected' | 'reconnecting'
+    'idle' | 'calling' | 'connecting' | 'connected' | 'reconnecting' | 'failed'
   >('idle');
   const [peerMediaState, setPeerMediaState] = useState({ audioEnabled: true, videoEnabled: true });
   const [upgradeState, setUpgradeState] = useState<'outgoing_pending' | 'incoming_request' | null>(null);
   const [e2eeState, setE2eeState] = useState<E2eeCallState>(INITIAL_E2EE_STATE);
 
   const webrtcSupported = useMemo(() => isWebRtcNativeAvailable(), []);
+
+  const inCallManagerRef = useRef<any | null>(null);
+  const getInCallManager = useCallback(() => {
+    if (inCallManagerRef.current !== null) return inCallManagerRef.current;
+    try {
+      // Optional until the native development build is regenerated.
+      inCallManagerRef.current = require('react-native-incall-manager');
+    } catch {
+      inCallManagerRef.current = null;
+    }
+    return inCallManagerRef.current;
+  }, []);
 
   const socketRef = useRef<Socket | null>(null);
   const pcRef = useRef<any | null>(null);
@@ -292,6 +304,7 @@ function AuthenticatedSocketManager({
   const lastIceRestartAtRef = useRef(0);
   const typingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const autoCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const connectionTimeoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeUserRef = useRef(user);
   useEffect(() => {
@@ -329,6 +342,10 @@ function AuthenticatedSocketManager({
 
   const teardownMediaAndWebRTC = useCallback(() => {
     clearAutoClose();
+    if (connectionTimeoutTimerRef.current) {
+      clearTimeout(connectionTimeoutTimerRef.current);
+      connectionTimeoutTimerRef.current = null;
+    }
     if (disconnectRestartTimerRef.current) {
       clearTimeout(disconnectRestartTimerRef.current);
       disconnectRestartTimerRef.current = null;
@@ -386,11 +403,16 @@ function AuthenticatedSocketManager({
   }, [clearAutoClose]);
 
   const resetCallState = useCallback(() => {
+    try {
+      getInCallManager()?.stop?.();
+    } catch {
+      // Ignore audio-route cleanup errors.
+    }
     teardownMediaAndWebRTC();
     setActiveCallSync(null);
     setIncomingCallSync(null);
     isEndingRef.current = false;
-  }, [setActiveCallSync, setIncomingCallSync, teardownMediaAndWebRTC]);
+  }, [getInCallManager, setActiveCallSync, setIncomingCallSync, teardownMediaAndWebRTC]);
 
   const syncE2eeFromPeerConnection = useCallback((pc: any, callId: string | null) => {
     if (!pc) return;
@@ -471,6 +493,22 @@ function AuthenticatedSocketManager({
       const pc = new webrtc.RTCPeerConnection({ iceServers });
       pcRef.current = pc;
 
+      connectionTimeoutTimerRef.current = setTimeout(() => {
+        if (
+          pcRef.current === pc &&
+          pc.iceConnectionState !== 'connected' &&
+          pc.iceConnectionState !== 'completed' &&
+          pc.connectionState !== 'connected'
+        ) {
+          setConnectionStatus('failed');
+          setActiveCallSync((prev) =>
+            prev && String(prev.callId) === String(callId)
+              ? { ...prev, status: 'failed', statusText: 'Could not connect. Check your network and try again.' }
+              : prev
+          );
+        }
+      }, 20000);
+
       if (stream && typeof stream.getTracks === 'function') {
         stream.getTracks().forEach((track: any) => {
           pc.addTrack(track, stream);
@@ -528,6 +566,10 @@ function AuthenticatedSocketManager({
         if (!curr || String(curr.callId) !== String(callId)) return;
 
         if (state === 'connected' || state === 'completed') {
+          if (connectionTimeoutTimerRef.current) {
+            clearTimeout(connectionTimeoutTimerRef.current);
+            connectionTimeoutTimerRef.current = null;
+          }
           if (disconnectRestartTimerRef.current) {
             clearTimeout(disconnectRestartTimerRef.current);
             disconnectRestartTimerRef.current = null;
@@ -572,6 +614,10 @@ function AuthenticatedSocketManager({
         const curr = activeCallRef.current;
         if (!curr || String(curr.callId) !== String(callId)) return;
         if (state === 'connected') {
+          if (connectionTimeoutTimerRef.current) {
+            clearTimeout(connectionTimeoutTimerRef.current);
+            connectionTimeoutTimerRef.current = null;
+          }
           setConnectionStatus('connected');
           setActiveCallSync((prev) => {
             if (!prev || String(prev.callId) !== String(callId)) return prev;
@@ -658,6 +704,30 @@ function AuthenticatedSocketManager({
   }, [activeCall]);
 
   const callSeconds = activeCall?.status === 'connected' ? callElapsedSeconds : 0;
+
+  useEffect(() => {
+    if (!activeCall || !localStream) return undefined;
+    const manager = getInCallManager();
+    try {
+      manager?.start?.({ media: 'audio' });
+      manager?.setForceSpeakerphoneOn?.(isSpeakerOn);
+    } catch {
+      // Some Android builds do not expose the optional audio route module.
+    }
+    return undefined;
+  }, [activeCall, localStream, isSpeakerOn, getInCallManager]);
+
+  const toggleSpeaker = useCallback(() => {
+    setIsSpeakerOn((previous) => {
+      const next = !previous;
+      try {
+        getInCallManager()?.setForceSpeakerphoneOn?.(next);
+      } catch {
+        // Ignore route changes when the native module is unavailable.
+      }
+      return next;
+    });
+  }, [getInCallManager]);
 
   const syncActiveCalls = useCallback(async () => {
     if (!activeUserRef.current?.id) return;
@@ -1793,7 +1863,7 @@ function AuthenticatedSocketManager({
       toggleMute,
       toggleCamera,
       switchCamera,
-      toggleSpeaker: () => setIsSpeakerOn((p) => !p),
+      toggleSpeaker,
       startCall,
       acceptIncomingCall,
       rejectIncomingCall,
@@ -1835,6 +1905,7 @@ function AuthenticatedSocketManager({
       endCall,
       requestUpgradeToVideo,
       respondToVideoUpgrade,
+      toggleSpeaker,
     ]
   );
 
