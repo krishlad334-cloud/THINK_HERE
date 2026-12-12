@@ -140,9 +140,9 @@ export default function ClientChatComposer({
           </div>
         </div>
 
-        <p className="text-[10px] sm:text-[11px] text-center text-slate-400 mt-1.5 sm:mt-2 leading-snug px-1">
+        {/* <p className="text-[10px] sm:text-[11px] text-center text-slate-400 mt-1.5 sm:mt-2 leading-snug px-1">
           OverThink guarantees meaningful human solutions within 24 hours. Keep communications inside OverThink for safety.
-        </p>
+        </p> */}
       </form>
     </div>
   );
