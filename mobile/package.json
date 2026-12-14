@@ -64,5 +64,14 @@
     "web": "expo start --web",
     "lint": "expo lint"
   },
+  "expo": {
+    "doctor": {
+      "reactNativeDirectoryCheck": {
+        "exclude": [
+          "react-native-incall-manager"
+        ]
+      }
+    }
+  },
   "private": true
 }
