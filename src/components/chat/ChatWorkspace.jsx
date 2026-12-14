@@ -4,7 +4,8 @@ import { useApp } from '../../context/useApp';
 import { useCallAndSocket } from '../../context/useCallAndSocket';
 import { useConversationReadReceipt } from '../../hooks/useConversationReadReceipt';
 import { useChatTyping } from '../../hooks/useChatTyping';
-import { useSpeechToText } from '../../hooks/useSpeechToText';
+import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
+import { formatCallTimer } from '../../utils/callMediaHelpers';
 import { useWhatsAppChatExtras } from '../../hooks/useWhatsAppChatExtras';
 import { useChatThreadActions } from '../../hooks/useChatThreadActions';
 import ConversationList from './ConversationList';
@@ -164,15 +165,25 @@ export default function ChatWorkspace() {
   const moreMenuRef = useRef(null);
   const statusMenuRef = useRef(null);
 
-  const { isRecording, toggleRecording } = useSpeechToText({
-    onTranscript: (text) => {
-      setInputMessage((prev) => {
-        const next = (prev ? `${prev} ` : '') + text;
-        handleTypingChange(next);
-        return next;
-      });
+  const {
+    isRecording,
+    recordingSeconds,
+    isUploadingVoice,
+    toggleRecording,
+    cancelRecording,
+    stopAndSendRecording,
+  } = useVoiceRecorder({
+    onVoiceUploaded: async (voiceAtt, durationSec) => {
+      if (!activeConvId) return;
+      const label = `Voice message (${formatCallTimer(durationSec)})`;
+      const sent = await sendChatMessage(activeConvId, label, [voiceAtt]);
+      if (!sent) {
+        setAttachments((prev) => [...prev, voiceAtt]);
+      }
     },
-    fallbackSample: 'Could we review the next action steps on a quick call?',
+    onError: (msg) => {
+      showToast('Voice Message', msg, 'error');
+    },
   });
 
   useEffect(() => {
@@ -544,7 +555,11 @@ export default function ChatWorkspace() {
             )
           }
           isRecording={isRecording}
+          recordingSeconds={recordingSeconds}
+          isUploadingVoice={isUploadingVoice}
           onToggleVoice={toggleRecording}
+          onCancelVoice={cancelRecording}
+          onSendVoice={stopAndSendRecording}
           replyingTo={replyingTo}
           onCancelReply={() => setReplyingTo(null)}
           onSubmit={handleSend}

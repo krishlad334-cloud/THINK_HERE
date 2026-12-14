@@ -21,7 +21,14 @@ function readFileAsDataUrl(file) {
   });
 }
 
-async function uploadAttachmentFile(file) {
+function formatAttachmentSize(bytes = 0) {
+  if (!bytes || bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round((bytes || 0) / 1024))} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export async function uploadAttachmentFile(file) {
   if (!file) throw new Error('No file selected.');
   if (file.size > MAX_UPLOAD_BYTES) {
     throw new Error(`"${file.name}" exceeds the 5 MB limit.`);
@@ -39,11 +46,18 @@ async function uploadAttachmentFile(file) {
 
   const uploaded = res.data?.upload || {};
   const rawUrl = uploaded.url || '';
+  const detectedType = file.type?.startsWith('image/')
+    ? 'image'
+    : file.type?.startsWith('audio/')
+      ? 'audio'
+      : file.type?.startsWith('video/')
+        ? 'video'
+        : 'document';
   return {
     id: uploaded.id || `att-${Date.now()}`,
     name: uploaded.name || file.name,
-    size: uploaded.size || `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
-    type: uploaded.type || (file.type?.startsWith('image/') ? 'image' : file.type?.startsWith('video/') ? 'video' : 'document'),
+    size: uploaded.size || formatAttachmentSize(file.size),
+    type: uploaded.type || detectedType,
     url: resolveAssetUrl(rawUrl),
   };
 }

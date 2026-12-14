@@ -4,7 +4,8 @@ import { useApp } from '../../context/useApp';
 import { useCallAndSocket } from '../../context/useCallAndSocket';
 import { useConversationReadReceipt } from '../../hooks/useConversationReadReceipt';
 import { useChatTyping } from '../../hooks/useChatTyping';
-import { useSpeechToText } from '../../hooks/useSpeechToText';
+import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
+import { formatCallTimer } from '../../utils/callMediaHelpers';
 import { useWhatsAppChatExtras } from '../../hooks/useWhatsAppChatExtras';
 import { useChatThreadActions } from '../../hooks/useChatThreadActions';
 import ClientChatHeader from './ClientChatHeader';
@@ -136,16 +137,31 @@ export default function ClientChatView() {
     unavailableJumpText: 'Original message is not in this thread.',
   });
 
-  const { isRecording, toggleRecording } = useSpeechToText({
-    onTranscript: (text) => {
-      setInputVal((prev) => {
-        const next = (prev ? `${prev} ` : '') + text;
-        inputValRef.current = next;
-        handleTypingChange(next);
-        return next;
-      });
+  const {
+    isRecording,
+    recordingSeconds,
+    isUploadingVoice,
+    toggleRecording,
+    cancelRecording,
+    stopAndSendRecording,
+  } = useVoiceRecorder({
+    onVoiceUploaded: async (voiceAtt, durationSec) => {
+      const label = `Voice message (${formatCallTimer(durationSec)})`;
+      const ok = !activeThought
+        ? await submitThink({
+            title: label,
+            description: label,
+            category: null,
+            attachments: [voiceAtt],
+          })
+        : await sendMessage(activeThought.id, label, [voiceAtt]);
+      if (!ok) {
+        setAttachments((prev) => [...prev, voiceAtt]);
+      }
     },
-    fallbackSample: "How can I improve my product's go-to-market strategy?",
+    onError: (msg) => {
+      showToast('Voice Message', msg, 'error');
+    },
   });
 
   useEffect(() => {
@@ -359,7 +375,11 @@ export default function ClientChatView() {
         }
         onFileUpload={handleFileUpload}
         isRecording={isRecording}
+        recordingSeconds={recordingSeconds}
+        isUploadingVoice={isUploadingVoice}
         onToggleVoice={toggleRecording}
+        onCancelVoice={cancelRecording}
+        onSendVoice={stopAndSendRecording}
         replyingTo={replyingTo}
         onCancelReply={() => setReplyingTo(null)}
         onSubmit={handleSend}

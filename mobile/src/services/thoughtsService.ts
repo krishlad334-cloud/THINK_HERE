@@ -39,20 +39,24 @@ export async function uploadBase64Attachment(file: {
   const sizeLabel =
     uploaded.size ||
     (file.sizeBytes
-      ? `${(file.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+      ? file.sizeBytes < 1024 * 1024
+        ? `${Math.max(1, Math.round(file.sizeBytes / 1024))} KB`
+        : `${(file.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
       : '1.0 MB');
+
+  const detectedType = file.mimeType?.startsWith('image/')
+    ? 'image'
+    : file.mimeType?.startsWith('audio/')
+      ? 'audio'
+      : file.mimeType?.startsWith('video/')
+        ? 'video'
+        : 'document';
 
   return {
     id: String(uploaded.id || `att-${Date.now()}`),
     name: uploaded.name || file.name,
     size: sizeLabel,
-    type:
-      uploaded.type ||
-      (file.mimeType?.startsWith('image/')
-        ? 'image'
-        : file.mimeType?.startsWith('video/')
-          ? 'video'
-          : 'document'),
+    type: uploaded.type || detectedType,
     url: resolveAssetUrl(rawUrl),
   };
 }

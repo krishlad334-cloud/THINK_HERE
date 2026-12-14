@@ -1,5 +1,5 @@
 import React from 'react';
-import { ExternalLink, FileText, ZoomIn } from 'lucide-react';
+import { ExternalLink, FileText, Mic, ZoomIn } from 'lucide-react';
 
 function isImageAttachment(attachment) {
   if (!attachment) return false;
@@ -11,6 +11,17 @@ function isImageAttachment(attachment) {
   return /\.(png|jpe?g|gif|webp|avif|bmp|svg)(\?|#|$)/i.test(url || name);
 }
 
+function isAudioAttachment(attachment) {
+  if (!attachment) return false;
+  const type = String(attachment.type || '').toLowerCase();
+  const url = String(attachment.url || '');
+  const name = String(attachment.name || '');
+  if (type === 'audio' || type.startsWith('audio/')) return true;
+  if (/^data:audio\//i.test(url)) return true;
+  if (/\.(mp3|m4a|ogg|wav|aac|opus)(\?|#|$)/i.test(url || name)) return true;
+  return /\.webm(\?|#|$)/i.test(url || name) && /voice|audio/i.test(name);
+}
+
 export default function AttachmentLink({
   attachment,
   className = '',
@@ -20,6 +31,32 @@ export default function AttachmentLink({
   if (!attachment) return null;
 
   const isImg = Boolean(attachment.url) && isImageAttachment(attachment);
+  const isAudio = Boolean(attachment.url) && isAudioAttachment(attachment);
+
+  if (isAudio) {
+    return (
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full min-w-[215px] max-w-[300px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 space-y-1.5"
+      >
+        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700">
+          <span className="inline-flex items-center gap-1.5 truncate">
+            <Mic className="w-3.5 h-3.5 text-[#0891b2] flex-shrink-0" />
+            <span className="truncate">{attachment.name || 'Voice Message'}</span>
+          </span>
+          {showSize && attachment.size && (
+            <span className="text-[10px] text-slate-400 flex-shrink-0">{attachment.size}</span>
+          )}
+        </div>
+        <audio
+          controls
+          preload="metadata"
+          src={attachment.url}
+          className="w-full h-8 block"
+        />
+      </div>
+    );
+  }
 
   if (isImg) {
     return (
