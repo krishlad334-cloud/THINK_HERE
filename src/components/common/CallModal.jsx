@@ -105,6 +105,7 @@ function ActiveCallWindow({
   // Draggable corner self-preview offset relative to bottom-right anchor
   const [previewOffset, setPreviewOffset] = useState({ x: 0, y: 0 });
   const [showE2eeDetails, setShowE2eeDetails] = useState(false);
+  const [audioAutoplayBlocked, setAudioAutoplayBlocked] = useState(false);
   const dragStateRef = useRef(null);
 
   const isVideoCall = activeCall.callType === 'video';
@@ -138,7 +139,9 @@ function ActiveCallWindow({
     }
     el.muted = false;
     if (remoteStream) {
-      el.play().catch(() => {});
+      el.play()
+        .then(() => setAudioAutoplayBlocked(false))
+        .catch(() => setAudioAutoplayBlocked(true));
     }
   }, [remoteStream, remoteMediaTick, isMinimized, isVideoCall, showRemoteVideo]);
 
@@ -151,9 +154,17 @@ function ActiveCallWindow({
     }
     el.muted = false;
     if (remoteStream) {
-      el.play().catch(() => {});
+      el.play()
+        .then(() => setAudioAutoplayBlocked(false))
+        .catch(() => setAudioAutoplayBlocked(true));
     }
   }, [remoteStream, remoteMediaTick, isMinimized, isVideoCall]);
+
+  const handleResumeBlockedAudio = () => {
+    setAudioAutoplayBlocked(false);
+    remoteVideoRef.current?.play?.().catch(() => {});
+    remoteAudioRef.current?.play?.().catch(() => {});
+  };
 
   // Bind local preview video stream (always muted to prevent feedback)
   useEffect(() => {
@@ -618,6 +629,16 @@ function ActiveCallWindow({
                 </button>
               </div>
             </div>
+          )}
+
+          {audioAutoplayBlocked && remoteStream && (
+            <button
+              type="button"
+              onClick={handleResumeBlockedAudio}
+              className="absolute bottom-20 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold shadow-xl cursor-pointer"
+            >
+              Tap to Enable Call Sound
+            </button>
           )}
 
           {upgradeState === 'outgoing_pending' && (

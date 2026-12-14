@@ -285,6 +285,7 @@ function AuthenticatedSocketManager({
 
   const socketRef = useRef<Socket | null>(null);
   const pcRef = useRef<any | null>(null);
+  const pcCreationPromiseRef = useRef<Promise<any | null> | null>(null);
   const localStreamRef = useRef<any | null>(null);
   const remoteStreamRef = useRef<any | null>(null);
   const joinedConvIdRef = useRef<string | null>(null);
@@ -382,6 +383,7 @@ function AuthenticatedSocketManager({
     pendingIceCandidatesRef.current = [];
     pendingOfferRef.current = null;
     iceServersPromiseRef.current = null;
+    pcCreationPromiseRef.current = null;
     isAcceptingRef.current = false;
     isMutedRef.current = false;
     isVideoOffRef.current = false;
@@ -434,6 +436,7 @@ function AuthenticatedSocketManager({
     const queued = [...pendingIceCandidatesRef.current];
     pendingIceCandidatesRef.current = [];
     for (const candidate of queued) {
+      if (!candidate || !candidate.candidate) continue;
       try {
         await pc.addIceCandidate(new webrtc.RTCIceCandidate(candidate));
       } catch {
@@ -478,158 +481,185 @@ function AuthenticatedSocketManager({
 
   const createConfiguredPeerConnection = useCallback(
     async (callId: string, stream: any) => {
-      const webrtc = getWebRtcModule();
-      if (!webrtc) return null;
-
-      const iceServers = await fetchIceServersCached();
-      if (pcRef.current) {
-        try {
-          pcRef.current.close();
-        } catch {
-          // Ignore close error
-        }
+      if (pcCreationPromiseRef.current) {
+        await pcCreationPromiseRef.current.catch(() => {});
+        if (pcRef.current) return pcRef.current;
       }
 
-      const pc = new webrtc.RTCPeerConnection({ iceServers });
-      pcRef.current = pc;
+      const task = (async () => {
+        const webrtc = getWebRtcModule();
+        if (!webrtc) return null;
 
-      connectionTimeoutTimerRef.current = setTimeout(() => {
-        if (
-          pcRef.current === pc &&
-          pc.iceConnectionState !== 'connected' &&
-          pc.iceConnectionState !== 'completed' &&
-          pc.connectionState !== 'connected'
-        ) {
-          setConnectionStatus('failed');
-          setActiveCallSync((prev) =>
-            prev && String(prev.callId) === String(callId)
-              ? { ...prev, status: 'failed', statusText: 'Could not connect. Check your network and try again.' }
-              : prev
-          );
+        const iceServers = await fetchIceServersCached();
+        if (!activeCallRef.current || String(activeCallRef.current.callId) !== String(callId)) {
+          return null;
         }
-      }, 20000);
-
-      if (stream && typeof stream.getTracks === 'function') {
-        stream.getTracks().forEach((track: any) => {
-          pc.addTrack(track, stream);
-        });
-      }
-
-      pc.onicecandidate = (event: any) => {
-        if (event?.candidate && socketRef.current?.connected) {
-          const cand = serializeIceCandidate(event.candidate);
-          if (cand) {
-            socketRef.current.emit('call:ice-candidate', {
-              callId,
-              candidate: cand,
-            });
-          }
-        }
-      };
-
-      pc.ontrack = (event: any) => {
-        const incomingStream = event?.streams?.[0] || null;
-        let nextRemoteStream = incomingStream;
-
-        if (!nextRemoteStream && event?.track) {
-          const existing = remoteStreamRef.current;
-          if (existing && typeof existing.addTrack === 'function') {
-            existing.addTrack(event.track);
-            nextRemoteStream = existing;
-          } else {
-            nextRemoteStream = new webrtc.MediaStream([event.track]);
+        if (pcRef.current) {
+          try {
+            pcRef.current.close();
+          } catch {
+            // Ignore close error
           }
         }
 
-        if (nextRemoteStream) {
-          nextRemoteStream.onaddtrack = () => {
-            setRemoteMediaTick((t) => t + 1);
-          };
-          remoteStreamRef.current = nextRemoteStream;
-          setRemoteStream(nextRemoteStream);
-          setRemoteMediaTick((t) => t + 1);
-        }
+        const pc = new webrtc.RTCPeerConnection({ iceServers, iceCandidatePoolSize: 4 });
+        pcRef.current = pc;
 
-        if (event?.track) {
-          event.track.onunmute = () => {
-            setRemoteMediaTick((t) => t + 1);
-          };
-          if (event.track.kind === 'video') {
-            setPeerMediaState((prev) => ({ ...prev, videoEnabled: true }));
+        if (connectionTimeoutTimerRef.current) {
+          clearTimeout(connectionTimeoutTimerRef.current);
+          connectionTimeoutTimerRef.current = null;
+        }
+        connectionTimeoutTimerRef.current = setTimeout(() => {
+          if (
+            pcRef.current === pc &&
+            pc.iceConnectionState !== 'connected' &&
+            pc.iceConnectionState !== 'completed' &&
+            pc.connectionState !== 'connected'
+          ) {
+            setConnectionStatus('failed');
+            setActiveCallSync((prev) =>
+              prev && String(prev.callId) === String(callId)
+                ? { ...prev, status: 'failed', statusText: 'Could not connect. Check your network and try again.' }
+                : prev
+            );
           }
+        }, 20000);
+
+        if (stream && typeof stream.getTracks === 'function') {
+          stream.getTracks().forEach((track: any) => {
+            pc.addTrack(track, stream);
+          });
         }
-      };
 
-      pc.oniceconnectionstatechange = () => {
-        const state = pc.iceConnectionState;
-        const curr = activeCallRef.current;
-        if (!curr || String(curr.callId) !== String(callId)) return;
+        pc.onicecandidate = (event: any) => {
+          if (event?.candidate?.candidate && socketRef.current?.connected) {
+            const cand = serializeIceCandidate(event.candidate);
+            if (cand) {
+              socketRef.current.emit('call:ice-candidate', {
+                callId,
+                candidate: cand,
+              });
+            }
+          }
+        };
 
-        if (state === 'connected' || state === 'completed') {
+        pc.ontrack = (event: any) => {
           if (connectionTimeoutTimerRef.current) {
             clearTimeout(connectionTimeoutTimerRef.current);
             connectionTimeoutTimerRef.current = null;
           }
-          if (disconnectRestartTimerRef.current) {
-            clearTimeout(disconnectRestartTimerRef.current);
-            disconnectRestartTimerRef.current = null;
+          const incomingStream = event?.streams?.[0] || null;
+          let nextRemoteStream = incomingStream;
+
+          if (!nextRemoteStream && event?.track) {
+            const existing = remoteStreamRef.current;
+            if (existing && typeof existing.addTrack === 'function') {
+              existing.addTrack(event.track);
+              nextRemoteStream = existing;
+            } else {
+              nextRemoteStream = new webrtc.MediaStream([event.track]);
+            }
           }
-          setConnectionStatus('connected');
-          setActiveCallSync((prev) => {
-            if (!prev || String(prev.callId) !== String(callId)) return prev;
-            const connectedAt = prev.connectedAt || prev.acceptedAt || Date.now();
-            return { ...prev, status: 'connected', statusText: '', connectedAt };
-          });
-        } else if (state === 'disconnected') {
-          setConnectionStatus('reconnecting');
-          setActiveCallSync((prev) =>
-            prev && String(prev.callId) === String(callId)
-              ? { ...prev, statusText: 'Reconnecting...' }
-              : prev
-          );
-          if (!disconnectRestartTimerRef.current) {
-            disconnectRestartTimerRef.current = setTimeout(() => {
+
+          if (nextRemoteStream) {
+            nextRemoteStream.onaddtrack = () => {
+              setRemoteMediaTick((t) => t + 1);
+            };
+            remoteStreamRef.current = nextRemoteStream;
+            setRemoteStream(nextRemoteStream);
+            setRemoteMediaTick((t) => t + 1);
+          }
+
+          if (event?.track) {
+            event.track.onunmute = () => {
+              setRemoteMediaTick((t) => t + 1);
+            };
+            if (event.track.kind === 'video') {
+              setPeerMediaState((prev) => ({ ...prev, videoEnabled: true }));
+            }
+          }
+        };
+
+        pc.oniceconnectionstatechange = () => {
+          const state = pc.iceConnectionState;
+          const curr = activeCallRef.current;
+          if (!curr || String(curr.callId) !== String(callId)) return;
+
+          if (state === 'connected' || state === 'completed') {
+            if (connectionTimeoutTimerRef.current) {
+              clearTimeout(connectionTimeoutTimerRef.current);
+              connectionTimeoutTimerRef.current = null;
+            }
+            if (disconnectRestartTimerRef.current) {
+              clearTimeout(disconnectRestartTimerRef.current);
               disconnectRestartTimerRef.current = null;
-              if (
-                pcRef.current === pc &&
-                (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed')
-              ) {
-                attemptIceRestart(callId);
-              }
-            }, 1500);
+            }
+            setConnectionStatus('connected');
+            setActiveCallSync((prev) => {
+              if (!prev || String(prev.callId) !== String(callId)) return prev;
+              const connectedAt = prev.connectedAt || prev.acceptedAt || Date.now();
+              return { ...prev, status: 'connected', statusText: '', connectedAt };
+            });
+          } else if (state === 'disconnected') {
+            setConnectionStatus('reconnecting');
+            setActiveCallSync((prev) =>
+              prev && String(prev.callId) === String(callId)
+                ? { ...prev, statusText: 'Reconnecting...' }
+                : prev
+            );
+            if (!disconnectRestartTimerRef.current) {
+              disconnectRestartTimerRef.current = setTimeout(() => {
+                disconnectRestartTimerRef.current = null;
+                if (
+                  pcRef.current === pc &&
+                  (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed')
+                ) {
+                  attemptIceRestart(callId);
+                }
+              }, 1500);
+            }
+          } else if (state === 'failed') {
+            setConnectionStatus('reconnecting');
+            setActiveCallSync((prev) =>
+              prev && String(prev.callId) === String(callId)
+                ? { ...prev, statusText: 'Reconnecting...' }
+                : prev
+            );
+            attemptIceRestart(callId);
           }
-        } else if (state === 'failed') {
-          setConnectionStatus('reconnecting');
-          setActiveCallSync((prev) =>
-            prev && String(prev.callId) === String(callId)
-              ? { ...prev, statusText: 'Reconnecting...' }
-              : prev
-          );
-          attemptIceRestart(callId);
-        }
-      };
+        };
 
-      pc.onconnectionstatechange = () => {
-        const state = pc.connectionState;
-        const curr = activeCallRef.current;
-        if (!curr || String(curr.callId) !== String(callId)) return;
-        if (state === 'connected') {
-          if (connectionTimeoutTimerRef.current) {
-            clearTimeout(connectionTimeoutTimerRef.current);
-            connectionTimeoutTimerRef.current = null;
+        pc.onconnectionstatechange = () => {
+          const state = pc.connectionState;
+          const curr = activeCallRef.current;
+          if (!curr || String(curr.callId) !== String(callId)) return;
+          if (state === 'connected') {
+            if (connectionTimeoutTimerRef.current) {
+              clearTimeout(connectionTimeoutTimerRef.current);
+              connectionTimeoutTimerRef.current = null;
+            }
+            setConnectionStatus('connected');
+            setActiveCallSync((prev) => {
+              if (!prev || String(prev.callId) !== String(callId)) return prev;
+              const connectedAt = prev.connectedAt || prev.acceptedAt || Date.now();
+              return { ...prev, status: 'connected', statusText: '', connectedAt };
+            });
+          } else if (state === 'failed') {
+            attemptIceRestart(callId);
           }
-          setConnectionStatus('connected');
-          setActiveCallSync((prev) => {
-            if (!prev || String(prev.callId) !== String(callId)) return prev;
-            const connectedAt = prev.connectedAt || prev.acceptedAt || Date.now();
-            return { ...prev, status: 'connected', statusText: '', connectedAt };
-          });
-        } else if (state === 'failed') {
-          attemptIceRestart(callId);
-        }
-      };
+        };
 
-      return pc;
+        return pc;
+      })();
+
+      pcCreationPromiseRef.current = task;
+      try {
+        return await task;
+      } finally {
+        if (pcCreationPromiseRef.current === task) {
+          pcCreationPromiseRef.current = null;
+        }
+      }
     },
     [attemptIceRestart, fetchIceServersCached, setActiveCallSync]
   );
@@ -1092,6 +1122,9 @@ function AuthenticatedSocketManager({
       const callId = extractCallId(payload);
       if (!callId || !payload?.sdp) return;
       if (!activeCallRef.current || String(activeCallRef.current.callId) !== String(callId)) return;
+      if (pcCreationPromiseRef.current) {
+        await pcCreationPromiseRef.current.catch(() => {});
+      }
       if (!pcRef.current) {
         pendingOfferRef.current = payload;
         const curr = activeCallRef.current;
@@ -1574,6 +1607,7 @@ function AuthenticatedSocketManager({
       setIsMuted(false);
       setIsVideoOff(inc.callType !== 'video');
       setFacingMode('user');
+      await createConfiguredPeerConnection(inc.callId, stream);
     } catch (err: any) {
       showToast(
         inc.callType === 'video' ? 'Camera / Mic Permission Needed' : 'Microphone Permission Needed',
@@ -1594,10 +1628,14 @@ function AuthenticatedSocketManager({
 
     if (socketRef.current?.connected) {
       const acceptAck: any = await new Promise((resolve) => {
-        socketRef.current?.emit('call:accept', { callId: inc.callId }, resolve);
+        const timer = setTimeout(() => resolve({ success: true, timedOut: true }), 4000);
+        socketRef.current?.emit('call:accept', { callId: inc.callId }, (ack: any) => {
+          clearTimeout(timer);
+          resolve(ack);
+        });
       });
-      if (!acceptAck?.success) {
-        showToast('Call Error', acceptAck?.message || 'The call could not be accepted.', 'error');
+      if (acceptAck && (acceptAck.error || acceptAck.success === false)) {
+        showToast('Call Error', acceptAck?.message || acceptAck?.error || 'The call could not be accepted.', 'error');
         resetCallState();
         return;
       }
@@ -1619,7 +1657,9 @@ function AuthenticatedSocketManager({
     ) {
       const bufferedOffer = pendingOfferRef.current;
       pendingOfferRef.current = null;
-      await createConfiguredPeerConnection(inc.callId, localStreamRef.current);
+      if (!pcRef.current) {
+        await createConfiguredPeerConnection(inc.callId, localStreamRef.current);
+      }
       await processIncomingOffer(bufferedOffer);
     }
   }, [

@@ -1,4 +1,4 @@
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter, useSegments } from 'expo-router';
 import {
   BarChart3,
   Briefcase,
@@ -10,11 +10,13 @@ import {
   MessageSquare,
   User as UserIcon,
 } from 'lucide-react-native';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { BackHandler, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useToast } from '@/contexts/ToastContext';
 import { useConversationsQuery, useThoughtsQuery } from '@/hooks/useWorkspaceData';
 import { isClientThought } from '@/utils/thoughtFilters';
 
@@ -23,8 +25,33 @@ export default function TabsLayout() {
   const { palette } = useTheme();
   const { t } = useLanguage();
   const { user, role } = useAuth();
+  const { showToast } = useToast();
+  const segments = useSegments();
+  const router = useRouter();
+  const lastBackPressRef = useRef(0);
   const { data: conversations = [] } = useConversationsQuery();
   const { data: thoughts = [] } = useThoughtsQuery();
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const segs = segments as string[];
+      if (segs[0] !== '(tabs)') return false;
+      const activeTab = segs[1] || 'index';
+      if (activeTab !== 'index') {
+        router.navigate('/(tabs)');
+        return true;
+      }
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        return false;
+      }
+      lastBackPressRef.current = now;
+      showToast('Exit OverThink', 'Press back again to exit.', 'info');
+      return true;
+    });
+    return () => sub.remove();
+  }, [router, segments, showToast]);
 
   const isStaff = role === 'consultant' || role === 'admin';
 
@@ -48,6 +75,7 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      backBehavior="initialRoute"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: palette.accent,
