@@ -51,10 +51,10 @@ export function AppHeader({ title }: { title?: string }) {
             <View
               style={[
                 styles.badge,
-                { backgroundColor: palette.accent, borderColor: palette.surface },
+                { backgroundColor: palette.primary, borderColor: palette.surface },
               ]}
             >
-              <Text style={styles.badgeText}>
+              <Text style={[styles.badgeText, { color: palette.primaryText }]}>
                 {unreadCount > 99 ? '99+' : unreadCount}
               </Text>
             </View>

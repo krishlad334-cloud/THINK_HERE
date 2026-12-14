@@ -28,7 +28,6 @@ import { QueryStateCard } from '@/components/QueryStateCard';
 import { SkeletonCardList } from '@/components/SkeletonCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
-import { THOUGHT_CATEGORIES } from '@/constants/config';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -38,23 +37,19 @@ import {
   useConversationsQuery,
   useThoughtsQuery,
 } from '@/hooks/useWorkspaceData';
-import { BRAND_COLORS, RADII } from '@/theme/tokens';
+import { RADII } from '@/theme/tokens';
 import { Thought } from '@/types';
 import { formatDate, timeAgo } from '@/utils/formatters';
 import { triggerLightHaptic } from '@/utils/haptics';
-import { doesCategoryMatchFilter } from '@/utils/normalizers';
 import { isClientThought, isConsultantThought } from '@/utils/thoughtFilters';
 
 const CONSULTANT_STATUS_TABS = [
   'Pending',
   'All',
   'My Accepted',
-  'Accepted',
   'In Progress',
   'Answered',
   'Resolved',
-  'AI Fallback',
-  'Closed',
 ] as const;
 
 export default function HomeOrFeedTab() {
@@ -73,7 +68,7 @@ function ClientHomeDashboard() {
   const { data: conversations = [] } = useConversationsQuery();
 
   const myThoughts = useMemo(
-    () => thoughts.filter((t) => isClientThought(t, user)),
+    () => thoughts.filter((item) => isClientThought(item, user)),
     [thoughts, user]
   );
 
@@ -98,44 +93,46 @@ function ClientHomeDashboard() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
         }
       >
-        <View
-          style={[
-            styles.heroCard,
-            { backgroundColor: palette.card, borderColor: palette.border },
-          ]}
-        >
+        <View style={styles.greetingBlock}>
           <Text style={[styles.heroTitle, { color: palette.text }]}>
             {t('homeGreetingPrefix')} {firstName}?
           </Text>
-          <Text style={[styles.heroSub, { color: palette.textMuted }]}>
-            {t('homeTapPlus')}
-          </Text>
+
           <Pressable
             onPress={() => {
               triggerLightHaptic();
               router.push('/thought/new');
             }}
             style={({ pressed }) => [
-              styles.heroCta,
-              { backgroundColor: BRAND_COLORS.brandPrimary, opacity: pressed ? 0.9 : 1 },
+              styles.promptCard,
+              {
+                backgroundColor: palette.card,
+                borderColor: palette.border,
+                opacity: pressed ? 0.9 : 1,
+              },
             ]}
           >
-            <Plus size={16} color={BRAND_COLORS.brandSecondary} />
-            <Text style={styles.heroCtaText}>{t('askSpecialistCta')}</Text>
-            <ArrowRight size={15} color={BRAND_COLORS.brandSecondary} />
+            <Text style={[styles.promptPlaceholder, { color: palette.textMuted }]}>
+              {t('askSpecialistCta')}...
+            </Text>
+            <View style={[styles.promptPlus, { backgroundColor: palette.primary }]}>
+              <Plus size={18} color={palette.primaryText} />
+            </View>
           </Pressable>
         </View>
 
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('recentActivity')}</Text>
-          {myThoughts.length > 0 ? (
-            <Pressable onPress={() => router.push('/(tabs)/thoughts')}>
-              <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>
+        {myThoughts.length > 0 ? (
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: palette.textMuted }]}>
+              {t('recentActivity')}
+            </Text>
+            <Pressable onPress={() => router.push('/(tabs)/thoughts')} hitSlop={8}>
+              <Text style={{ color: palette.accent, fontSize: 13, fontWeight: '700' }}>
                 {t('viewAll')}
               </Text>
             </Pressable>
-          ) : null}
-        </View>
+          </View>
+        ) : null}
 
         {isLoading && thoughts.length === 0 ? (
           <SkeletonCardList variant="thought" count={3} />
@@ -148,7 +145,7 @@ function ClientHomeDashboard() {
           />
         ) : myThoughts.length === 0 ? (
           <EmptyState
-            icon={<Lightbulb size={24} color={palette.accent} />}
+            icon={<Lightbulb size={22} color={palette.accent} />}
             title={t('noThoughtsYet')}
             description={t('noThoughtsHint')}
           />
@@ -158,27 +155,31 @@ function ClientHomeDashboard() {
               <Pressable
                 key={thought.id}
                 onPress={() => openChatOrDetail(thought)}
-                style={[
+                style={({ pressed }) => [
                   styles.recentCard,
-                  { backgroundColor: palette.card, borderColor: palette.border },
+                  {
+                    backgroundColor: palette.card,
+                    borderColor: palette.border,
+                    opacity: pressed ? 0.92 : 1,
+                  },
                 ]}
               >
                 <View style={styles.recentTop}>
-                  <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
+                  <StatusBadge status={thought.status} pendingLabel={t('matchingSpecialist')} />
+                  <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
                     {timeAgo(thought.createdAt)}
                   </Text>
-                  <StatusBadge status={thought.status} pendingLabel={t('matchingSpecialist')} />
                 </View>
                 <Text style={[styles.recentTitle, { color: palette.text }]} numberOfLines={2}>
                   {thought.title}
                 </Text>
                 <View style={styles.recentBottom}>
-                  <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
+                  <Text style={{ color: palette.textMuted, fontSize: 12 }} numberOfLines={1}>
                     {thought.assignedConsultantName
-                      ? `Consultant: ${thought.assignedConsultantName}`
-                      : t('matchingDesc')}
+                      ? thought.assignedConsultantName
+                      : t('waitingDesc')}
                   </Text>
-                  <ArrowRight size={15} color={palette.accent} />
+                  <ArrowRight size={15} color={palette.textMuted} />
                 </View>
               </Pressable>
             ))}
@@ -195,7 +196,7 @@ function ClientHomeDashboard() {
         accessibilityLabel="New Thought and Chat"
         style={[styles.homeFab, { backgroundColor: palette.primary }]}
       >
-        <Plus size={26} color={BRAND_COLORS.brandSecondary} />
+        <Plus size={24} color={palette.primaryText} />
       </Pressable>
     </View>
   );
@@ -210,47 +211,38 @@ function ConsultantFeedView() {
   const { data: conversations = [] } = useConversationsQuery();
   const acceptMutation = useAcceptThoughtMutation();
 
-  const [selectedCategory, setSelectedCategory] = useState('All');
   const [filterStatus, setFilterStatus] = useState<string>('Pending');
   const [sortBy, setSortBy] = useState<'latest' | 'oldest' | 'urgent'>('latest');
   const [searchQuery, setSearchQuery] = useState('');
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
 
   const availableCount = thoughts.filter(
-    (t) => t.status === 'pending' || t.status === 'pending_human'
+    (item) => item.status === 'pending' || item.status === 'pending_human'
   ).length;
 
   const filtered = useMemo(() => {
     return thoughts
-      .filter((t) => {
-        if (!doesCategoryMatchFilter(t, selectedCategory)) return false;
-
+      .filter((item) => {
         if (filterStatus === 'My Accepted') {
-          if (!isConsultantThought(t, user)) return false;
+          if (!isConsultantThought(item, user)) return false;
         } else if (filterStatus === 'Pending') {
-          if (t.status !== 'pending' && t.status !== 'pending_human') return false;
-        } else if (filterStatus === 'Accepted') {
-          if (t.status !== 'accepted') return false;
+          if (item.status !== 'pending' && item.status !== 'pending_human') return false;
         } else if (filterStatus === 'In Progress') {
-          if (t.status !== 'in_progress') return false;
+          if (item.status !== 'in_progress') return false;
         } else if (filterStatus === 'Answered') {
-          if (t.status !== 'answered') return false;
+          if (item.status !== 'answered') return false;
         } else if (filterStatus === 'Resolved') {
-          if (t.status !== 'resolved') return false;
-        } else if (filterStatus === 'AI Fallback') {
-          if (t.status !== 'ai_fallback') return false;
-        } else if (filterStatus === 'Closed') {
-          if (t.status !== 'closed') return false;
+          if (item.status !== 'resolved') return false;
         }
 
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase().trim();
           const hit =
-            t.id?.toLowerCase().includes(q) ||
-            t.title?.toLowerCase().includes(q) ||
-            t.description?.toLowerCase().includes(q) ||
-            t.category?.toLowerCase().includes(q) ||
-            t.clientName?.toLowerCase().includes(q);
+            item.id?.toLowerCase().includes(q) ||
+            item.title?.toLowerCase().includes(q) ||
+            item.description?.toLowerCase().includes(q) ||
+            item.category?.toLowerCase().includes(q) ||
+            item.clientName?.toLowerCase().includes(q);
           if (!hit) return false;
         }
         return true;
@@ -270,7 +262,7 @@ function ConsultantFeedView() {
         }
         return timeB - timeA;
       });
-  }, [thoughts, selectedCategory, filterStatus, searchQuery, sortBy, user]);
+  }, [thoughts, filterStatus, searchQuery, sortBy, user]);
 
   const handleAccept = async (thought: Thought) => {
     if (acceptingId) return;
@@ -293,7 +285,7 @@ function ConsultantFeedView() {
 
   return (
     <View style={[styles.flex, { backgroundColor: palette.background }]}>
-      <AppHeader title="Available OverThinks" />
+      <AppHeader title="Feed" />
 
       <FlatList
         data={filtered}
@@ -304,32 +296,27 @@ function ConsultantFeedView() {
         }
         ListHeaderComponent={
           <View style={styles.feedHeader}>
-            {/* Stats Banner */}
-            <View style={styles.statsRow}>
-              <View style={[styles.statCard, { backgroundColor: palette.warningSoft, borderColor: palette.warning }]}>
-                <Text style={[styles.statVal, { color: palette.warning }]}>{availableCount}</Text>
-                <Text style={[styles.statLabel, { color: palette.textSecondary }]}>Available</Text>
-              </View>
-              <View style={[styles.statCard, { backgroundColor: palette.card, borderColor: palette.border }]}>
-                <Text style={[styles.statVal, { color: palette.text }]}>{thoughts.length}</Text>
-                <Text style={[styles.statLabel, { color: palette.textMuted }]}>Total Queue</Text>
-              </View>
+            <View style={styles.feedSummaryRow}>
+              <Text style={{ color: palette.textSecondary, fontSize: 13, fontWeight: '600' }}>
+                {availableCount} open · {thoughts.length} total
+              </Text>
               <Pressable
                 onPress={() =>
                   setSortBy((prev) =>
                     prev === 'latest' ? 'urgent' : prev === 'urgent' ? 'oldest' : 'latest'
                   )
                 }
-                style={[styles.statCard, { backgroundColor: palette.card, borderColor: palette.border }]}
+                style={[
+                  styles.sortPill,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
               >
-                <Text style={[styles.sortVal, { color: palette.accent }]}>
-                  {sortBy === 'latest' ? 'Latest' : sortBy === 'urgent' ? 'Urgent' : 'Oldest'}
+                <Text style={{ color: palette.textSecondary, fontSize: 12, fontWeight: '600' }}>
+                  Sort: {sortBy === 'latest' ? 'Latest' : sortBy === 'urgent' ? 'Urgent' : 'Oldest'}
                 </Text>
-                <Text style={[styles.statLabel, { color: palette.textMuted }]}>Tap Sort</Text>
               </Pressable>
             </View>
 
-            {/* Search */}
             <View
               style={[
                 styles.searchBar,
@@ -340,7 +327,7 @@ function ConsultantFeedView() {
               <TextInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Search by #ID, keyword, client name..."
+                placeholder="Search requests or categories..."
                 placeholderTextColor={palette.textMuted}
                 style={[styles.searchInput, { color: palette.text }]}
               />
@@ -351,7 +338,6 @@ function ConsultantFeedView() {
               ) : null}
             </View>
 
-            {/* Status Chips */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
               {CONSULTANT_STATUS_TABS.map((status) => {
                 const active = filterStatus === status;
@@ -370,45 +356,11 @@ function ConsultantFeedView() {
                     <Text
                       style={{
                         fontSize: 12,
-                        fontWeight: '700',
+                        fontWeight: '600',
                         color: active ? palette.primaryText : palette.textSecondary,
                       }}
                     >
                       {status}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            {/* Category Chips */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-              {['All', ...THOUGHT_CATEGORIES].map((cat) => {
-                const active = selectedCategory === cat;
-                const count =
-                  cat === 'All'
-                    ? thoughts.length
-                    : thoughts.filter((t) => doesCategoryMatchFilter(t, cat)).length;
-                return (
-                  <Pressable
-                    key={cat}
-                    onPress={() => setSelectedCategory(cat)}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: active ? palette.accentSoft : palette.surface,
-                        borderColor: active ? palette.accent : palette.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: '700',
-                        color: active ? palette.accentText : palette.textMuted,
-                      }}
-                    >
-                      {cat} ({count})
                     </Text>
                   </Pressable>
                 );
@@ -428,12 +380,11 @@ function ConsultantFeedView() {
             />
           ) : (
             <EmptyState
-              icon={<FileSearch size={24} color={palette.accent} />}
-              title="No client submissions match"
-              description="Adjust your status or category filter to view more client OverThinks."
-              actionLabel="Reset Filters"
+              icon={<FileSearch size={22} color={palette.accent} />}
+              title="No matching requests"
+              description="Try another filter or search term."
+              actionLabel="Show All"
               onAction={() => {
-                setSelectedCategory('All');
                 setFilterStatus('All');
                 setSearchQuery('');
               }}
@@ -445,81 +396,62 @@ function ConsultantFeedView() {
           const isPending = item.status === 'pending' || item.status === 'pending_human';
 
           return (
-            <View
+            <Pressable
+              onPress={() => router.push(`/thought/${item.id}`)}
               style={[
                 styles.feedCard,
                 {
                   backgroundColor: palette.card,
-                  borderColor: isClaimedByMe ? palette.accent : palette.border,
+                  borderColor: palette.border,
                 },
               ]}
             >
               <View style={styles.feedCardTop}>
-                <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '700' }}>
-                  #{item.id.slice(-6)} • {item.category}
+                <Text style={{ color: palette.textMuted, fontSize: 12, fontWeight: '600' }}>
+                  {item.category || 'General'} · {formatDate(item.createdAt)}
                 </Text>
-                <StatusBadge status={item.status} pendingLabel="Available" />
+                <StatusBadge status={item.status} pendingLabel="Open" />
               </View>
 
-              <Pressable onPress={() => router.push(`/thought/${item.id}`)}>
-                <Text style={[styles.feedTitle, { color: palette.text }]}>{item.title}</Text>
-                <Text style={[styles.feedDesc, { color: palette.textSecondary }]} numberOfLines={3}>
-                  {item.description}
-                </Text>
-              </Pressable>
+              <Text style={[styles.feedTitle, { color: palette.text }]}>{item.title}</Text>
+              <Text style={[styles.feedDesc, { color: palette.textSecondary }]} numberOfLines={2}>
+                {item.description}
+              </Text>
 
-              <View style={styles.clientMetaRow}>
-                <UserAvatar src={item.clientAvatar} name={item.clientName} role="client" size="xs" />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: palette.text, fontSize: 12, fontWeight: '700' }}>
+              <View style={[styles.feedFooter, { borderTopColor: palette.borderSubtle }]}>
+                <View style={styles.clientMetaRow}>
+                  <UserAvatar src={item.clientAvatar} name={item.clientName} role="client" size="xs" />
+                  <Text style={{ color: palette.textSecondary, fontSize: 12.5, fontWeight: '600', flex: 1 }} numberOfLines={1}>
                     {item.clientName}
                   </Text>
-                  <Text style={{ color: palette.textMuted, fontSize: 10.5 }}>
-                    {formatDate(item.createdAt)} • {item.urgency}
-                  </Text>
                 </View>
-                {item.attachments?.length > 0 ? (
-                  <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '700' }}>
-                    {item.attachments.length} file(s)
-                  </Text>
-                ) : null}
-              </View>
 
-              <View style={styles.feedActions}>
-                <AppButton
-                  title="Details"
-                  variant="outline"
-                  size="sm"
-                  onPress={() => router.push(`/thought/${item.id}`)}
-                />
                 {isPending ? (
                   <AppButton
-                    title={acceptingId === item.id ? 'Accepting...' : 'Accept OverThink'}
+                    title={acceptingId === item.id ? 'Accepting...' : 'Accept'}
                     size="sm"
                     loading={acceptingId === item.id}
                     onPress={() => handleAccept(item)}
-                    leftIcon={<CheckCircle2 size={15} color={BRAND_COLORS.brandSecondary} />}
-                    style={{ flex: 1 }}
+                    leftIcon={<CheckCircle2 size={14} color={palette.primaryText} />}
                   />
                 ) : isClaimedByMe ? (
                   <AppButton
-                    title="Consultation Chat"
-                    variant="accent"
+                    title="Open Chat"
+                    variant="outline"
                     size="sm"
                     onPress={() => handleOpenChat(item)}
-                    leftIcon={<MessageSquare size={15} color="#020617" />}
-                    style={{ flex: 1 }}
+                    leftIcon={<MessageSquare size={14} color={palette.text} />}
                   />
                 ) : (
-                  <View style={[styles.claimedPill, { backgroundColor: palette.surfaceSecondary }]}>
-                    <Lock size={13} color={palette.textMuted} />
-                    <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
-                      Claimed by {item.assignedConsultantName || 'Consultant'}
+                  <View style={styles.claimedRow}>
+                    <Lock size={12} color={palette.textMuted} />
+                    <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
+                      {item.assignedConsultantName || 'Claimed'}
                     </Text>
                   </View>
                 )}
               </View>
-            </View>
+            </Pressable>
           );
         }}
       />
@@ -530,153 +462,72 @@ function ConsultantFeedView() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   clientScroll: {
-    padding: 16,
-    gap: 16,
+    paddingHorizontal: 18,
+    paddingTop: 22,
+    gap: 18,
     paddingBottom: 96,
+  },
+  greetingBlock: {
+    gap: 14,
+  },
+  heroTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    lineHeight: 30,
+    letterSpacing: -0.4,
+  },
+  promptCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: RADII.xl,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingLeft: 18,
+    paddingRight: 12,
+    gap: 12,
+  },
+  promptPlaceholder: {
+    flex: 1,
+    fontSize: 14.5,
+    fontWeight: '500',
+  },
+  promptPlus: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   homeFab: {
     position: 'absolute',
     right: 18,
     bottom: 18,
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 6,
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    elevation: 5,
   },
-  heroCard: {
-    borderRadius: RADII.xxl,
-    borderWidth: 1,
-    padding: 18,
-    gap: 10,
-  },
-  heroPill: {
-    flexDirection: 'row',
-    alignSelf: 'flex-start',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  heroPillText: { fontSize: 11, fontWeight: '800' },
-  heroTitle: { fontSize: 22, fontWeight: '900', lineHeight: 28 },
-  heroSub: { fontSize: 13, lineHeight: 19 },
-  heroCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 4,
-    paddingVertical: 11,
-    paddingHorizontal: 16,
-    borderRadius: RADII.lg,
-    alignSelf: 'flex-start',
-  },
-  heroCtaText: {
-    fontSize: 13.5,
-    fontWeight: '900',
-    color: BRAND_COLORS.brandSecondary,
-  },
-  quickBox: {
-    borderRadius: RADII.lg,
-    borderWidth: 1.5,
-    padding: 12,
-    marginTop: 4,
-    gap: 10,
-  },
-  quickInput: {
-    fontSize: 14,
-    minHeight: 68,
-    textAlignVertical: 'top',
-  },
-  quickActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  detailedBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: RADII.sm,
-    borderWidth: 1,
-  },
-  sendBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: RADII.md,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  statCard: {
-    flex: 1,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    padding: 12,
-    alignItems: 'center',
-    gap: 2,
-  },
-  statVal: { fontSize: 20, fontWeight: '900' },
-  sortVal: { fontSize: 15, fontWeight: '900', paddingVertical: 3 },
-  statLabel: { fontSize: 11, fontWeight: '700' },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginTop: 4,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '900' },
-  startersGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  starterCard: {
-    width: '48.5%',
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    padding: 12,
-    gap: 8,
-  },
-  starterTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  starterIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  starterTitle: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '800',
-    lineHeight: 16,
-  },
-  starterPrompt: {
-    fontSize: 11,
-    lineHeight: 15,
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   recentCard: {
-    borderRadius: RADII.lg,
+    borderRadius: RADII.xl,
     borderWidth: 1,
-    padding: 14,
-    gap: 8,
+    padding: 16,
+    gap: 10,
   },
   recentTop: {
     flexDirection: 'row',
@@ -684,11 +535,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  recentTitle: { fontSize: 14.5, fontWeight: '800', lineHeight: 20 },
+  recentTitle: { fontSize: 15, fontWeight: '700', lineHeight: 21 },
   recentBottom: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   feedList: {
     padding: 16,
@@ -698,6 +550,17 @@ const styles = StyleSheet.create({
   feedHeader: {
     gap: 10,
     marginBottom: 4,
+  },
+  feedSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sortPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   searchBar: {
     flexDirection: 'row',
@@ -711,7 +574,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 13.5 },
   chipsRow: { gap: 8, paddingVertical: 2 },
   chip: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
@@ -720,7 +583,7 @@ const styles = StyleSheet.create({
     borderRadius: RADII.xl,
     borderWidth: 1,
     padding: 16,
-    gap: 10,
+    gap: 8,
   },
   feedCardTop: {
     flexDirection: 'row',
@@ -728,27 +591,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  feedTitle: { fontSize: 15.5, fontWeight: '800', lineHeight: 21, marginBottom: 4 },
+  feedTitle: { fontSize: 15.5, fontWeight: '700', lineHeight: 21, marginTop: 2 },
   feedDesc: { fontSize: 13, lineHeight: 19 },
-  clientMetaRow: {
+  feedFooter: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 10,
-    paddingTop: 6,
+    paddingTop: 10,
+    marginTop: 4,
+    borderTopWidth: 1,
   },
-  feedActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingTop: 6,
-  },
-  claimedPill: {
+  clientMetaRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    borderRadius: RADII.md,
+    gap: 8,
+  },
+  claimedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
 });

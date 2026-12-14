@@ -1,6 +1,5 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { ArrowRight, Briefcase, MessageSquare, Sparkles } from 'lucide-react-native';
+import { ArrowRight, Briefcase, MessageSquare, ShieldCheck } from 'lucide-react-native';
 import React, { useRef, useState } from 'react';
 import {
   Dimensions,
@@ -14,66 +13,76 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '@/components/AppButton';
 import { OverThinkLogo } from '@/components/OverThinkLogo';
 import { useAuth } from '@/contexts/AuthContext';
-import { BRAND_COLORS } from '@/theme/tokens';
+import { useTheme } from '@/contexts/ThemeContext';
+import { RADII } from '@/theme/tokens';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const SLIDES = [
   {
     id: '1',
-    title: 'Turn Every OverThink Into a Clear Action Plan',
+    title: 'Clear answers for real decisions',
     description:
-      'Share career, startup, engineering, or strategy challenges and get clear guidance from verified human consultants within 24 hours.',
-    icon: Sparkles,
-    accent: BRAND_COLORS.brandSecondary,
+      'Share a career, startup, or technical problem by text or voice and get focused guidance from a real specialist.',
+    icon: MessageSquare,
   },
   {
     id: '2',
-    title: 'Real-Time Chat & Consultation Calls',
+    title: 'Private 1-on-1 chat and calls',
     description:
-      'Collaborate directly with domain specialists in private 1-on-1 chat rooms with instant file sharing, replies, and audio/video calls.',
-    icon: MessageSquare,
-    accent: BRAND_COLORS.brandPrimary,
+      'Continue in a dedicated consultation room with instant messages, voice notes, files, and audio or video calls.',
+    icon: ShieldCheck,
   },
   {
     id: '3',
-    title: 'Career Hub & Verified Experts',
+    title: 'Career matching across industries',
     description:
-      'Match your resume across 21 industries, apply with 3-step Easy Apply, or join as a verified consultant.',
+      'Analyze your resume against open roles and apply directly with your saved profile in a few taps.',
     icon: Briefcase,
-    accent: BRAND_COLORS.accentYellow,
   },
 ];
 
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { palette } = useTheme();
   const { completeOnboarding } = useAuth();
   const listRef = useRef<FlatList>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const handleFinish = async () => {
+  const goToLogin = async () => {
     await completeOnboarding();
     router.replace('/(auth)/login');
   };
 
-  const handleNext = async () => {
+  const goToRegister = async () => {
+    await completeOnboarding();
+    router.replace('/(auth)/register');
+  };
+
+  const handlePrimary = async () => {
     if (activeIndex < SLIDES.length - 1) {
       listRef.current?.scrollToIndex({ index: activeIndex + 1, animated: true });
     } else {
-      await handleFinish();
+      await goToRegister();
     }
   };
 
   return (
-    <LinearGradient
-      colors={[BRAND_COLORS.bgDark, '#15122B', BRAND_COLORS.bgDark]}
-      style={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20 }]}
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: palette.background,
+          paddingTop: insets.top + 14,
+          paddingBottom: insets.bottom + 24,
+        },
+      ]}
     >
       <View style={styles.header}>
-        <OverThinkLogo size="sm" forceDark />
-        <Pressable onPress={handleFinish} hitSlop={10}>
-          <Text style={styles.skipText}>Skip</Text>
+        <OverThinkLogo size="sm" />
+        <Pressable onPress={goToLogin} hitSlop={10}>
+          <Text style={[styles.skipText, { color: palette.textMuted }]}>Skip</Text>
         </Pressable>
       </View>
 
@@ -92,12 +101,17 @@ export default function OnboardingScreen() {
           const SlideIcon = item.icon;
           return (
             <View style={[styles.slide, { width: SCREEN_WIDTH }]}>
-              <View style={styles.iconCard}>
-                <SlideIcon size={44} color={item.accent} />
+              <View
+                style={[
+                  styles.iconCard,
+                  { backgroundColor: palette.card, borderColor: palette.border },
+                ]}
+              >
+                <SlideIcon size={36} color={palette.accent} strokeWidth={1.8} />
               </View>
 
-              <Text style={styles.title}>{item.title}</Text>
-              <Text style={styles.desc}>{item.description}</Text>
+              <Text style={[styles.title, { color: palette.text }]}>{item.title}</Text>
+              <Text style={[styles.desc, { color: palette.textMuted }]}>{item.description}</Text>
             </View>
           );
         }}
@@ -111,9 +125,8 @@ export default function OnboardingScreen() {
               style={[
                 styles.dot,
                 {
-                  width: idx === activeIndex ? 26 : 8,
-                  backgroundColor:
-                    idx === activeIndex ? BRAND_COLORS.brandSecondary : 'rgba(169, 164, 200, 0.35)',
+                  width: idx === activeIndex ? 22 : 7,
+                  backgroundColor: idx === activeIndex ? palette.accent : palette.border,
                 },
               ]}
             />
@@ -122,26 +135,21 @@ export default function OnboardingScreen() {
 
         <AppButton
           title={activeIndex === SLIDES.length - 1 ? 'Get Started' : 'Continue'}
-          variant="accent"
           size="lg"
           fullWidth
-          onPress={handleNext}
-          rightIcon={<ArrowRight size={18} color="#020617" />}
+          onPress={handlePrimary}
+          rightIcon={<ArrowRight size={18} color={palette.primaryText} />}
         />
 
-        <Pressable
-          onPress={async () => {
-            await completeOnboarding();
-            router.replace('/(auth)/register');
-          }}
-          style={styles.createLink}
-        >
-          <Text style={styles.createText}>
-            New to OverThink? <Text style={styles.createBold}>Create an Account</Text>
-          </Text>
-        </Pressable>
+        <AppButton
+          title="I already have an account"
+          variant="outline"
+          size="lg"
+          fullWidth
+          onPress={goToLogin}
+        />
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -156,64 +164,50 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   skipText: {
-    color: '#A9A4C8',
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   slide: {
-    paddingHorizontal: 28,
+    paddingHorizontal: 32,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 16,
   },
   iconCard: {
-    width: 104,
-    height: 104,
-    borderRadius: 32,
-    backgroundColor: 'rgba(30, 25, 59, 0.9)',
+    width: 84,
+    height: 84,
+    borderRadius: RADII.xxl,
     borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
   },
   title: {
-    color: '#F5F3FF',
-    fontSize: 26,
-    fontWeight: '900',
+    fontSize: 25,
+    fontWeight: '800',
     textAlign: 'center',
-    lineHeight: 33,
+    lineHeight: 32,
+    letterSpacing: -0.4,
   },
   desc: {
-    color: '#A9A4C8',
     fontSize: 14.5,
     textAlign: 'center',
     lineHeight: 22,
+    maxWidth: 320,
   },
   footer: {
     paddingHorizontal: 24,
-    gap: 16,
+    gap: 12,
   },
   dots: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
+    marginBottom: 6,
   },
   dot: {
-    height: 8,
+    height: 7,
     borderRadius: 99,
-  },
-  createLink: {
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  createText: {
-    color: '#A9A4C8',
-    fontSize: 13,
-  },
-  createBold: {
-    color: BRAND_COLORS.brandSecondary,
-    fontWeight: '800',
   },
 });

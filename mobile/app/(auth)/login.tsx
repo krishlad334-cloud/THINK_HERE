@@ -20,7 +20,7 @@ import { OverThinkLogo } from '@/components/OverThinkLogo';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { checkApiHealth } from '@/services/authService';
-import { BRAND_COLORS, RADII } from '@/theme/tokens';
+import { RADII } from '@/theme/tokens';
 import { loginSchema } from '@/utils/validation';
 
 const LAST_IDENTIFIER_KEY = 'overthink_last_identifier_v1';
@@ -106,7 +106,7 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.topBrand}>
-          <OverThinkLogo size="md" showTagline />
+          <OverThinkLogo size="md" />
         </View>
 
         <View
@@ -126,13 +126,6 @@ export default function LoginScreen() {
               Create Account
             </Text>
           </Pressable>
-        </View>
-
-        <View style={styles.headingWrap}>
-          <Text style={[styles.heading, { color: palette.text }]}>Welcome Back</Text>
-          <Text style={[styles.sub, { color: palette.textMuted }]}>
-            Sign in with your registered email address or mobile number.
-          </Text>
         </View>
 
         {serverError ? (
@@ -226,21 +219,19 @@ export default function LoginScreen() {
           </View>
 
           <AppButton
-            title="Sign In to OverThink"
+            title="Sign In"
             onPress={handleSubmit(onSubmit)}
             loading={isSubmitting}
             disabled={isDemoLoading}
             size="lg"
             fullWidth
-            rightIcon={<ArrowRight size={18} color={BRAND_COLORS.brandCyanBright} />}
+            rightIcon={<ArrowRight size={18} color={palette.primaryText} />}
           />
         </View>
 
         <View style={styles.dividerRow}>
           <View style={[styles.line, { backgroundColor: palette.border }]} />
-          <Text style={[styles.dividerLabel, { color: palette.textMuted }]}>
-            OR EXPLORE INSTANTLY
-          </Text>
+          <Text style={[styles.dividerLabel, { color: palette.textMuted }]}>or</Text>
           <View style={[styles.line, { backgroundColor: palette.border }]} />
         </View>
 
@@ -250,36 +241,24 @@ export default function LoginScreen() {
           style={({ pressed }) => [
             styles.demoCard,
             {
-              backgroundColor: palette.accentSoft,
-              borderColor: palette.accent,
-              opacity: pressed || isDemoLoading ? 0.8 : 1,
+              backgroundColor: palette.card,
+              borderColor: palette.border,
+              opacity: pressed || isDemoLoading ? 0.78 : 1,
             },
           ]}
         >
-          <View style={styles.demoIcon}>
-            <Briefcase size={18} color={BRAND_COLORS.brandSecondary} />
+          <View style={[styles.demoIcon, { backgroundColor: palette.surfaceSecondary }]}>
+            <Briefcase size={18} color={palette.accent} />
           </View>
           <View style={styles.demoTextWrap}>
             <Text style={[styles.demoTitle, { color: palette.text }]}>
               {isDemoLoading ? 'Opening Demo Consultant...' : 'Try Demo Consultant Mode'}
             </Text>
-            <Text style={[styles.demoSub, { color: palette.textSecondary }]}>
-              Instant access to Consultant Panel &amp; live chat rooms
+            <Text style={[styles.demoSub, { color: palette.textMuted }]}>
+              Explore consultant workspace &amp; live chat
             </Text>
           </View>
-          <ArrowRight size={18} color={palette.accent} />
-        </Pressable>
-
-        <Pressable
-          onPress={() => router.replace('/(auth)/register')}
-          style={styles.bottomSwitch}
-        >
-          <Text style={[styles.bottomSwitchText, { color: palette.textMuted }]}>
-            Don&apos;t have an account?{' '}
-            <Text style={[styles.bottomSwitchBold, { color: palette.text }]}>
-              Create an account
-            </Text>
-          </Text>
+          <ArrowRight size={17} color={palette.textMuted} />
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -314,18 +293,6 @@ const styles = StyleSheet.create({
   modePillInactive: {
     fontSize: 13,
     fontWeight: '600',
-  },
-  headingWrap: {
-    gap: 4,
-  },
-  heading: {
-    fontSize: 26,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-  },
-  sub: {
-    fontSize: 13.5,
-    lineHeight: 19,
   },
   errorBox: {
     flexDirection: 'row',
@@ -399,15 +366,5 @@ const styles = StyleSheet.create({
   demoSub: {
     fontSize: 11.5,
     marginTop: 2,
-  },
-  bottomSwitch: {
-    alignItems: 'center',
-    paddingVertical: 6,
-  },
-  bottomSwitchText: {
-    fontSize: 13,
-  },
-  bottomSwitchBold: {
-    fontWeight: '800',
   },
 });
