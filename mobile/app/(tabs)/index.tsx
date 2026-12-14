@@ -204,7 +204,6 @@ function ClientHomeDashboard() {
 function ConsultantFeedView() {
   const router = useRouter();
   const { palette } = useTheme();
-  const { t } = useLanguage();
   const { user } = useAuth();
   const { data: thoughts = [], isLoading, isError, error, refetch } = useThoughtsQuery();
   const { refreshing, onRefresh } = useManualRefresh(refetch);

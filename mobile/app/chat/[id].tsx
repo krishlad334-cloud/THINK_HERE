@@ -139,18 +139,19 @@ export default function ChatRoomScreen() {
     : null;
   const isPartnerOnline = isUserOnline(partnerId);
   const isPartnerTyping = Boolean(convId && typingByConv[convId]);
+  const activeThoughtId = activeThought?.id;
   const roomCalls = useMemo(() => {
     const allCalls: CallRecord[] = callsData?.calls || [];
     return allCalls
       .filter((c: CallRecord) => {
         if (convId && c.conversationId && String(c.conversationId) === String(convId)) return true;
-        if (activeThought?.id && c.thoughtId && String(c.thoughtId) === String(activeThought.id)) {
+        if (activeThoughtId && c.thoughtId && String(c.thoughtId) === String(activeThoughtId)) {
           return true;
         }
         return false;
       })
       .slice(0, 5);
-  }, [callsData, convId, activeThought?.id]);
+  }, [callsData, convId, activeThoughtId]);
   const canChangeStatus = role === 'consultant' || role === 'admin';
   const currentStatus = activeThought?.status || conversation?.status || 'accepted';
 

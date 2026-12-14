@@ -195,20 +195,16 @@ function AuthenticatedCallAndSocketManager({
   }, [activeUser, conversations, thinks, realtimeHandlers, logoutUser, showToast]);
 
   const setActiveCallSync = useCallback((updater) => {
-    setActiveCall((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      activeCallRef.current = next;
-      realtimeHandlersRef.current?.setActiveCallSnapshot?.(next);
-      return next;
-    });
+    const next = typeof updater === 'function' ? updater(activeCallRef.current) : updater;
+    activeCallRef.current = next;
+    realtimeHandlersRef.current?.setActiveCallSnapshot?.(next);
+    setActiveCall(next);
   }, []);
 
   const setIncomingCallSync = useCallback((updater) => {
-    setIncomingCall((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater;
-      incomingCallRef.current = next;
-      return next;
-    });
+    const next = typeof updater === 'function' ? updater(incomingCallRef.current) : updater;
+    incomingCallRef.current = next;
+    setIncomingCall(next);
   }, []);
 
   const clearTimers = useCallback(() => {
@@ -381,7 +377,14 @@ function AuthenticatedCallAndSocketManager({
       }
 
       const task = (async () => {
-        const iceServers = await fetchIceServersCached();
+        const rawIceServers = await fetchIceServersCached();
+        const iceServers = (Array.isArray(rawIceServers) ? rawIceServers : FALLBACK_ICE_SERVERS)
+          .filter(Boolean)
+          .map((server) => {
+            const copy = { ...server };
+            if (Array.isArray(copy.urls)) copy.urls = [...copy.urls];
+            return copy;
+          });
         if (!activeCallRef.current || String(activeCallRef.current.callId) !== String(callId)) {
           return null;
         }
@@ -393,7 +396,12 @@ function AuthenticatedCallAndSocketManager({
           }
         }
 
-        const pc = new RTCPeerConnection({ iceServers, iceCandidatePoolSize: 4 });
+        let pc;
+        try {
+          pc = new RTCPeerConnection({ iceServers, iceCandidatePoolSize: 4 });
+        } catch {
+          pc = new RTCPeerConnection({ iceServers });
+        }
         pcRef.current = pc;
 
         if (connectionTimeoutTimerRef.current) {
@@ -851,96 +859,105 @@ function AuthenticatedCallAndSocketManager({
     cancelledCallAttemptRef.current = false;
     isEndingRef.current = false;
 
-    stopAllCallTones();
-    if (ringTimeoutTimerRef.current) {
-      clearTimeout(ringTimeoutTimerRef.current);
-      ringTimeoutTimerRef.current = null;
-    }
-
-    setIncomingCallSync(null);
-    setIsMinimized(false);
-    setConnectionStatus('connecting');
-    setPeerMediaState({ audioEnabled: true, videoEnabled: inc.callType === 'video' });
-    setUpgradeState(null);
-
-    const acceptedAt = Date.now();
-    setActiveCallSync({
-      ...inc,
-      status: 'connecting',
-      statusText: 'Connecting...',
-      isCaller: false,
-      acceptedAt,
-      connectedAt: null,
-    });
-
-    let stream;
     try {
-      stream = await requestUserMediaForCall(inc.callType);
-    } catch (err) {
-      setMediaPermissionError(err.mediaError || classifyMediaError(err, inc.callType));
-      if (socketRef.current?.connected) {
-        socketRef.current.emit('call:reject', {
-          callId: inc.callId,
-          reason: 'media_permission_denied',
-        });
-      } else {
-        apiRejectCall(inc.callId, { reason: 'media_permission_denied' }).catch(() => {});
+      stopAllCallTones();
+      if (ringTimeoutTimerRef.current) {
+        clearTimeout(ringTimeoutTimerRef.current);
+        ringTimeoutTimerRef.current = null;
       }
-      resetAllCallState();
-      return;
-    }
 
-    if (!activeCallRef.current || String(activeCallRef.current.callId) !== String(inc.callId)) {
-      stopMediaStream(stream);
-      isAcceptingRef.current = false;
-      return;
-    }
+      setIncomingCallSync(null);
+      setIsMinimized(false);
+      setConnectionStatus('connecting');
+      setPeerMediaState({ audioEnabled: true, videoEnabled: inc.callType === 'video' });
+      setUpgradeState(null);
 
-    localStreamRef.current = stream;
-    setLocalStream(stream);
-    isMutedRef.current = false;
-    isVideoOffRef.current = inc.callType !== 'video';
-    facingModeRef.current = 'user';
-    setIsMuted(false);
-    setIsVideoOff(inc.callType !== 'video');
-    setFacingMode('user');
-    await createConfiguredPeerConnection(inc.callId, stream);
-
-    if (socketRef.current?.connected) {
-      const acceptAck = await new Promise((resolve) => {
-        const timer = setTimeout(() => resolve({ success: true, timedOut: true }), 4000);
-        socketRef.current.emit('call:accept', { callId: inc.callId }, (ack) => {
-          clearTimeout(timer);
-          resolve(ack);
-        });
+      const acceptedAt = Date.now();
+      setActiveCallSync({
+        ...inc,
+        status: 'connecting',
+        statusText: 'Connecting...',
+        isCaller: false,
+        acceptedAt,
+        connectedAt: null,
       });
-      if (acceptAck && (acceptAck.error || acceptAck.success === false)) {
-        showToastRef.current?.('Call Error', acceptAck?.message || acceptAck?.error || 'The call could not be accepted.', 'error');
-        resetAllCallState();
-        return;
-      }
-    } else {
+
+      let stream;
       try {
-        await apiAcceptCall(inc.callId);
+        stream = await requestUserMediaForCall(inc.callType);
       } catch (err) {
-        showToastRef.current?.('Call Error', err?.message || 'Could not accept call.', 'error');
+        setMediaPermissionError(err.mediaError || classifyMediaError(err, inc.callType));
+        if (socketRef.current?.connected) {
+          socketRef.current.emit('call:reject', {
+            callId: inc.callId,
+            reason: 'media_permission_denied',
+          });
+        } else {
+          apiRejectCall(inc.callId, { reason: 'media_permission_denied' }).catch(() => {});
+        }
         resetAllCallState();
         return;
       }
-    }
 
-    isAcceptingRef.current = false;
-
-    if (
-      pendingOfferRef.current &&
-      String(extractCallId(pendingOfferRef.current)) === String(inc.callId)
-    ) {
-      const bufferedOffer = pendingOfferRef.current;
-      pendingOfferRef.current = null;
-      if (!pcRef.current) {
-        await createConfiguredPeerConnection(inc.callId, stream);
+      if (!activeCallRef.current || String(activeCallRef.current.callId) !== String(inc.callId)) {
+        stopMediaStream(stream);
+        return;
       }
-      await processIncomingOffer(bufferedOffer);
+
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+      isMutedRef.current = false;
+      isVideoOffRef.current = inc.callType !== 'video';
+      facingModeRef.current = 'user';
+      setIsMuted(false);
+      setIsVideoOff(inc.callType !== 'video');
+      setFacingMode('user');
+
+      try {
+        await createConfiguredPeerConnection(inc.callId, stream);
+      } catch (pcErr) {
+        console.warn('[WebRTC] PeerConnection init warning during accept:', pcErr?.message);
+      }
+
+      let acceptedConfirmed = false;
+      if (socketRef.current?.connected) {
+        const acceptAck = await new Promise((resolve) => {
+          const timer = setTimeout(() => resolve({ success: true, timedOut: true }), 3000);
+          socketRef.current.emit('call:accept', { callId: inc.callId }, (ack) => {
+            clearTimeout(timer);
+            resolve(ack);
+          });
+        });
+        if (!acceptAck || (!acceptAck.error && acceptAck.success !== false)) {
+          acceptedConfirmed = true;
+        }
+      }
+
+      if (!acceptedConfirmed) {
+        try {
+          await apiAcceptCall(inc.callId);
+          acceptedConfirmed = true;
+        } catch (err) {
+          showToastRef.current?.('Call Error', err?.message || 'Could not accept call.', 'error');
+          resetAllCallState();
+          return;
+        }
+      }
+
+      if (
+        acceptedConfirmed &&
+        pendingOfferRef.current &&
+        String(extractCallId(pendingOfferRef.current)) === String(inc.callId)
+      ) {
+        const bufferedOffer = pendingOfferRef.current;
+        pendingOfferRef.current = null;
+        if (!pcRef.current) {
+          await createConfiguredPeerConnection(inc.callId, stream);
+        }
+        await processIncomingOffer(bufferedOffer);
+      }
+    } finally {
+      isAcceptingRef.current = false;
     }
   }, [
     createConfiguredPeerConnection,
@@ -1314,7 +1331,14 @@ function AuthenticatedCallAndSocketManager({
       }
 
       if (!srvActive && !srvOutgoing && activeCallRef.current?.callId) {
-        resetAllCallState();
+        const curr = activeCallRef.current;
+        const callAgeMs = Date.now() - (curr.acceptedAt || curr.startedAt || 0);
+        const iceConnected =
+          pcRef.current?.iceConnectionState === 'connected' ||
+          pcRef.current?.iceConnectionState === 'completed';
+        if (!isAcceptingRef.current && !iceConnected && callAgeMs > 15000) {
+          resetAllCallState();
+        }
       }
     } catch (err) {
       console.warn('[CallAndSocket] syncActiveCallsFromServer skipped:', err.message);

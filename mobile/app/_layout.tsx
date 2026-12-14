@@ -46,7 +46,7 @@ async function checkAndApplyOtaUpdate(canReload = true) {
 function RootNavigator() {
   const { isDark, palette } = useTheme();
   const { isAuthenticated, isAuthLoading, user, role } = useAuth();
-  const { activeCall } = useSocket();
+  const { activeCall, incomingCall } = useSocket();
   const segments = useSegments();
   const router = useRouter();
   const wasAuthenticatedRef = useRef(false);
@@ -69,7 +69,7 @@ function RootNavigator() {
     // Automatically check and apply any newly published OTA update right after login.
     if (!wasAuthenticatedRef.current) {
       wasAuthenticatedRef.current = true;
-      checkAndApplyOtaUpdate(!activeCall);
+      checkAndApplyOtaUpdate(!activeCall && !incomingCall);
     }
 
     const needsConsultantExam = role === 'consultant' && !user?.assessmentPassed;
@@ -78,7 +78,7 @@ function RootNavigator() {
     } else if (!needsConsultantExam && (inAuthGroup || onAssessment)) {
       router.replace('/(tabs)');
     }
-  }, [isAuthLoading, isAuthenticated, role, segments, user?.assessmentPassed, router, activeCall]);
+  }, [isAuthLoading, isAuthenticated, role, segments, user?.assessmentPassed, router, activeCall, incomingCall]);
 
   return (
     <>
@@ -131,7 +131,7 @@ export default function RootLayout() {
     checkAndApplyOtaUpdate(true);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        checkAndApplyOtaUpdate(true);
+        checkAndApplyOtaUpdate(false);
       }
     });
 

@@ -142,41 +142,53 @@ function extractCallId(payload: any): string | null {
   return id ? String(id) : null;
 }
 
+function extractEntityId(val: any): string | null {
+  if (!val) return null;
+  if (typeof val === 'object') {
+    const raw = val._id || val.id || null;
+    return raw ? String(raw) : null;
+  }
+  return String(val);
+}
+
 function normalizeCallPayload(payload: any, activeUserId?: string): ActiveCallState | null {
   const rawCall = payload?.call || payload;
-  const callId = extractCallId(rawCall);
+  const callId = extractCallId(payload) || extractCallId(rawCall);
   if (!callId) return null;
 
-  const callerId = rawCall?.callerId || rawCall?.caller?._id || rawCall?.caller?.id || null;
-  const calleeId = rawCall?.calleeId || rawCall?.callee?._id || rawCall?.callee?.id || null;
+  const callerObj =
+    (rawCall?.caller && typeof rawCall.caller === 'object' ? rawCall.caller : null) ||
+    (rawCall?.callerId && typeof rawCall.callerId === 'object' ? rawCall.callerId : null);
+  const calleeObj =
+    (rawCall?.callee && typeof rawCall.callee === 'object' ? rawCall.callee : null) ||
+    (rawCall?.calleeId && typeof rawCall.calleeId === 'object' ? rawCall.calleeId : null);
+
+  const callerId = extractEntityId(callerObj || rawCall?.callerId || rawCall?.caller);
+  const calleeId = extractEntityId(calleeObj || rawCall?.calleeId || rawCall?.callee);
   const isIncoming = callerId && activeUserId && String(callerId) !== String(activeUserId);
 
   const participantName = isIncoming
-    ? rawCall?.callerName || rawCall?.caller?.name || payload?.participantName || 'Participant'
-    : rawCall?.calleeName || rawCall?.callee?.name || payload?.participantName || 'Participant';
+    ? callerObj?.name || rawCall?.callerName || payload?.participantName || 'Participant'
+    : calleeObj?.name || rawCall?.calleeName || payload?.participantName || 'Participant';
 
   const participantAvatar = isIncoming
-    ? rawCall?.callerAvatar || rawCall?.caller?.avatar || null
-    : rawCall?.calleeAvatar || rawCall?.callee?.avatar || null;
+    ? callerObj?.avatar || rawCall?.callerAvatar || null
+    : calleeObj?.avatar || rawCall?.calleeAvatar || null;
 
   return {
     callId,
-    conversationId: rawCall?.conversationId ? String(rawCall.conversationId) : null,
-    thoughtId: rawCall?.thoughtId ? String(rawCall.thoughtId) : null,
-    calleeId: calleeId ? String(calleeId) : null,
+    conversationId: extractEntityId(rawCall?.conversationId || rawCall?.conversation),
+    thoughtId: extractEntityId(rawCall?.thoughtId || rawCall?.thought),
+    calleeId,
     callType: rawCall?.callType === 'audio' ? 'audio' : 'video',
     status: rawCall?.status || 'ringing',
     statusText: rawCall?.status === 'connected' ? '' : 'Incoming call...',
-    participantId: isIncoming
-      ? callerId
-        ? String(callerId)
-        : null
-      : calleeId
-        ? String(calleeId)
-        : null,
+    participantId: isIncoming ? callerId : calleeId,
     participantName,
     participantAvatar,
-    participantRole: isIncoming ? rawCall?.callerRole || 'participant' : rawCall?.calleeRole || 'participant',
+    participantRole: isIncoming
+      ? callerObj?.role || rawCall?.callerRole || 'participant'
+      : calleeObj?.role || rawCall?.calleeRole || 'participant',
     isCaller: !isIncoming,
     startedAt: rawCall?.startedAt ? new Date(rawCall.startedAt).getTime() : Date.now(),
     acceptedAt: rawCall?.acceptedAt ? new Date(rawCall.acceptedAt).getTime() : null,
@@ -306,6 +318,8 @@ function AuthenticatedSocketManager({
   const typingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const autoCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const connectionTimeoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initiateFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inCallStartedKeyRef = useRef<string | null>(null);
 
   const activeUserRef = useRef(user);
   useEffect(() => {
@@ -314,22 +328,18 @@ function AuthenticatedSocketManager({
 
   const setActiveCallSync = useCallback(
     (updater: ActiveCallState | null | ((prev: ActiveCallState | null) => ActiveCallState | null)) => {
-      setActiveCall((prev) => {
-        const next = typeof updater === 'function' ? updater(prev) : updater;
-        activeCallRef.current = next;
-        return next;
-      });
+      const next = typeof updater === 'function' ? updater(activeCallRef.current) : updater;
+      activeCallRef.current = next;
+      setActiveCall(next);
     },
     []
   );
 
   const setIncomingCallSync = useCallback(
     (updater: ActiveCallState | null | ((prev: ActiveCallState | null) => ActiveCallState | null)) => {
-      setIncomingCall((prev) => {
-        const next = typeof updater === 'function' ? updater(prev) : updater;
-        incomingCallRef.current = next;
-        return next;
-      });
+      const next = typeof updater === 'function' ? updater(incomingCallRef.current) : updater;
+      incomingCallRef.current = next;
+      setIncomingCall(next);
     },
     []
   );
@@ -343,6 +353,11 @@ function AuthenticatedSocketManager({
 
   const teardownMediaAndWebRTC = useCallback(() => {
     clearAutoClose();
+    if (initiateFallbackTimerRef.current) {
+      clearTimeout(initiateFallbackTimerRef.current);
+      initiateFallbackTimerRef.current = null;
+    }
+    inCallStartedKeyRef.current = null;
     if (connectionTimeoutTimerRef.current) {
       clearTimeout(connectionTimeoutTimerRef.current);
       connectionTimeoutTimerRef.current = null;
@@ -490,7 +505,14 @@ function AuthenticatedSocketManager({
         const webrtc = getWebRtcModule();
         if (!webrtc) return null;
 
-        const iceServers = await fetchIceServersCached();
+        const rawIceServers = await fetchIceServersCached();
+        const iceServers = (Array.isArray(rawIceServers) ? rawIceServers : FALLBACK_ICE_SERVERS)
+          .filter(Boolean)
+          .map((server: any) => {
+            const copy = { ...server };
+            if (Array.isArray(copy.urls)) copy.urls = [...copy.urls];
+            return copy;
+          });
         if (!activeCallRef.current || String(activeCallRef.current.callId) !== String(callId)) {
           return null;
         }
@@ -502,7 +524,12 @@ function AuthenticatedSocketManager({
           }
         }
 
-        const pc = new webrtc.RTCPeerConnection({ iceServers, iceCandidatePoolSize: 4 });
+        let pc: any;
+        try {
+          pc = new webrtc.RTCPeerConnection({ iceServers, iceCandidatePoolSize: 4 });
+        } catch {
+          pc = new webrtc.RTCPeerConnection({ iceServers });
+        }
         pcRef.current = pc;
 
         if (connectionTimeoutTimerRef.current) {
@@ -736,10 +763,17 @@ function AuthenticatedSocketManager({
   const callSeconds = activeCall?.status === 'connected' ? callElapsedSeconds : 0;
 
   useEffect(() => {
-    if (!activeCall || !localStream) return undefined;
+    if (!activeCall || !localStream) {
+      inCallStartedKeyRef.current = null;
+      return undefined;
+    }
+    const callKey = String(activeCall.callId || activeCall.startedAt || 'active');
     const manager = getInCallManager();
     try {
-      manager?.start?.({ media: 'audio' });
+      if (inCallStartedKeyRef.current !== callKey) {
+        inCallStartedKeyRef.current = callKey;
+        manager?.start?.({ media: activeCall.callType === 'video' ? 'video' : 'audio' });
+      }
       manager?.setForceSpeakerphoneOn?.(isSpeakerOn);
     } catch {
       // Some Android builds do not expose the optional audio route module.
@@ -1030,6 +1064,10 @@ function AuthenticatedSocketManager({
       if (isDisposed) return;
       const callId = extractCallId(payload);
       if (!callId) return;
+      if (initiateFallbackTimerRef.current) {
+        clearTimeout(initiateFallbackTimerRef.current);
+        initiateFallbackTimerRef.current = null;
+      }
       setActiveCallSync((prev) =>
         prev
           ? {
@@ -1502,9 +1540,41 @@ function AuthenticatedSocketManager({
         callType,
       };
 
+      const runRestInitiateFallback = async () => {
+        if (!activeCallRef.current || activeCallRef.current.callId || cancelledCallAttemptRef.current) {
+          return;
+        }
+        try {
+          const data = await apiInitiateCall(payload);
+          if (data?.busy || data?.status === 'busy') {
+            setActiveCallSync((prev) =>
+              prev ? { ...prev, status: 'busy', statusText: 'User is on another call' } : prev
+            );
+            scheduleAutoClose(2000);
+            return;
+          }
+          const callId = extractCallId(data);
+          if (callId) {
+            setActiveCallSync((prev) =>
+              prev ? { ...prev, callId, status: 'ringing', statusText: 'Ringing...' } : prev
+            );
+          }
+        } catch (err: any) {
+          showToast('Call Failed', err?.message || 'Could not start call.', 'error');
+          resetCallState();
+        }
+      };
+
       const socket = socketRef.current;
       if (socket?.connected) {
+        let settledBySocket = false;
         socket.emit('call:initiate', payload, async (ack: any) => {
+          settledBySocket = true;
+          if (initiateFallbackTimerRef.current) {
+            clearTimeout(initiateFallbackTimerRef.current);
+            initiateFallbackTimerRef.current = null;
+          }
+          if (!ack) return;
           if (ack?.busy || ack?.code === 'USER_BUSY') {
             setActiveCallSync((prev) =>
               prev ? { ...prev, status: 'busy', statusText: 'User is on another call' } : prev
@@ -1513,8 +1583,7 @@ function AuthenticatedSocketManager({
             return;
           }
           if (ack?.error || ack?.success === false) {
-            showToast('Call Failed', ack?.message || ack?.error || 'Could not start call.', 'error');
-            resetCallState();
+            await runRestInitiateFallback();
             return;
           }
           const callId = extractCallId(ack?.data || ack);
@@ -1524,18 +1593,15 @@ function AuthenticatedSocketManager({
             );
           }
         });
+
+        initiateFallbackTimerRef.current = setTimeout(() => {
+          initiateFallbackTimerRef.current = null;
+          if (!settledBySocket && activeCallRef.current && !activeCallRef.current.callId) {
+            runRestInitiateFallback();
+          }
+        }, 3500);
       } else {
-        try {
-          const data = await apiInitiateCall(payload);
-          const callId = extractCallId(data);
-          setActiveCallSync((prev) =>
-            prev ? { ...prev, callId, status: 'ringing', statusText: 'Ringing...' } : prev
-          );
-        } catch (err: any) {
-          showToast('Call Failed', err?.message || 'Could not start call.', 'error');
-          resetCallState();
-          return false;
-        }
+        await runRestInitiateFallback();
       }
       return true;
     },
@@ -1575,28 +1641,47 @@ function AuthenticatedSocketManager({
     }
 
     isAcceptingRef.current = true;
-    setIncomingCallSync(null);
-    setIsMinimized(false);
-    setPeerMediaState({ audioEnabled: true, videoEnabled: inc.callType === 'video' });
-    setUpgradeState(null);
-    setE2eeState(INITIAL_E2EE_STATE);
-
-    const now = Date.now();
-    setActiveCallSync({
-      ...inc,
-      status: 'connecting',
-      statusText: 'Connecting...',
-      isCaller: false,
-      acceptedAt: now,
-      connectedAt: null,
-    });
-    setConnectionStatus('connecting');
-
     try {
-      const stream = await requestNativeCallMedia(webrtc, inc.callType, 'user');
+      setIncomingCallSync(null);
+      setIsMinimized(false);
+      setPeerMediaState({ audioEnabled: true, videoEnabled: inc.callType === 'video' });
+      setUpgradeState(null);
+      setE2eeState(INITIAL_E2EE_STATE);
+
+      const now = Date.now();
+      setActiveCallSync({
+        ...inc,
+        status: 'connecting',
+        statusText: 'Connecting...',
+        isCaller: false,
+        acceptedAt: now,
+        connectedAt: null,
+      });
+      setConnectionStatus('connecting');
+
+      let stream: any;
+      try {
+        stream = await requestNativeCallMedia(webrtc, inc.callType, 'user');
+      } catch (err: any) {
+        showToast(
+          inc.callType === 'video' ? 'Camera / Mic Permission Needed' : 'Microphone Permission Needed',
+          classifyNativeMediaError(err, inc.callType),
+          'error'
+        );
+        if (socketRef.current?.connected) {
+          socketRef.current.emit('call:reject', {
+            callId: inc.callId,
+            reason: 'media_permission_denied',
+          });
+        } else {
+          await apiRejectCall(inc.callId, { reason: 'media_permission_denied' }).catch(() => {});
+        }
+        resetCallState();
+        return;
+      }
+
       if (!activeCallRef.current || String(activeCallRef.current.callId) !== String(inc.callId)) {
         stopNativeMediaStream(stream);
-        isAcceptingRef.current = false;
         return;
       }
       localStreamRef.current = stream;
@@ -1607,60 +1692,52 @@ function AuthenticatedSocketManager({
       setIsMuted(false);
       setIsVideoOff(inc.callType !== 'video');
       setFacingMode('user');
-      await createConfiguredPeerConnection(inc.callId, stream);
-    } catch (err: any) {
-      showToast(
-        inc.callType === 'video' ? 'Camera / Mic Permission Needed' : 'Microphone Permission Needed',
-        classifyNativeMediaError(err, inc.callType),
-        'error'
-      );
-      if (socketRef.current?.connected) {
-        socketRef.current.emit('call:reject', {
-          callId: inc.callId,
-          reason: 'media_permission_denied',
-        });
-      } else {
-        await apiRejectCall(inc.callId, { reason: 'media_permission_denied' }).catch(() => {});
-      }
-      resetCallState();
-      return;
-    }
 
-    if (socketRef.current?.connected) {
-      const acceptAck: any = await new Promise((resolve) => {
-        const timer = setTimeout(() => resolve({ success: true, timedOut: true }), 4000);
-        socketRef.current?.emit('call:accept', { callId: inc.callId }, (ack: any) => {
-          clearTimeout(timer);
-          resolve(ack);
-        });
-      });
-      if (acceptAck && (acceptAck.error || acceptAck.success === false)) {
-        showToast('Call Error', acceptAck?.message || acceptAck?.error || 'The call could not be accepted.', 'error');
-        resetCallState();
-        return;
-      }
-    } else {
       try {
-        await apiAcceptCall(inc.callId);
-      } catch (err: any) {
-        showToast('Call Error', err?.message || 'Could not accept call.', 'error');
-        resetCallState();
-        return;
+        await createConfiguredPeerConnection(inc.callId, stream);
+      } catch (pcErr: any) {
+        console.warn('[WebRTC] PeerConnection init warning during accept:', pcErr?.message);
       }
-    }
 
-    isAcceptingRef.current = false;
-
-    if (
-      pendingOfferRef.current &&
-      String(extractCallId(pendingOfferRef.current)) === String(inc.callId)
-    ) {
-      const bufferedOffer = pendingOfferRef.current;
-      pendingOfferRef.current = null;
-      if (!pcRef.current) {
-        await createConfiguredPeerConnection(inc.callId, localStreamRef.current);
+      let acceptedConfirmed = false;
+      if (socketRef.current?.connected) {
+        const acceptAck: any = await new Promise((resolve) => {
+          const timer = setTimeout(() => resolve({ success: true, timedOut: true }), 3000);
+          socketRef.current?.emit('call:accept', { callId: inc.callId }, (ack: any) => {
+            clearTimeout(timer);
+            resolve(ack);
+          });
+        });
+        if (!acceptAck || (!acceptAck.error && acceptAck.success !== false)) {
+          acceptedConfirmed = true;
+        }
       }
-      await processIncomingOffer(bufferedOffer);
+
+      if (!acceptedConfirmed) {
+        try {
+          await apiAcceptCall(inc.callId);
+          acceptedConfirmed = true;
+        } catch (err: any) {
+          showToast('Call Error', err?.message || 'Could not accept call.', 'error');
+          resetCallState();
+          return;
+        }
+      }
+
+      if (
+        acceptedConfirmed &&
+        pendingOfferRef.current &&
+        String(extractCallId(pendingOfferRef.current)) === String(inc.callId)
+      ) {
+        const bufferedOffer = pendingOfferRef.current;
+        pendingOfferRef.current = null;
+        if (!pcRef.current) {
+          await createConfiguredPeerConnection(inc.callId, localStreamRef.current);
+        }
+        await processIncomingOffer(bufferedOffer);
+      }
+    } finally {
+      isAcceptingRef.current = false;
     }
   }, [
     createConfiguredPeerConnection,
