@@ -25,7 +25,7 @@ const SIZE_CLASSES = {
 export default function StatusBadge({
   status,
   variant = 'pill',
-  pendingLabel = 'Pending Review',
+  pendingLabel = 'Waiting for Expert',
   resolvedLabel = 'Resolved',
 }) {
   const layout = SIZE_CLASSES[variant] || SIZE_CLASSES.pill;

@@ -196,6 +196,68 @@ function ThoughtDetailModalContent({
         </div>
 
         <div className="p-4 sm:p-6 overflow-y-auto space-y-5 sm:space-y-6 flex-1">
+          {/* 4-Step Consultation Progress Tracker */}
+          {(() => {
+            const hasExpert = Boolean(thought.assignedConsultantName) || !isPending;
+            const hasSolutions = (thought.solutions?.length || 0) > 0;
+            const isResolved =
+              thought.status === 'resolved' ||
+              thought.status === 'answered' ||
+              hasSolutions;
+            const steps = [
+              { label: 'Submitted', done: true },
+              { label: 'Expert Matched', done: hasExpert },
+              { label: 'Active Chat', done: hasExpert },
+              { label: 'Solution Ready', done: isResolved },
+            ];
+            return (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3">
+                <div className="grid grid-cols-4 gap-2">
+                  {steps.map((step, idx) => (
+                    <div key={step.label} className="flex flex-col items-center text-center gap-1.5">
+                      <div className="flex items-center w-full">
+                        <div
+                          className={`h-0.5 flex-1 ${
+                            idx === 0
+                              ? 'bg-transparent'
+                              : step.done
+                                ? 'bg-[#0891b2]'
+                                : 'bg-slate-200'
+                          }`}
+                        />
+                        <div
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold border ${
+                            step.done
+                              ? 'bg-[#0891b2] border-[#0891b2] text-white'
+                              : 'bg-white border-slate-200 text-slate-400'
+                          }`}
+                        >
+                          {step.done ? '✓' : idx + 1}
+                        </div>
+                        <div
+                          className={`h-0.5 flex-1 ${
+                            idx === steps.length - 1
+                              ? 'bg-transparent'
+                              : steps[idx + 1]?.done
+                                ? 'bg-[#0891b2]'
+                                : 'bg-slate-200'
+                          }`}
+                        />
+                      </div>
+                      <span
+                        className={`text-[10px] sm:text-[11px] font-bold leading-tight ${
+                          step.done ? 'text-slate-900' : 'text-slate-400'
+                        }`}
+                      >
+                        {step.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
           {isPending ? (
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-3">
               <div className="p-2 rounded-xl bg-amber-100 text-amber-800 flex-shrink-0">
@@ -203,11 +265,11 @@ function ThoughtDetailModalContent({
               </div>
               <div className="flex-1">
                 <h4 className="text-xs sm:text-sm font-bold text-amber-900">
-                  Awaiting Consultant Acceptance
+                  Matching with a Verified Specialist
                 </h4>
                 <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
-                  This OverThink is live and listed in the Consultant Panel under <strong>Available OverThinks</strong>.
-                  A consultant can claim it to start the shared consultation chat.
+                  Your consultation request is live and being matched with a verified expert within our{' '}
+                  <strong>24-hour guarantee</strong>.
                 </p>
               </div>
             </div>

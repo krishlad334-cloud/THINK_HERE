@@ -157,6 +157,91 @@ export default function ThoughtDetailScreen() {
           contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 32 }]}
           keyboardShouldPersistTaps="handled"
         >
+          {/* 4-Step Consultation Progress Tracker */}
+          {(() => {
+            const hasExpert = Boolean(thought.assignedConsultantName) || !isPending;
+            const hasSolutions = (thought.solutions?.length || 0) > 0;
+            const isResolved =
+              thought.status === 'resolved' || thought.status === 'answered' || hasSolutions;
+            const steps = [
+              { label: 'Submitted', done: true },
+              { label: 'Expert Matched', done: hasExpert },
+              { label: 'Active Chat', done: hasExpert },
+              { label: 'Solution Ready', done: isResolved },
+            ];
+            return (
+              <View
+                style={[
+                  styles.trackerCard,
+                  { backgroundColor: palette.card, borderColor: palette.border },
+                ]}
+              >
+                <View style={styles.trackerRow}>
+                  {steps.map((step, idx) => (
+                    <View key={step.label} style={styles.trackerStep}>
+                      <View style={styles.trackerLineRow}>
+                        <View
+                          style={[
+                            styles.trackerLine,
+                            {
+                              backgroundColor:
+                                idx === 0
+                                  ? 'transparent'
+                                  : step.done
+                                    ? palette.accent
+                                    : palette.border,
+                            },
+                          ]}
+                        />
+                        <View
+                          style={[
+                            styles.trackerDot,
+                            {
+                              backgroundColor: step.done ? palette.accent : palette.surface,
+                              borderColor: step.done ? palette.accent : palette.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 10,
+                              fontWeight: '900',
+                              color: step.done ? '#020617' : palette.textMuted,
+                            }}
+                          >
+                            {step.done ? '✓' : idx + 1}
+                          </Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.trackerLine,
+                            {
+                              backgroundColor:
+                                idx === steps.length - 1
+                                  ? 'transparent'
+                                  : steps[idx + 1]?.done
+                                    ? palette.accent
+                                    : palette.border,
+                            },
+                          ]}
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          styles.trackerLabel,
+                          { color: step.done ? palette.text : palette.textMuted },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {step.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            );
+          })()}
+
           {/* Status Banner */}
           {isPending ? (
             <View
@@ -168,10 +253,10 @@ export default function ThoughtDetailScreen() {
               <Clock size={20} color={palette.warning} />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '800' }}>
-                  Awaiting Consultant Acceptance
+                  Matching with a Verified Specialist
                 </Text>
                 <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
-                  Listed live in the Consultant Panel under Available OverThinks.
+                  Your consultation is live — verified experts are reviewing it now (24h guarantee).
                 </Text>
               </View>
               {isConsultantOrAdmin ? (
@@ -479,6 +564,44 @@ const styles = StyleSheet.create({
   },
   loaderWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: 16, gap: 14 },
+  trackerCard: {
+    borderRadius: RADII.xl,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+  },
+  trackerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  trackerStep: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 5,
+  },
+  trackerLineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+  },
+  trackerLine: {
+    flex: 1,
+    height: 2,
+  },
+  trackerDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trackerLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'center',
+    lineHeight: 13,
+  },
   statusCard: {
     flexDirection: 'row',
     alignItems: 'center',

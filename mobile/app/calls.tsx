@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/EmptyState';
 import { QueryStateCard } from '@/components/QueryStateCard';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useManualRefresh } from '@/hooks/useManualRefresh';
@@ -24,6 +25,7 @@ export default function CallsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { palette } = useTheme();
+  const { t } = useLanguage();
   const { user } = useAuth();
   const { activeCall, incomingCall, startCall } = useSocket();
   const { data, isLoading, isError, error, refetch } = useCallsQuery();
@@ -48,9 +50,9 @@ export default function CallsScreen() {
           <ArrowLeft size={20} color={palette.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: palette.text }]}>Call History</Text>
+          <Text style={[styles.title, { color: palette.text }]}>{t('callsTitle')}</Text>
           <Text style={{ color: palette.textMuted, fontSize: 11 }}>
-            Audio &amp; video consultation call logs
+            {t('callsSubtitle')}
           </Text>
         </View>
       </View>
@@ -75,8 +77,10 @@ export default function CallsScreen() {
           ) : (
             <EmptyState
               icon={<PhoneCall size={24} color={palette.accent} />}
-              title="No call history yet"
-              description="Audio and video calls made inside consultation rooms are logged here."
+              title={t('noCallsTitle')}
+              description={t('noCallsDesc')}
+              actionLabel={t('openMessagesAction')}
+              onAction={() => router.replace('/(tabs)/messages')}
             />
           )
         }

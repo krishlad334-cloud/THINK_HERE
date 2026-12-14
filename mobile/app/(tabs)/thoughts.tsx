@@ -28,6 +28,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { THOUGHT_CATEGORIES } from '@/constants/config';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useManualRefresh } from '@/hooks/useManualRefresh';
@@ -47,6 +48,7 @@ export default function ThoughtsOrConsultsTab() {
 function MyThoughtsView() {
   const router = useRouter();
   const { palette } = useTheme();
+  const { t } = useLanguage();
   const { user } = useAuth();
   const { data: thoughts = [], isLoading, isError, error, refetch } = useThoughtsQuery();
   const { refreshing, onRefresh } = useManualRefresh(refetch);
@@ -100,7 +102,7 @@ function MyThoughtsView() {
 
   return (
     <View style={[styles.flex, { backgroundColor: palette.background }]}>
-      <AppHeader title="My Thoughts" />
+      <AppHeader title={t('myThoughtsTitle')} />
 
       <FlatList
         data={filtered}
@@ -119,9 +121,9 @@ function MyThoughtsView() {
               ]}
             >
               {[
-                { key: 'all', label: 'All' },
-                { key: 'consultant_responses', label: 'Consultant' },
-                { key: 'ai_responses', label: 'AI Solutions' },
+                { key: 'all', label: t('allTab') },
+                { key: 'consultant_responses', label: t('consultantTab') },
+                { key: 'ai_responses', label: t('aiTab') },
               ].map((tab) => {
                 const active = filterMode === tab.key;
                 return (
@@ -158,7 +160,7 @@ function MyThoughtsView() {
               <TextInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Search by title, keyword, category, or #ID..."
+                placeholder={t('searchThoughts')}
                 placeholderTextColor={palette.textMuted}
                 style={[styles.searchInput, { color: palette.text }]}
               />
@@ -213,8 +215,10 @@ function MyThoughtsView() {
           ) : (
             <EmptyState
               icon={<Lightbulb size={24} color={palette.accent} />}
-              title="No thoughts match your filters"
-              description="Tap the + button on Home to share a new thought, or clear your filters."
+              title={t('noThoughtsYet')}
+              description={t('noFilteredThoughtsDesc')}
+              actionLabel={t('startConsultationCta')}
+              onAction={() => router.push('/thought/new')}
             />
           )
         }
@@ -229,7 +233,7 @@ function MyThoughtsView() {
               <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
                 {item.category} • {timeAgo(item.createdAt)}
               </Text>
-              <StatusBadge status={item.status} pendingLabel="Pending Review" />
+              <StatusBadge status={item.status} pendingLabel={t('waitingExpert')} />
             </View>
 
             <Pressable onPress={() => router.push(`/thought/${item.id}`)}>
@@ -249,26 +253,26 @@ function MyThoughtsView() {
                     size="xs"
                   />
                   <Text style={{ color: palette.text, fontSize: 12, fontWeight: '700' }}>
-                    Accepted by {item.assignedConsultantName}
+                    {t('acceptedBy')} {item.assignedConsultantName}
                   </Text>
                 </View>
               ) : (
                 <Text style={{ color: palette.warning, fontSize: 12, fontWeight: '600' }}>
-                  Waiting for consultant acceptance...
+                  {t('waitingDesc')}
                 </Text>
               )}
             </View>
 
             <View style={styles.cardActions}>
               <AppButton
-                title="Details"
+                title={t('detailsBtn')}
                 variant="outline"
                 size="sm"
                 onPress={() => router.push(`/thought/${item.id}`)}
               />
               {item.assignedConsultantName ? (
                 <AppButton
-                  title="Consultation Chat"
+                  title={t('openChatBtn')}
                   size="sm"
                   onPress={() => openChat(item)}
                   leftIcon={<MessageSquare size={15} color={BRAND_COLORS.brandSecondary} />}
