@@ -36,6 +36,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useChatExtras } from '@/hooks/useChatExtras';
 import {
+  useCallsQuery,
   useConversationsQuery,
   useDeleteMessageMutation,
   useMarkConversationReadMutation,
@@ -44,7 +45,7 @@ import {
   useUpdateThoughtStatusMutation,
 } from '@/hooks/useWorkspaceData';
 import { BRAND_COLORS } from '@/theme/tokens';
-import { Attachment, ChatMessage, Conversation, ReplyPreviewMeta } from '@/types';
+import { Attachment, CallRecord, ChatMessage, Conversation, ReplyPreviewMeta } from '@/types';
 import {
   pickAndUploadDocument,
   pickAndUploadPhoto,
@@ -92,6 +93,7 @@ export default function ChatRoomScreen() {
 
   const { data: conversations = [] } = useConversationsQuery();
   const { data: thoughts = [] } = useThoughtsQuery();
+  const { data: callsData } = useCallsQuery();
   const sendMessage = useSendMessageMutation();
   const deleteMessage = useDeleteMessageMutation();
   const { mutate: markConversationRead } = useMarkConversationReadMutation();
@@ -137,6 +139,18 @@ export default function ChatRoomScreen() {
     : null;
   const isPartnerOnline = isUserOnline(partnerId);
   const isPartnerTyping = Boolean(convId && typingByConv[convId]);
+  const roomCalls = useMemo(() => {
+    const allCalls: CallRecord[] = callsData?.calls || [];
+    return allCalls
+      .filter((c: CallRecord) => {
+        if (convId && c.conversationId && String(c.conversationId) === String(convId)) return true;
+        if (activeThought?.id && c.thoughtId && String(c.thoughtId) === String(activeThought.id)) {
+          return true;
+        }
+        return false;
+      })
+      .slice(0, 5);
+  }, [callsData, convId, activeThought?.id]);
   const canChangeStatus = role === 'consultant' || role === 'admin';
   const currentStatus = activeThought?.status || conversation?.status || 'accepted';
 
@@ -356,6 +370,13 @@ export default function ChatRoomScreen() {
 
   const handleStartCall = (callType: 'audio' | 'video') => {
     if (!conversation) return;
+    if (!isPartnerOnline && partnerName) {
+      showToast(
+        'Recipient Appears Offline',
+        `${partnerName} looks offline right now — still ringing in case they're active.`,
+        'info'
+      );
+    }
     startCall({
       conversationId: conversation.id,
       thoughtId: conversation.thinkId,
@@ -636,6 +657,7 @@ export default function ChatRoomScreen() {
         userRole={role}
         activeThought={activeThought}
         sharedAttachments={sharedAttachments}
+        roomCalls={roomCalls}
         onReply={setReplyingTo}
         onOpenForward={setForwardingMsg}
         onOpenInfo={setInfoMsg}

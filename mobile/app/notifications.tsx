@@ -5,6 +5,7 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/EmptyState';
 import { QueryStateCard } from '@/components/QueryStateCard';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useManualRefresh } from '@/hooks/useManualRefresh';
 import {
@@ -21,6 +22,7 @@ export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { palette } = useTheme();
+  const { t } = useLanguage();
   const { data: notifications = [], isLoading, isError, error, refetch } = useNotificationsQuery();
   const { refreshing, onRefresh } = useManualRefresh(refetch);
   const { data: conversations = [] } = useConversationsQuery();
@@ -78,15 +80,15 @@ export default function NotificationsScreen() {
           <ArrowLeft size={20} color={palette.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: palette.text }]}>Notifications</Text>
+          <Text style={[styles.title, { color: palette.text }]}>{t('notificationsTitle')}</Text>
           <Text style={{ color: palette.textMuted, fontSize: 11 }}>
-            {unreadCount > 0 ? `${unreadCount} unread updates` : 'All caught up'}
+            {unreadCount > 0 ? `${unreadCount} unread updates` : t('allCaughtUp')}
           </Text>
         </View>
         {unreadCount > 0 ? (
           <Pressable onPress={() => markAllRead.mutate()}>
             <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '800' }}>
-              Mark all read
+              {t('markAllRead')}
             </Text>
           </Pressable>
         ) : null}
@@ -112,8 +114,10 @@ export default function NotificationsScreen() {
           ) : (
             <EmptyState
               icon={<Bell size={24} color={palette.accent} />}
-              title="No notifications yet"
-              description="Updates about consultant acceptances, solutions, and messages appear here."
+              title={t('noNotifTitle')}
+              description={t('noNotifDesc')}
+              actionLabel={t('goToHome')}
+              onAction={() => router.replace('/(tabs)')}
             />
           )
         }

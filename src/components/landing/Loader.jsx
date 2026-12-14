@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LogoIcon } from '../common/Logo';
 
-export default function Loader({ onComplete, reducedMotion = false, duration = 800 }) {
+export default function Loader({ onComplete, reducedMotion = false, duration = 380 }) {
   const [progress, setProgress] = useState(reducedMotion ? 100 : 0);
   const [visible, setVisible] = useState(!reducedMotion);
   const [isExiting, setIsExiting] = useState(false);
@@ -45,7 +45,7 @@ export default function Loader({ onComplete, reducedMotion = false, duration = 8
         <motion.div
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, filter: 'blur(8px)' }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
           className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#0A0816] px-5 text-[#F5F3FF] ${
             isExiting ? 'pointer-events-none' : ''
           }`}

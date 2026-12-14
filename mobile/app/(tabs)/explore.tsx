@@ -37,6 +37,7 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { JOB_INDUSTRIES, WORK_MODE_FILTERS } from '@/constants/jobsCatalog';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useManualRefresh } from '@/hooks/useManualRefresh';
@@ -71,6 +72,7 @@ export default function ExploreOrAnalyticsTab() {
 function ClientExploreHub() {
   const router = useRouter();
   const { palette } = useTheme();
+  const { t } = useLanguage();
   const { user, setPreferredConsultant } = useAuth();
   const { showToast } = useToast();
   const { data: consultants = [], isLoading, isError, error, refetch } = useConsultantsQuery();
@@ -163,10 +165,13 @@ function ClientExploreHub() {
 
   return (
     <View style={[styles.flex, { backgroundColor: palette.background }]}>
-      <AppHeader title="Explore" />
+      <AppHeader title={t('exploreTitle')} />
 
       <View style={styles.topControls}>
-        {/* Sub-navigation between Consultants & Jobs + Saved Solutions */}
+        <Text style={{ color: palette.textMuted, fontSize: 11.5, lineHeight: 16 }}>
+          {t('exploreBannerText')}
+        </Text>
+        {/* Sub-navigation between Specialists & Jobs + Saved Solutions */}
         <View
           style={[
             styles.segmentRow,
@@ -184,7 +189,7 @@ function ClientExploreHub() {
                 color: section === 'consultants' ? palette.text : palette.textMuted,
               }}
             >
-              Find Consultants
+              {t('findSpecialists')}
             </Text>
           </Pressable>
           <Pressable
@@ -198,7 +203,7 @@ function ClientExploreHub() {
                 color: section === 'jobs' ? palette.text : palette.textMuted,
               }}
             >
-              Job &amp; Career Hub
+              {t('jobCareerHub')}
             </Text>
           </Pressable>
         </View>

@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { QueryStateCard } from '@/components/QueryStateCard';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useManualRefresh } from '@/hooks/useManualRefresh';
 import { useThoughtsQuery, useToggleSaveThoughtMutation } from '@/hooks/useWorkspaceData';
@@ -17,6 +18,7 @@ export default function SavedSolutionsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { palette } = useTheme();
+  const { t } = useLanguage();
   const { user } = useAuth();
   const { data: thoughts = [], isLoading, isError, error, refetch } = useThoughtsQuery();
   const { refreshing, onRefresh } = useManualRefresh(refetch);
@@ -43,9 +45,9 @@ export default function SavedSolutionsScreen() {
           <ArrowLeft size={20} color={palette.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: palette.text }]}>Saved Solutions</Text>
+          <Text style={[styles.title, { color: palette.text }]}>{t('savedSolutions')}</Text>
           <Text style={{ color: palette.textMuted, fontSize: 11 }}>
-            Bookmarked roadmaps &amp; consultant strategies
+            {t('savedSolutionsSubtitle')}
           </Text>
         </View>
       </View>
@@ -70,8 +72,10 @@ export default function SavedSolutionsScreen() {
           ) : (
             <EmptyState
               icon={<Bookmark size={24} color={BRAND_COLORS.accentYellow} />}
-              title="No saved solutions yet"
-              description="Bookmark solutions from Thought Details to access your strategies offline or anytime."
+              title={t('noSavedTitle')}
+              description={t('noSavedDesc')}
+              actionLabel={t('browseThoughtsAction')}
+              onAction={() => router.replace('/(tabs)/thoughts')}
             />
           )
         }

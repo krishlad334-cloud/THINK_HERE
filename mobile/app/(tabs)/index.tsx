@@ -110,6 +110,20 @@ function ClientHomeDashboard() {
           <Text style={[styles.heroSub, { color: palette.textMuted }]}>
             {t('homeTapPlus')}
           </Text>
+          <Pressable
+            onPress={() => {
+              triggerLightHaptic();
+              router.push('/thought/new');
+            }}
+            style={({ pressed }) => [
+              styles.heroCta,
+              { backgroundColor: BRAND_COLORS.brandPrimary, opacity: pressed ? 0.9 : 1 },
+            ]}
+          >
+            <Plus size={16} color={BRAND_COLORS.brandSecondary} />
+            <Text style={styles.heroCtaText}>{t('askSpecialistCta')}</Text>
+            <ArrowRight size={15} color={BRAND_COLORS.brandSecondary} />
+          </Pressable>
         </View>
 
         <View style={styles.sectionHeader}>
@@ -153,7 +167,7 @@ function ClientHomeDashboard() {
                   <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
                     {timeAgo(thought.createdAt)}
                   </Text>
-                  <StatusBadge status={thought.status} pendingLabel="Pending Review" />
+                  <StatusBadge status={thought.status} pendingLabel={t('matchingSpecialist')} />
                 </View>
                 <Text style={[styles.recentTitle, { color: palette.text }]} numberOfLines={2}>
                   {thought.title}
@@ -162,7 +176,7 @@ function ClientHomeDashboard() {
                   <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
                     {thought.assignedConsultantName
                       ? `Consultant: ${thought.assignedConsultantName}`
-                      : 'Awaiting consultant acceptance'}
+                      : t('matchingDesc')}
                   </Text>
                   <ArrowRight size={15} color={palette.accent} />
                 </View>
@@ -553,6 +567,22 @@ const styles = StyleSheet.create({
   heroPillText: { fontSize: 11, fontWeight: '800' },
   heroTitle: { fontSize: 22, fontWeight: '900', lineHeight: 28 },
   heroSub: { fontSize: 13, lineHeight: 19 },
+  heroCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 4,
+    paddingVertical: 11,
+    paddingHorizontal: 16,
+    borderRadius: RADII.lg,
+    alignSelf: 'flex-start',
+  },
+  heroCtaText: {
+    fontSize: 13.5,
+    fontWeight: '900',
+    color: BRAND_COLORS.brandSecondary,
+  },
   quickBox: {
     borderRadius: RADII.lg,
     borderWidth: 1.5,

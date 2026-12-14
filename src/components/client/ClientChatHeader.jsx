@@ -28,9 +28,11 @@ export default function ClientChatHeader({
   return (
     <div className="px-3 sm:px-6 py-2 sm:py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-white flex-shrink-0 z-10 w-full">
       <div className="flex flex-wrap items-center gap-1.5 sm:gap-3 min-w-0 max-w-full flex-1">
-        <span className="font-mono text-xs font-extrabold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
-          {activeThought.isOptimistic ? 'Sending...' : `#${activeThought.id}`}
-        </span>
+        {activeThought.isOptimistic && (
+          <span className="font-mono text-xs font-extrabold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+            Sending...
+          </span>
+        )}
 
         <span className="px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#ecfeff] text-[#020617] flex-shrink-0">
           {activeThought.category}
@@ -39,7 +41,7 @@ export default function ClientChatHeader({
         <StatusBadge
           status={activeThought.status}
           variant="card"
-          pendingLabel="Pending (Available)"
+          pendingLabel="Waiting for Expert"
         />
 
         {assignedConsName && (
@@ -85,7 +87,7 @@ export default function ClientChatHeader({
           >
             <MessageSquare className="w-3.5 h-3.5 text-[#020617]" />
             <span className="sm:hidden">Chat</span>
-            <span className="hidden sm:inline">Open Chat Room</span>
+            <span className="hidden sm:inline">Open Chat</span>
           </button>
         )}
 

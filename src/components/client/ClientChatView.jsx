@@ -264,7 +264,14 @@ export default function ClientChatView() {
           hasActiveCall={Boolean(activeCall)}
           onClearChat={() => setShowClearConfirm(true)}
           onOpenChatRoom={openFullChatRoom}
-          onStartCall={(callType) =>
+          onStartCall={(callType) => {
+            if (!isPartnerOnline && assignedConsName) {
+              showToast(
+                'Recipient Appears Offline',
+                `${assignedConsName} is currently offline — still ringing in case they are active.`,
+                'info'
+              );
+            }
             startCall({
               conversationId: currentConversation?.id || null,
               thoughtId: activeThought.id,
@@ -273,8 +280,8 @@ export default function ClientChatView() {
               participantAvatar: assignedConsAvatar,
               participantRole: 'consultant',
               callType,
-            })
-          }
+            });
+          }}
           onToggleSave={() => toggleSaveThought(activeThought.id)}
         />
       )}

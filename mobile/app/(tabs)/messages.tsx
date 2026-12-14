@@ -18,6 +18,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useManualRefresh } from '@/hooks/useManualRefresh';
@@ -28,6 +29,7 @@ import { timeAgo } from '@/utils/formatters';
 export default function MessagesTab() {
   const router = useRouter();
   const { palette } = useTheme();
+  const { t } = useLanguage();
   const { user, role } = useAuth();
   const { isUserOnline, typingByConv, isSocketConnected } = useSocket();
   const { data: conversations = [], isLoading, isError, error, refetch } = useConversationsQuery();
@@ -70,7 +72,7 @@ export default function MessagesTab() {
 
   return (
     <View style={[styles.flex, { backgroundColor: palette.background }]}>
-      <AppHeader title="Messages" />
+      <AppHeader title={t('messagesTitle')} />
 
       <View style={styles.topArea}>
         <View
@@ -83,7 +85,7 @@ export default function MessagesTab() {
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search consultations or people..."
+            placeholder={t('searchConversations')}
             placeholderTextColor={palette.textMuted}
             style={[styles.searchInput, { color: palette.text }]}
           />
@@ -103,7 +105,7 @@ export default function MessagesTab() {
               ]}
             />
             <Text style={{ color: palette.textMuted, fontSize: 11, fontWeight: '600' }}>
-              {isSocketConnected ? 'Real-time sync connected' : 'Connecting real-time sync...'}
+              {isSocketConnected ? t('syncConnected') : t('syncConnecting')}
             </Text>
           </View>
           <Pressable
@@ -113,7 +115,7 @@ export default function MessagesTab() {
           >
             <PhoneCall size={13} color={palette.accent} />
             <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
-              Call History
+              {t('callsShortLabel')}
             </Text>
           </Pressable>
         </View>
@@ -139,14 +141,10 @@ export default function MessagesTab() {
           ) : (
             <EmptyState
               icon={<MessageSquare size={24} color={palette.accent} />}
-              title="No active consultation chats"
-              description={
-                isClientRole
-                  ? 'Tap the + button on Home to share a thought. Once a consultant accepts it, your 1-on-1 chat room appears here.'
-                  : 'Accept a client OverThink from the Feed tab to open a consultation room.'
-              }
-              actionLabel={isClientRole ? 'Go to Home' : 'Browse Feed'}
-              onAction={() => router.push('/(tabs)')}
+              title={t('noChatsTitle')}
+              description={isClientRole ? t('noChatsClientDesc') : t('noChatsStaffDesc')}
+              actionLabel={isClientRole ? t('startConsultationCta') : t('browseFeed')}
+              onAction={() => router.push(isClientRole ? '/thought/new' : '/(tabs)')}
             />
           )
         }

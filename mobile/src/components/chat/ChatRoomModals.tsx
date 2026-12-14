@@ -1,14 +1,25 @@
 import * as Clipboard from 'expo-clipboard';
-import { Copy, FileText, Forward, Info, Reply, Share2, Star, Trash2 } from 'lucide-react-native';
+import {
+  Copy,
+  FileText,
+  Forward,
+  Info,
+  PhoneCall,
+  Reply,
+  Share2,
+  Star,
+  Trash2,
+  Video,
+} from 'lucide-react-native';
 import React from 'react';
 import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { CHAT_STATUS_OPTIONS, QUICK_REACTIONS } from '@/constants/chat';
 import { useTheme } from '@/contexts/ThemeContext';
 import { RADII } from '@/theme/tokens';
-import { Attachment, ChatMessage, Conversation, Thought } from '@/types';
+import { Attachment, CallRecord, ChatMessage, Conversation, Thought } from '@/types';
 import { shareOrDownloadAttachment } from '@/utils/fileActions';
-import { formatDate } from '@/utils/formatters';
+import { formatCallTimer, formatDate } from '@/utils/formatters';
 
 interface ChatRoomModalsProps {
   selectedMsg: ChatMessage | null;
@@ -30,6 +41,7 @@ interface ChatRoomModalsProps {
   userRole?: string;
   activeThought: Thought | null;
   sharedAttachments: Attachment[];
+  roomCalls?: CallRecord[];
   onReply: (msg: ChatMessage) => void;
   onOpenForward: (msg: ChatMessage) => void;
   onOpenInfo: (msg: ChatMessage) => void;
@@ -66,6 +78,7 @@ export function ChatRoomModals({
   userRole,
   activeThought,
   sharedAttachments,
+  roomCalls = [],
   onReply,
   onOpenForward,
   onOpenInfo,
@@ -359,6 +372,43 @@ export function ChatRoomModals({
                 </View>
               ))}
             </ScrollView>
+
+            {roomCalls.length > 0 ? (
+              <>
+                <Text
+                  style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '800', marginTop: 6 }}
+                >
+                  RECENT CALLS ({roomCalls.length})
+                </Text>
+                <ScrollView style={{ maxHeight: 130 }}>
+                  {roomCalls.map((call, idx) => {
+                    const isVideo = call.callType === 'video';
+                    const secs = Number(call.durationSeconds || 0);
+                    return (
+                      <View
+                        key={String(call.id || call._id || idx)}
+                        style={[styles.sheetRow, { justifyContent: 'space-between' }]}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          {isVideo ? (
+                            <Video size={15} color={palette.accent} />
+                          ) : (
+                            <PhoneCall size={15} color={palette.accent} />
+                          )}
+                          <Text style={{ color: palette.text, fontSize: 12.5, fontWeight: '600' }}>
+                            {isVideo ? 'Video Call' : 'Audio Call'} •{' '}
+                            {secs > 0 ? formatCallTimer(secs) : String(call.status || 'logged')}
+                          </Text>
+                        </View>
+                        <Text style={{ color: palette.textMuted, fontSize: 11 }}>
+                          {formatDate(call.createdAt)}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </ScrollView>
+              </>
+            ) : null}
 
             <AppButton title="Close" variant="outline" onPress={onCloseContextModal} />
           </View>
