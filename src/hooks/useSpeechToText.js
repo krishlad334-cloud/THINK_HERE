@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 /**
  * Reusable browser Speech-to-Text hook for composers and thought forms.
  */
-export function useSpeechToText({ onTranscript, fallbackSample = '' } = {}) {
+export function useSpeechToText({ onTranscript } = {}) {
   const [isRecording, setIsRecording] = useState(false);
   const recognitionRef = useRef(null);
   const fallbackTimerRef = useRef(null);
@@ -71,15 +71,8 @@ export function useSpeechToText({ onTranscript, fallbackSample = '' } = {}) {
         setIsRecording(false);
       }
     }
-
-    if (fallbackSample) {
-      setIsRecording(true);
-      fallbackTimerRef.current = setTimeout(() => {
-        onTranscriptRef.current?.(fallbackSample);
-        setIsRecording(false);
-      }, 1500);
-    }
-  }, [fallbackSample, isRecording, stopRecording]);
+    setIsRecording(false);
+  }, [isRecording, stopRecording]);
 
   return { isRecording, toggleRecording, stopRecording };
 }

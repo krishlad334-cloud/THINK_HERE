@@ -13,6 +13,8 @@ import { BRAND_COLORS, RADII } from '@/theme/tokens';
 import { Attachment, ChatMessage } from '@/types';
 import { formatShortTime } from '@/utils/formatters';
 import { triggerLightHaptic } from '@/utils/haptics';
+import { isAudioAttachment } from '@/utils/voiceAudio';
+import { VoiceMessagePlayer } from './VoiceMessagePlayer';
 
 interface ChatMessageBubbleProps {
   item: ChatMessage;
@@ -173,7 +175,9 @@ export function ChatMessageBubble({
         ) : null}
 
         {item.attachments?.map((att: Attachment, idx: number) =>
-          att.type === 'image' && att.url ? (
+          isAudioAttachment(att) && att.url ? (
+            <VoiceMessagePlayer key={att.id || idx} attachment={att} isMine={isMine} />
+          ) : att.type === 'image' && att.url ? (
             <Pressable key={att.id || idx} onPress={() => onPreviewImage(att.url)}>
               <Image source={{ uri: att.url }} style={styles.msgImg} resizeMode="cover" />
             </Pressable>

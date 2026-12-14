@@ -1,7 +1,14 @@
 import React, { useEffect } from 'react';
-import { FileText, Mic, MicOff, Paperclip, Send } from 'lucide-react';
+import { FileText, Mic, Paperclip, Send, X } from 'lucide-react';
 import EmojiPickerButton from '../common/EmojiPickerButton';
 import ReplyPreviewBar from '../chat/ReplyPreviewBar';
+
+function formatRecordingTimer(totalSeconds = 0) {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
 
 export default function ClientChatComposer({
   activeThought,
@@ -10,8 +17,12 @@ export default function ClientChatComposer({
   attachments,
   onRemoveAttachment,
   onFileUpload,
-  isRecording,
+  isRecording = false,
+  recordingSeconds = 0,
+  isUploadingVoice = false,
   onToggleVoice,
+  onCancelVoice,
+  onSendVoice,
   replyingTo = null,
   onCancelReply,
   onSubmit,
@@ -82,62 +93,91 @@ export default function ClientChatComposer({
                   ? 'Message your assigned consultant or ask questions...'
                   : 'Share your thought, question, or business idea...'
             }
-            className="w-full resize-none bg-transparent px-2 py-1 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none leading-relaxed max-h-32 overflow-y-auto"
+            disabled={isRecording || isUploadingVoice}
+            className="w-full resize-none bg-transparent px-2 py-1 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none leading-relaxed max-h-32 overflow-y-auto disabled:opacity-50"
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 mt-1 border-t border-slate-200/60">
-            <div className="flex items-center gap-0.5 sm:gap-1 min-w-0">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer"
-                title="Attach media or files"
-                aria-label="Attach media or files"
-              >
-                <Paperclip className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={onToggleVoice}
-                className={`p-2 rounded-xl transition-colors cursor-pointer flex items-center gap-1 ${
-                  isRecording
-                    ? 'text-rose-600 bg-rose-50 animate-pulse'
-                    : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/60'
-                }`}
-                title="Voice Input (Speech-to-Text)"
-                aria-label="Voice Input"
-              >
-                {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                {isRecording && <span className="text-[11px] font-bold">Listening</span>}
-              </button>
-
-              <EmojiPickerButton
-                onSelect={(emoji) => onInputChange((prev) => prev + emoji)}
-                buttonTone="light"
-              />
+          {isRecording || isUploadingVoice ? (
+            <div className="flex items-center justify-between gap-2 pt-2 mt-1 border-t border-slate-200/60 px-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping flex-shrink-0" />
+                <span className="text-xs font-bold text-rose-600 truncate">
+                  {isUploadingVoice
+                    ? 'Sending voice message...'
+                    : `Recording Voice • ${formatRecordingTimer(recordingSeconds)}`}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={onCancelVoice}
+                  disabled={isUploadingVoice}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-200/80 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Cancel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onSendVoice}
+                  disabled={isUploadingVoice}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0891b2] hover:bg-[#0e7490] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Send Voice</span>
+                </button>
+              </div>
             </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 mt-1 border-t border-slate-200/60">
+              <div className="flex items-center gap-0.5 sm:gap-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer"
+                  title="Attach media or files"
+                  aria-label="Attach media or files"
+                >
+                  <Paperclip className="w-4 h-4" />
+                </button>
 
-            <div className="flex items-center gap-2.5 flex-shrink-0">
-              <span className="hidden md:inline text-[11px] text-slate-400 pointer-events-none select-none">
-                Enter to send
-              </span>
-              <button
-                type="submit"
-                disabled={!canSend}
-                onMouseDown={(e) => e.preventDefault()}
-                aria-label="Send message"
-                className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[44px] sm:min-h-[38px] sm:min-w-[40px] px-4 py-2 sm:px-3.5 sm:py-2 rounded-xl transition-all select-none touch-manipulation flex-shrink-0 relative z-10 ${
-                  canSend
-                    ? 'bg-[#0891b2] hover:bg-[#0e7490] text-white shadow-md shadow-[#0891b2]/25 cursor-pointer active:scale-95'
-                    : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                }`}
-              >
-                <Send className="w-4 h-4 pointer-events-none" />
-                <span className="text-xs font-bold sm:hidden pointer-events-none">Send</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={onToggleVoice}
+                  className="p-2 rounded-xl transition-colors cursor-pointer flex items-center gap-1 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60"
+                  title="Record Voice Message"
+                  aria-label="Record Voice Message"
+                >
+                  <Mic className="w-4 h-4" />
+                </button>
+
+                <EmojiPickerButton
+                  onSelect={(emoji) => onInputChange((prev) => prev + emoji)}
+                  buttonTone="light"
+                />
+              </div>
+
+              <div className="flex items-center gap-2.5 flex-shrink-0">
+                <span className="hidden md:inline text-[11px] text-slate-400 pointer-events-none select-none">
+                  Enter to send
+                </span>
+                <button
+                  type="submit"
+                  disabled={!canSend}
+                  onMouseDown={(e) => e.preventDefault()}
+                  aria-label="Send message"
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[44px] sm:min-h-[38px] sm:min-w-[40px] px-4 py-2 sm:px-3.5 sm:py-2 rounded-xl transition-all select-none touch-manipulation flex-shrink-0 relative z-10 ${
+                    canSend
+                      ? 'bg-[#0891b2] hover:bg-[#0e7490] text-white shadow-md shadow-[#0891b2]/25 cursor-pointer active:scale-95'
+                      : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  <Send className="w-4 h-4 pointer-events-none" />
+                  <span className="text-xs font-bold sm:hidden pointer-events-none">Send</span>
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* <p className="text-[10px] sm:text-[11px] text-center text-slate-400 mt-1.5 sm:mt-2 leading-snug px-1">
