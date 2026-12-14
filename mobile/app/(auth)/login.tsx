@@ -107,6 +107,10 @@ export default function LoginScreen() {
       >
         <View style={styles.topBrand}>
           <OverThinkLogo size="md" />
+          <View style={styles.introCopy}>
+            <Text style={[styles.welcomeTitle, { color: palette.text }]}>Welcome back</Text>
+            <Text style={[styles.welcomeSubtitle, { color: palette.textMuted }]}>Sign in to continue your journey.</Text>
+          </View>
         </View>
 
         <View
@@ -268,11 +272,25 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: {
-    paddingHorizontal: 22,
-    gap: 18,
+    paddingHorizontal: 20,
+    gap: 16,
   },
   topBrand: {
-    marginBottom: 4,
+    gap: 16,
+    marginBottom: 2,
+  },
+  introCopy: {
+    gap: 3,
+  },
+  welcomeTitle: {
+    fontSize: 22,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+  },
+  welcomeSubtitle: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontWeight: '600',
   },
   modeSwitch: {
     flexDirection: 'row',
@@ -282,7 +300,7 @@ const styles = StyleSheet.create({
   },
   modePill: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderRadius: RADII.sm,
     alignItems: 'center',
   },
