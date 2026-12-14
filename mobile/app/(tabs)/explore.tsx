@@ -168,7 +168,7 @@ function ClientExploreHub() {
       <AppHeader title={t('exploreTitle')} />
 
       <View style={styles.topControls}>
-        <Text style={{ color: palette.textMuted, fontSize: 11.5, lineHeight: 16 }}>
+        <Text style={[styles.exploreIntro, { color: palette.textSecondary }]}>
           {t('exploreBannerText')}
         </Text>
         {/* Sub-navigation between Specialists & Jobs + Saved Solutions */}
@@ -216,8 +216,8 @@ function ClientExploreHub() {
           ]}
         >
           <Bookmark size={16} color={BRAND_COLORS.accentYellow} />
-          <Text style={{ flex: 1, color: palette.text, fontSize: 12.5, fontWeight: '700' }}>
-            View My Saved Solutions &amp; Bookmarked Roadmaps
+            <Text style={{ flex: 1, color: palette.text, fontSize: 12.5, fontWeight: '700' }}>
+            Saved solutions and roadmaps
           </Text>
           <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '800' }}>Open →</Text>
         </Pressable>
@@ -844,9 +844,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   topControls: {
     paddingHorizontal: 16,
-    paddingTop: 12,
-    gap: 10,
+    paddingTop: 14,
+    gap: 8,
   },
+  exploreIntro: { fontSize: 13, lineHeight: 19, fontWeight: '600' },
   segmentRow: {
     flexDirection: 'row',
     padding: 4,
@@ -864,13 +865,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 13,
-    paddingVertical: 10,
-    borderRadius: RADII.md,
+    paddingVertical: 12,
+    borderRadius: RADII.lg,
     borderWidth: 1,
   },
   listContent: {
-    padding: 16,
-    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    gap: 14,
     paddingBottom: 28,
   },
   searchBar: {

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
-import { AlertCircle, ArrowRight, Briefcase, Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
+import { AlertCircle, ArrowRight, Briefcase, Eye, EyeOff, Lock, Mail, Sparkles, User } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import {
@@ -105,8 +105,15 @@ export default function LoginScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.topBrand}>
+        <View style={[styles.brandHero, { backgroundColor: palette.primary }]}>
+          <View style={styles.brandGlow} />
           <OverThinkLogo size="md" />
+          <View style={styles.brandCopy}>
+            <Text style={styles.brandEyebrow}>A CLEARER WAY FORWARD</Text>
+            <Text style={styles.brandTitle}>Think it through.{"\n"}Move forward.</Text>
+            <Text style={styles.brandSubtitle}>Private guidance from people who have done it before.</Text>
+          </View>
+          <Sparkles size={20} color="#5eead4" style={styles.brandSparkle} />
         </View>
 
         <View
@@ -271,9 +278,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     gap: 18,
   },
-  topBrand: {
-    marginBottom: 4,
-  },
+  topBrand: { marginBottom: 4 },
+  brandHero: { minHeight: 206, borderRadius: 28, padding: 20, overflow: 'hidden' },
+  brandGlow: { position: 'absolute', width: 190, height: 190, borderRadius: 95, right: -48, top: -62, backgroundColor: 'rgba(94,234,212,0.18)' },
+  brandCopy: { position: 'absolute', left: 20, bottom: 20, right: 20 },
+  brandEyebrow: { color: '#5eead4', fontSize: 9.5, fontWeight: '900', letterSpacing: 1.2 },
+  brandTitle: { color: '#ffffff', fontSize: 28, lineHeight: 31, fontWeight: '900', marginTop: 8, letterSpacing: -0.7 },
+  brandSubtitle: { color: '#cbd5e1', fontSize: 12.5, lineHeight: 18, marginTop: 8, maxWidth: 250 },
+  brandSparkle: { position: 'absolute', right: 22, top: 22 },
   modeSwitch: {
     flexDirection: 'row',
     padding: 4,

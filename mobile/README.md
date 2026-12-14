@@ -54,3 +54,20 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+# OverThink Mobile
+
+## Android preview APK
+
+The voice recorder uses the native `expo-audio` module, so it must be tested in a rebuilt APK (Expo Go or an older APK will show the voice-module fallback). From `mobile/` run:
+
+```bash
+npm run build:preview
+```
+
+When EAS finishes, copy the APK URL from the build output and open it on the Android device. The preview profile produces an installable APK and uses the `preview` update channel.
+
+For a local build with Android tooling installed:
+
+```bash
+npm run build:preview:local
+```
