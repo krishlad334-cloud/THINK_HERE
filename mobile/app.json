@@ -3,7 +3,7 @@
     "name": "OverThink",
     "slug": "overthink-mobile",
     "owner": "krish0209s-team",
-    "version": "1.0.1",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "overthink",
@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "com.overthink.app",
-      "versionCode": 2,
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

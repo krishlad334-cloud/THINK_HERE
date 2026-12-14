@@ -168,7 +168,7 @@ function ClientExploreHub() {
       <AppHeader title={t('exploreTitle')} />
 
       <View style={styles.topControls}>
-        <Text style={[styles.exploreIntro, { color: palette.textSecondary }]}>
+        <Text style={[styles.exploreIntro, { color: palette.textMuted }]} numberOfLines={2}>
           {t('exploreBannerText')}
         </Text>
         {/* Sub-navigation between Specialists & Jobs + Saved Solutions */}
@@ -216,8 +216,8 @@ function ClientExploreHub() {
           ]}
         >
           <Bookmark size={16} color={BRAND_COLORS.accentYellow} />
-            <Text style={{ flex: 1, color: palette.text, fontSize: 12.5, fontWeight: '700' }}>
-            Saved solutions and roadmaps
+          <Text style={{ flex: 1, color: palette.text, fontSize: 12, fontWeight: '700' }}>
+            Saved solutions &amp; roadmaps
           </Text>
           <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '800' }}>Open →</Text>
         </Pressable>
@@ -348,13 +348,20 @@ function ClientExploreHub() {
               ) : null}
 
               <View style={styles.skillsWrap}>
-                {(item.skills || []).slice(0, 4).map((skill, idx) => (
+                {(item.skills || []).slice(0, 3).map((skill, idx) => (
                   <View key={idx} style={[styles.skillBadge, { backgroundColor: palette.surfaceSecondary }]}>
                     <Text style={{ color: palette.textSecondary, fontSize: 10.5, fontWeight: '700' }}>
                       {skill}
                     </Text>
                   </View>
                 ))}
+                {(item.skills || []).length > 3 ? (
+                  <View style={[styles.skillBadge, styles.skillMore, { borderColor: palette.border }]}>
+                    <Text style={{ color: palette.textMuted, fontSize: 10.5, fontWeight: '700' }}>
+                      +{item.skills.length - 3}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
 
               <View style={[styles.consFooter, { borderTopColor: palette.borderSubtle }]}>
@@ -554,13 +561,20 @@ function ClientExploreHub() {
               </Text>
 
               <View style={styles.skillsWrap}>
-                {(item.skills || []).slice(0, 4).map((s, idx) => (
+                {(item.skills || []).slice(0, 3).map((s, idx) => (
                   <View key={idx} style={[styles.skillBadge, { backgroundColor: palette.surfaceSecondary }]}>
                     <Text style={{ color: palette.textSecondary, fontSize: 10.5, fontWeight: '600' }}>
                       {s}
                     </Text>
                   </View>
                 ))}
+                {(item.skills || []).length > 3 ? (
+                  <View style={[styles.skillBadge, styles.skillMore, { borderColor: palette.border }]}>
+                    <Text style={{ color: palette.textMuted, fontSize: 10.5, fontWeight: '700' }}>
+                      +{item.skills.length - 3}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
 
               <View style={styles.jobActions}>
@@ -844,10 +858,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   topControls: {
     paddingHorizontal: 16,
-    paddingTop: 14,
+    paddingTop: 10,
     gap: 8,
   },
-  exploreIntro: { fontSize: 13, lineHeight: 19, fontWeight: '600' },
+  exploreIntro: {
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+  },
   segmentRow: {
     flexDirection: 'row',
     padding: 4,
@@ -865,14 +883,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 13,
-    paddingVertical: 12,
-    borderRadius: RADII.lg,
+    paddingVertical: 9,
+    borderRadius: RADII.md,
     borderWidth: 1,
   },
   listContent: {
     paddingHorizontal: 16,
     paddingTop: 12,
-    gap: 14,
+    gap: 10,
     paddingBottom: 28,
   },
   searchBar: {
@@ -885,18 +903,20 @@ const styles = StyleSheet.create({
     height: 44,
   },
   searchInput: { flex: 1, fontSize: 13.5 },
-  chipsRow: { gap: 8, paddingVertical: 2 },
+  chipsRow: { gap: 7, paddingVertical: 1 },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    minHeight: 32,
     borderRadius: 999,
     borderWidth: 1,
+    justifyContent: 'center',
   },
   card: {
-    borderRadius: RADII.xl,
+    borderRadius: RADII.lg,
     borderWidth: 1,
-    padding: 16,
-    gap: 10,
+    padding: 14,
+    gap: 9,
   },
   consHeader: {
     flexDirection: 'row',
@@ -911,7 +931,8 @@ const styles = StyleSheet.create({
   consName: { fontSize: 15.5, fontWeight: '800', flexShrink: 1 },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   skillsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  skillBadge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8 },
+  skillBadge: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999 },
+  skillMore: { backgroundColor: 'transparent', borderWidth: 1 },
   consFooter: {
     flexDirection: 'row',
     alignItems: 'center',

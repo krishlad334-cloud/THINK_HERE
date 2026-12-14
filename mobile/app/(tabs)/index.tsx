@@ -94,16 +94,8 @@ function ClientHomeDashboard() {
         }
       >
         <View style={styles.greetingBlock}>
-          <View style={[styles.heroPanel, { backgroundColor: palette.primary }]}>
-            <View style={styles.heroOrb} />
-            <Text style={styles.heroEyebrow}>MAKE SPACE TO THINK</Text>
-            <Text style={styles.heroHeading}>What’s on your mind?</Text>
-            <Text style={styles.heroSubcopy}>
-              Turn a difficult question into a clear next step with a trusted specialist.
-            </Text>
-          </View>
           <Text style={[styles.heroTitle, { color: palette.text }]}>
-            {t('homeGreetingPrefix')} {firstName}
+            {t('homeGreetingPrefix')} {firstName}?
           </Text>
 
           <Pressable
@@ -478,27 +470,8 @@ const styles = StyleSheet.create({
   greetingBlock: {
     gap: 14,
   },
-  heroPanel: {
-    minHeight: 172,
-    borderRadius: 28,
-    padding: 22,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-  },
-  heroOrb: {
-    position: 'absolute',
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    right: -45,
-    top: -55,
-    backgroundColor: 'rgba(94,234,212,0.18)',
-  },
-  heroEyebrow: { color: '#5eead4', fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
-  heroHeading: { color: '#ffffff', fontSize: 27, fontWeight: '900', marginTop: 7, letterSpacing: -0.6 },
-  heroSubcopy: { color: '#cbd5e1', fontSize: 13, lineHeight: 19, marginTop: 7, maxWidth: 290 },
   heroTitle: {
-    fontSize: 20,
+    fontSize: 24,
     fontWeight: '800',
     lineHeight: 30,
     letterSpacing: -0.4,

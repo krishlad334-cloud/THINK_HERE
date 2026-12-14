@@ -59,8 +59,8 @@ export function useChatGptDictation({
     if (disabled || isListening || isTranscribing) return;
     if (!isExpoAudioAvailable()) {
       showToast(
-        'Voice needs the current APK',
-        'This install does not include the microphone module. Install the latest preview APK, then try again.',
+        'Update APK Required',
+        'Install the latest OverThink APK build to dictate with the microphone.',
         'info'
       );
       return;

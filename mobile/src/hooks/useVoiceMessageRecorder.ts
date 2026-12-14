@@ -58,8 +58,8 @@ export function useVoiceMessageRecorder({
     if (disabled || isRecordingVoice || isSendingVoice) return;
     if (!isExpoAudioAvailable()) {
       showToast(
-        'Voice needs the current APK',
-        'This install does not include the microphone module. Install the latest preview APK, then try again.',
+        'Update APK Required',
+        'Install the latest OverThink APK build to record voice messages.',
         'info'
       );
       return;
