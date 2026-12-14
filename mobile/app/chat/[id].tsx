@@ -1,14 +1,9 @@
-import { File } from 'expo-file-system';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
-  Image as ImageIcon,
   Info,
   MessageSquare,
-  Mic,
-  Paperclip,
   PhoneCall,
-  Send,
   Video,
   X,
 } from 'lucide-react-native';
@@ -21,7 +16,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +23,7 @@ import { AppButton } from '@/components/AppButton';
 import { AttachmentPreviewStrip } from '@/components/chat/AttachmentPreviewStrip';
 import { ChatMessageBubble } from '@/components/chat/ChatMessageBubble';
 import { ChatRoomModals } from '@/components/chat/ChatRoomModals';
+import { WhatsAppChatComposer } from '@/components/chat/WhatsAppChatComposer';
 import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
@@ -37,6 +32,7 @@ import { useSocket } from '@/contexts/SocketContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useChatExtras } from '@/hooks/useChatExtras';
+import { useVoiceMessageRecorder } from '@/hooks/useVoiceMessageRecorder';
 import {
   useCallsQuery,
   useConversationsQuery,
@@ -46,8 +42,6 @@ import {
   useThoughtsQuery,
   useUpdateThoughtStatusMutation,
 } from '@/hooks/useWorkspaceData';
-import { uploadBase64Attachment } from '@/services/thoughtsService';
-import { BRAND_COLORS } from '@/theme/tokens';
 import { Attachment, CallRecord, ChatMessage, Conversation, ReplyPreviewMeta } from '@/types';
 import {
   pickAndUploadDocument,
@@ -55,13 +49,7 @@ import {
   promptPhotoSource,
 } from '@/utils/attachmentPicker';
 import { triggerLightHaptic } from '@/utils/haptics';
-import {
-  ensureVoiceRecordingPermission,
-  formatAudioSeconds,
-  isExpoAudioAvailable,
-  loadExpoAudio,
-  setVoiceRecordingMode,
-} from '@/utils/voiceAudio';
+import { formatAudioSeconds } from '@/utils/voiceAudio';
 
 function getDayKey(iso?: string): string {
   if (!iso) return '';
@@ -175,16 +163,10 @@ export default function ChatRoomScreen() {
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
   const [showContextModal, setShowContextModal] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
-  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
-  const [voiceSeconds, setVoiceSeconds] = useState(0);
-  const [isSendingVoice, setIsSendingVoice] = useState(false);
 
   const listRef = useRef<FlatList>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isSendingRef = useRef(false);
-  const voiceRecorderRef = useRef<any | null>(null);
-  const voiceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const voiceStartedAtRef = useRef(0);
 
   useEffect(() => {
     if (convId) joinConversation(convId);
@@ -199,18 +181,6 @@ export default function ChatRoomScreen() {
       if (typingTimeoutRef.current) {
         clearTimeout(typingTimeoutRef.current);
       }
-      if (voiceTimerRef.current) {
-        clearInterval(voiceTimerRef.current);
-      }
-      if (voiceRecorderRef.current) {
-        try {
-          voiceRecorderRef.current.stop?.();
-        } catch {
-          // Ignore unmount stop error
-        }
-        voiceRecorderRef.current = null;
-      }
-      setVoiceRecordingMode(false);
     };
   }, []);
 
@@ -397,118 +367,26 @@ export default function ChatRoomScreen() {
     }
   };
 
-  const handleStartVoice = async () => {
-    if (isRecordingVoice || isSendingVoice || isUploading) return;
-    if (!isExpoAudioAvailable()) {
-      showToast(
-        'Update APK Required',
-        'Install the latest OverThink APK build to record voice messages.',
-        'info'
-      );
-      return;
-    }
-    const audioMod = loadExpoAudio();
-    if (!audioMod?.AudioModule?.AudioRecorder) {
-      showToast('Voice Unavailable', 'Voice recording module is unavailable on this device.', 'error');
-      return;
-    }
-
-    const granted = await ensureVoiceRecordingPermission();
-    if (!granted) {
-      showToast(
-        'Microphone Permission Needed',
-        'Please allow Microphone access in Android Settings to send voice messages.',
-        'warning'
-      );
-      return;
-    }
-
-    try {
-      triggerLightHaptic();
-      await setVoiceRecordingMode(true);
-      const recorder = new audioMod.AudioModule.AudioRecorder(audioMod.RecordingPresets.HIGH_QUALITY);
-      await recorder.prepareToRecordAsync();
-      recorder.record();
-      voiceRecorderRef.current = recorder;
-      voiceStartedAtRef.current = Date.now();
-      setVoiceSeconds(0);
-      setIsRecordingVoice(true);
-      if (voiceTimerRef.current) clearInterval(voiceTimerRef.current);
-      voiceTimerRef.current = setInterval(() => {
-        setVoiceSeconds(Math.max(0, Math.floor((Date.now() - voiceStartedAtRef.current) / 1000)));
-      }, 500);
-    } catch (err: any) {
-      await setVoiceRecordingMode(false);
-      setIsRecordingVoice(false);
-      showToast('Voice Error', err?.message || 'Could not start voice recording.', 'error');
-    }
-  };
-
-  const handleCancelVoice = async () => {
-    if (voiceTimerRef.current) {
-      clearInterval(voiceTimerRef.current);
-      voiceTimerRef.current = null;
-    }
-    const rec = voiceRecorderRef.current;
-    voiceRecorderRef.current = null;
-    setIsRecordingVoice(false);
-    setVoiceSeconds(0);
-    if (rec) {
-      try {
-        await rec.stop?.();
-      } catch {
-        // Ignore stop failure
-      }
-    }
-    await setVoiceRecordingMode(false);
-  };
-
-  const handleSendVoice = async () => {
-    const rec = voiceRecorderRef.current;
-    if (!rec || !convId || isSendingVoice) return;
-    if (voiceTimerRef.current) {
-      clearInterval(voiceTimerRef.current);
-      voiceTimerRef.current = null;
-    }
-    const durSec = Math.max(1, Math.round((Date.now() - voiceStartedAtRef.current) / 1000));
-    voiceRecorderRef.current = null;
-    setIsRecordingVoice(false);
-    setVoiceSeconds(0);
-    setIsSendingVoice(true);
-
-    try {
-      await rec.stop?.();
-      const uri = rec.uri;
-      if (!uri) {
-        showToast('Voice Error', 'No audio recording was captured.', 'error');
-        return;
-      }
-      const recordedFile = new File(uri);
-      const base64 = await recordedFile.base64();
-      const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '-');
-      const uploaded = await uploadBase64Attachment({
-        name: `Voice-Note-${stamp}.m4a`,
-        mimeType: 'audio/m4a',
-        sizeBytes: recordedFile.size || undefined,
-        base64,
-      });
+  const {
+    isRecordingVoice,
+    voiceSeconds,
+    isSendingVoice,
+    startVoiceRecording,
+    cancelVoiceRecording,
+    sendVoiceRecording,
+  } = useVoiceMessageRecorder({
+    disabled: !convId || isUploading,
+    showToast,
+    onVoiceUploaded: async (voiceAtt, durSec) => {
+      if (!convId) return;
       await sendMessage.mutateAsync({
         conversationId: convId,
         text: `Voice message (${formatAudioSeconds(durSec)})`,
-        attachments: [{ ...uploaded, type: 'audio' }],
+        attachments: [voiceAtt],
       });
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120);
-    } catch (err: any) {
-      showToast(
-        'Voice Send Failed',
-        err?.message || 'Could not upload voice message. Please retry.',
-        'error'
-      );
-    } finally {
-      setIsSendingVoice(false);
-      await setVoiceRecordingMode(false);
-    }
-  };
+    },
+  });
 
   const handleStartCall = (callType: 'audio' | 'video') => {
     if (!conversation) return;
@@ -725,109 +603,22 @@ export default function ChatRoomScreen() {
         onRemove={(attId) => setAttachments((prev) => prev.filter((a) => a.id !== attId))}
       />
 
-      {/* Composer */}
-      <View
-        style={[
-          styles.composer,
-          {
-            paddingBottom: Math.max(10, insets.bottom),
-            backgroundColor: palette.surface,
-            borderTopColor: palette.border,
-          },
-        ]}
-      >
-        {isRecordingVoice || isSendingVoice ? (
-          <View style={styles.voiceBar}>
-            <View style={styles.voiceInfo}>
-              <View style={styles.voicePulseDot} />
-              <Text style={{ color: palette.danger, fontSize: 13, fontWeight: '800' }} numberOfLines={1}>
-                {isSendingVoice
-                  ? 'Sending voice message...'
-                  : `Recording Voice • ${formatAudioSeconds(voiceSeconds)}`}
-              </Text>
-            </View>
-            <Pressable
-              onPress={handleCancelVoice}
-              disabled={isSendingVoice}
-              style={[
-                styles.voiceCancelBtn,
-                { backgroundColor: palette.surfaceSecondary, opacity: isSendingVoice ? 0.5 : 1 },
-              ]}
-            >
-              <X size={16} color={palette.textSecondary} />
-              <Text style={{ color: palette.textSecondary, fontSize: 12, fontWeight: '700' }}>
-                Cancel
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={handleSendVoice}
-              disabled={isSendingVoice}
-              style={[
-                styles.sendCircle,
-                {
-                  backgroundColor: palette.primary,
-                  opacity: isSendingVoice ? 0.5 : 1,
-                },
-              ]}
-            >
-              <Send size={18} color={BRAND_COLORS.brandSecondary} />
-            </Pressable>
-          </View>
-        ) : (
-          <>
-            <Pressable onPress={handlePickImage} disabled={isUploading} style={styles.compBtn}>
-              <ImageIcon size={20} color={palette.accent} />
-            </Pressable>
-            <Pressable onPress={handlePickDocument} disabled={isUploading} style={styles.compBtn}>
-              <Paperclip size={20} color={palette.textSecondary} />
-            </Pressable>
-            <Pressable
-              onPress={handleStartVoice}
-              disabled={isUploading}
-              style={styles.compBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Record Voice Message"
-            >
-              <Mic size={20} color={palette.accent} />
-            </Pressable>
-
-            <TextInput
-              value={inputText}
-              onChangeText={handleInputChange}
-              placeholder={isUploading ? 'Uploading attachment...' : 'Type a message...'}
-              placeholderTextColor={palette.textMuted}
-              multiline
-              style={[
-                styles.compInput,
-                { backgroundColor: palette.inputBg, borderColor: palette.border, color: palette.text },
-              ]}
-            />
-
-            <Pressable
-              onPress={handleSend}
-              disabled={(!inputText.trim() && attachments.length === 0) || isUploading}
-              style={[
-                styles.sendCircle,
-                {
-                  backgroundColor:
-                    inputText.trim() || attachments.length > 0
-                      ? palette.primary
-                      : palette.surfaceSecondary,
-                },
-              ]}
-            >
-              <Send
-                size={18}
-                color={
-                  inputText.trim() || attachments.length > 0
-                    ? BRAND_COLORS.brandSecondary
-                    : palette.textMuted
-                }
-              />
-            </Pressable>
-          </>
-        )}
-      </View>
+      <WhatsAppChatComposer
+        bottomInset={insets.bottom}
+        inputText={inputText}
+        onChangeText={handleInputChange}
+        hasAttachments={attachments.length > 0}
+        isUploading={isUploading}
+        isRecordingVoice={isRecordingVoice}
+        voiceSeconds={voiceSeconds}
+        isSendingVoice={isSendingVoice}
+        onPickImage={handlePickImage}
+        onPickDocument={handlePickDocument}
+        onStartVoice={startVoiceRecording}
+        onCancelVoice={cancelVoiceRecording}
+        onSendVoice={sendVoiceRecording}
+        onSendText={handleSend}
+      />
 
       <ChatRoomModals
         selectedMsg={selectedMsg}
@@ -931,59 +722,4 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   replyAccent: { width: 3, height: 32, borderRadius: 2 },
-  composer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingTop: 8,
-    borderTopWidth: 1,
-  },
-  compBtn: { padding: 8, marginBottom: 2 },
-  compInput: {
-    flex: 1,
-    minHeight: 40,
-    maxHeight: 110,
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    fontSize: 14,
-  },
-  sendCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 1,
-  },
-  voiceBar: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 42,
-    paddingHorizontal: 4,
-  },
-  voiceInfo: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  voicePulseDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#ef4444',
-  },
-  voiceCancelBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 16,
-  },
 });

@@ -1,4 +1,4 @@
-import { ExternalLink, Mic, Pause, Play } from 'lucide-react-native';
+import { Pause, Play } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -6,13 +6,15 @@ import { BRAND_COLORS } from '@/theme/tokens';
 import { Attachment } from '@/types';
 import { formatAudioSeconds, loadExpoAudio } from '@/utils/voiceAudio';
 
+const WAVE_BAR_HEIGHTS = [7, 13, 18, 10, 20, 14, 9, 17, 21, 12, 16, 10, 18, 13, 8, 15, 11, 14];
+
 interface VoiceMessagePlayerProps {
   attachment: Attachment;
   isMine: boolean;
 }
 
 /**
- * Inline audio voice-message player bubble with native playback and URL fallback.
+ * WhatsApp-style inline voice-note player bubble with waveform progress and fallback.
  */
 export function VoiceMessagePlayer({ attachment, isMine }: VoiceMessagePlayerProps) {
   const { palette } = useTheme();
@@ -94,8 +96,8 @@ export function VoiceMessagePlayer({ attachment, isMine }: VoiceMessagePlayerPro
     }
   };
 
-  const progressPct =
-    durationSec > 0 ? Math.min(100, Math.max(0, (currentSec / durationSec) * 100)) : 0;
+  const progressRatio =
+    durationSec > 0 ? Math.min(1, Math.max(0, currentSec / durationSec)) : 0;
 
   return (
     <View
@@ -111,73 +113,66 @@ export function VoiceMessagePlayer({ attachment, isMine }: VoiceMessagePlayerPro
         style={[
           styles.playBtn,
           {
-            backgroundColor: isMine ? BRAND_COLORS.brandPrimary : palette.accent,
+            backgroundColor: isMine ? '#00a884' : palette.accent,
           },
         ]}
         accessibilityRole="button"
         accessibilityLabel={isPlaying ? 'Pause voice message' : 'Play voice message'}
       >
         {isPlaying ? (
-          <Pause size={15} color={BRAND_COLORS.brandSecondary} />
+          <Pause size={15} color="#ffffff" />
         ) : (
-          <Play size={15} color={BRAND_COLORS.brandSecondary} />
+          <Play size={15} color="#ffffff" />
         )}
       </Pressable>
 
       <View style={styles.mid}>
-        <View style={styles.labelRow}>
-          <Mic size={12} color={isMine ? BRAND_COLORS.brandPrimary : palette.accent} />
-          <Text
-            style={{
-              flex: 1,
-              fontSize: 11.5,
-              fontWeight: '700',
-              color: isMine ? '#ffffff' : palette.text,
-            }}
-            numberOfLines={1}
-          >
-            {attachment.name || 'Voice message'}
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.track,
-            {
-              backgroundColor: isMine ? 'rgba(255,255,255,0.22)' : palette.border,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.fill,
-              {
-                width: `${progressPct}%`,
-                backgroundColor: isMine ? BRAND_COLORS.brandPrimary : palette.accent,
-              },
-            ]}
-          />
+        <View style={styles.barsRow}>
+          {WAVE_BAR_HEIGHTS.map((h, idx) => {
+            const active = idx / WAVE_BAR_HEIGHTS.length <= progressRatio;
+            return (
+              <View
+                key={idx}
+                style={[
+                  styles.bar,
+                  {
+                    height: h,
+                    backgroundColor: active
+                      ? isMine
+                        ? BRAND_COLORS.brandSecondary
+                        : '#00a884'
+                      : isMine
+                        ? 'rgba(255,255,255,0.35)'
+                        : palette.border,
+                  },
+                ]}
+              />
+            );
+          })}
         </View>
 
         <View style={styles.metaRow}>
           <Text
             style={{
-              fontSize: 10,
-              fontWeight: '600',
-              color: isMine ? 'rgba(255,255,255,0.75)' : palette.textMuted,
+              fontSize: 10.5,
+              fontWeight: '700',
+              color: isMine ? 'rgba(255,255,255,0.8)' : palette.textMuted,
+              fontVariant: ['tabular-nums'],
             }}
           >
             {durationSec > 0
-              ? `${formatAudioSeconds(currentSec)} / ${formatAudioSeconds(durationSec)}`
-              : attachment.size || 'Tap to play'}
+              ? formatAudioSeconds(isPlaying || currentSec > 0 ? currentSec : durationSec)
+              : 'Voice note'}
           </Text>
-          {attachment.url ? (
-            <Pressable
-              onPress={() => Linking.openURL(attachment.url).catch(() => {})}
-              hitSlop={6}
+          {attachment.size ? (
+            <Text
+              style={{
+                fontSize: 10,
+                color: isMine ? 'rgba(255,255,255,0.65)' : palette.textMuted,
+              }}
             >
-              <ExternalLink size={11} color={isMine ? 'rgba(255,255,255,0.75)' : palette.textMuted} />
-            </Pressable>
+              {attachment.size}
+            </Text>
           ) : null}
         </View>
       </View>
@@ -192,14 +187,14 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    borderRadius: 12,
-    minWidth: 210,
+    borderRadius: 14,
+    minWidth: 215,
     marginBottom: 2,
   },
   playBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -207,18 +202,14 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 5,
   },
-  labelRow: {
+  barsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 3,
+    height: 22,
   },
-  track: {
-    height: 4,
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  fill: {
-    height: '100%',
+  bar: {
+    width: 3,
     borderRadius: 2,
   },
   metaRow: {

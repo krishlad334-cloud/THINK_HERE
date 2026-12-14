@@ -1,12 +1,15 @@
 import { useRouter } from 'expo-router';
 import {
   ArrowLeft,
+  Check,
   Clock,
   FileText,
   Image as ImageIcon,
   MessageSquare,
+  Mic,
   Paperclip,
   Send,
+  X,
 } from 'lucide-react-native';
 import React, { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -27,6 +30,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
+import { useChatGptDictation } from '@/hooks/useChatGptDictation';
 import {
   useConversationsQuery,
   useSendMessageMutation,
@@ -40,6 +44,7 @@ import {
   promptPhotoSource,
 } from '@/utils/attachmentPicker';
 import { triggerLightHaptic } from '@/utils/haptics';
+import { formatAudioSeconds } from '@/utils/voiceAudio';
 
 interface DraftChatBubble {
   id: string;
@@ -213,13 +218,30 @@ export default function NewThoughtScreen() {
   };
 
   const isSending = submitThought.isPending || sendMessage.isPending;
+  const composerDisabled = Boolean(submittedThought && !matchedConversation);
+
+  const {
+    isListening,
+    isTranscribing,
+    seconds: dictationSeconds,
+    startDictation,
+    cancelDictation,
+    finishDictation,
+  } = useChatGptDictation({
+    disabled: composerDisabled || isUploading || isSending,
+    showToast,
+    onTranscribed: (spokenText) => {
+      setInputText((prev) => (prev.trim() ? `${prev.trim()} ${spokenText}` : spokenText));
+    },
+  });
+
   const canSend =
     (Boolean(inputText.trim()) || attachments.length > 0) &&
     !isUploading &&
     !isSending &&
+    !isListening &&
+    !isTranscribing &&
     (!submittedThought || Boolean(matchedConversation));
-
-  const composerDisabled = Boolean(submittedThought && !matchedConversation);
 
   return (
     <KeyboardAvoidingView
@@ -441,7 +463,7 @@ export default function NewThoughtScreen() {
         onRemove={(attId) => setAttachments((prev) => prev.filter((a) => a.id !== attId))}
       />
 
-      {/* Simple Bottom Chat Composer */}
+      {/* Bottom ChatGPT-Style Problem Composer */}
       <View
         style={[
           styles.composer,
@@ -452,72 +474,133 @@ export default function NewThoughtScreen() {
           },
         ]}
       >
-        <Pressable
-          onPress={handlePickImage}
-          disabled={isUploading || isSending || composerDisabled}
-          style={styles.compBtn}
-          accessibilityLabel="Attach image"
-        >
-          <ImageIcon
-            size={20}
-            color={composerDisabled ? palette.textMuted : palette.accent}
-          />
-        </Pressable>
-        <Pressable
-          onPress={handlePickDocument}
-          disabled={isUploading || isSending || composerDisabled}
-          style={styles.compBtn}
-          accessibilityLabel="Attach document"
-        >
-          <Paperclip
-            size={20}
-            color={composerDisabled ? palette.textMuted : palette.textSecondary}
-          />
-        </Pressable>
+        {isListening || isTranscribing ? (
+          <View style={styles.dictationRow}>
+            <Pressable
+              onPress={cancelDictation}
+              disabled={isTranscribing}
+              style={[
+                styles.compBtn,
+                { backgroundColor: palette.surfaceSecondary, opacity: isTranscribing ? 0.5 : 1 },
+              ]}
+              accessibilityLabel="Cancel voice dictation"
+            >
+              <X size={18} color={palette.textSecondary} />
+            </Pressable>
 
-        <TextInput
-          value={inputText}
-          onChangeText={setInputText}
-          editable={!composerDisabled && !isSending}
-          placeholder={
-            isUploading
-              ? 'Uploading attachment...'
-              : composerDisabled
-                ? 'Sent! Tap "New Message" above to ask another...'
-                : t('composerPlaceholder')
-          }
-          placeholderTextColor={palette.textMuted}
-          multiline
-          style={[
-            styles.compInput,
-            {
-              backgroundColor: palette.inputBg,
-              borderColor: palette.border,
-              color: palette.text,
-            },
-          ]}
-        />
+            <View
+              style={[
+                styles.dictationPill,
+                { backgroundColor: palette.inputBg, borderColor: palette.accent },
+              ]}
+            >
+              <View style={[styles.dictationDot, { backgroundColor: palette.accent }]} />
+              <Text style={{ color: palette.text, fontSize: 13, fontWeight: '700', flex: 1 }}>
+                {isTranscribing
+                  ? 'Converting speech to text...'
+                  : `Listening... ${formatAudioSeconds(dictationSeconds)}`}
+              </Text>
+            </View>
 
-        <Pressable
-          onPress={handleSend}
-          disabled={!canSend}
-          accessibilityLabel="Send message"
-          style={[
-            styles.sendCircle,
-            {
-              backgroundColor: canSend ? palette.primary : palette.surfaceSecondary,
-            },
-          ]}
-        >
-          {isSending || isUploading ? (
-            <ActivityIndicator size="small" color={canSend ? palette.primaryText : palette.accent} />
-          ) : (
-            <Send
-              size={18}
-              color={canSend ? palette.primaryText : palette.textMuted}
+            <Pressable
+              onPress={finishDictation}
+              disabled={isTranscribing}
+              style={[
+                styles.sendCircle,
+                { backgroundColor: palette.primary, opacity: isTranscribing ? 0.65 : 1 },
+              ]}
+              accessibilityLabel="Finish dictation and write text"
+            >
+              {isTranscribing ? (
+                <ActivityIndicator size="small" color={palette.primaryText} />
+              ) : (
+                <Check size={19} color={palette.primaryText} />
+              )}
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <Pressable
+              onPress={handlePickImage}
+              disabled={isUploading || isSending || composerDisabled}
+              style={styles.compBtn}
+              accessibilityLabel="Attach image"
+            >
+              <ImageIcon
+                size={20}
+                color={composerDisabled ? palette.textMuted : palette.accent}
+              />
+            </Pressable>
+            <Pressable
+              onPress={handlePickDocument}
+              disabled={isUploading || isSending || composerDisabled}
+              style={styles.compBtn}
+              accessibilityLabel="Attach document"
+            >
+              <Paperclip
+                size={20}
+                color={composerDisabled ? palette.textMuted : palette.textSecondary}
+              />
+            </Pressable>
+
+            <TextInput
+              value={inputText}
+              onChangeText={setInputText}
+              editable={!composerDisabled && !isSending}
+              placeholder={
+                isUploading
+                  ? 'Uploading attachment...'
+                  : composerDisabled
+                    ? 'Sent! Tap "New Message" above to ask another...'
+                    : t('composerPlaceholder')
+              }
+              placeholderTextColor={palette.textMuted}
+              multiline
+              style={[
+                styles.compInput,
+                {
+                  backgroundColor: palette.inputBg,
+                  borderColor: palette.border,
+                  color: palette.text,
+                },
+              ]}
             />
-          )}
-        </Pressable>
+
+            <Pressable
+              onPress={startDictation}
+              disabled={isUploading || isSending || composerDisabled}
+              style={[
+                styles.compBtn,
+                { backgroundColor: palette.surfaceSecondary, opacity: composerDisabled ? 0.45 : 1 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Speak your problem"
+            >
+              <Mic size={19} color={composerDisabled ? palette.textMuted : palette.accent} />
+            </Pressable>
+
+            <Pressable
+              onPress={handleSend}
+              disabled={!canSend}
+              accessibilityLabel="Send message"
+              style={[
+                styles.sendCircle,
+                {
+                  backgroundColor: canSend ? palette.primary : palette.surfaceSecondary,
+                },
+              ]}
+            >
+              {isSending || isUploading ? (
+                <ActivityIndicator size="small" color={canSend ? palette.primaryText : palette.accent} />
+              ) : (
+                <Send
+                  size={18}
+                  color={canSend ? palette.primaryText : palette.textMuted}
+                />
+              )}
+            </Pressable>
+          </>
+        )}
       </View>
     </KeyboardAvoidingView>
   );
@@ -642,5 +725,27 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  dictationRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 42,
+  },
+  dictationPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    paddingHorizontal: 14,
+  },
+  dictationDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
   },
 });

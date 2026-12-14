@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useApp } from '../../context/useApp';
+import { useSpeechToText } from '../../hooks/useSpeechToText';
 import { uploadAttachmentFiles } from '../../utils/thinkStorage';
+import WhatsAppVoiceBar from '../common/WhatsAppVoiceBar';
 import {
   X,
   FileText,
@@ -8,7 +10,6 @@ import {
   Image as ImageIcon,
   Video,
   Mic,
-  MicOff,
   Clock,
   ArrowRight,
   PlusCircle
@@ -31,24 +32,31 @@ export default function NewThoughtModal() {
   const [category, setCategory] = useState('Career & Jobs');
   const [urgency, setUrgency] = useState('Standard');
   const [attachments, setAttachments] = useState([]);
-  const [isRecording, setIsRecording] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [validationError, setValidationError] = useState('');
 
   const fileInputRef = useRef(null);
-  const recognitionRef = useRef(null);
-  const voiceTimerRef = useRef(null);
-
+  const descriptionRef = useRef(description);
   useEffect(() => {
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {}
-      }
-      if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
-    };
-  }, []);
+    descriptionRef.current = description;
+  }, [description]);
+
+  const {
+    isRecording,
+    isTranscribing,
+    recordingSeconds,
+    toggleRecording,
+    stopRecording,
+    cancelRecording,
+  } = useSpeechToText({
+    getCurrentValue: () => descriptionRef.current,
+    onLiveValue: (nextVal) => setDescription(nextVal),
+    onTranscript: (text) => setDescription((prev) => (prev ? `${prev} ` : '') + text),
+    onError: (msg) => {
+      setValidationError(msg);
+      showToast?.('Voice Dictation', msg, 'error');
+    },
+  });
 
   const categories = [
     'Career & Jobs',
@@ -60,41 +68,6 @@ export default function NewThoughtModal() {
   ];
 
   if (!isNewThoughtModalOpen) return null;
-
-  const toggleSpeechRecognition = () => {
-    if (isRecording) {
-      if (recognitionRef.current) recognitionRef.current.stop();
-      setIsRecording(false);
-      return;
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = 'en-US';
-
-      recognition.onresult = (event) => {
-        let transcript = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript;
-        }
-        setDescription(prev => (prev ? prev + ' ' : '') + transcript);
-      };
-      recognition.onerror = () => setIsRecording(false);
-      recognition.onend = () => setIsRecording(false);
-      recognitionRef.current = recognition;
-      recognition.start();
-      setIsRecording(true);
-    } else {
-      setIsRecording(true);
-      voiceTimerRef.current = setTimeout(() => {
-        setDescription(prev => (prev ? prev + ' ' : '') + "I am launching an innovative platform and need advice on go-to-market strategy.");
-        setIsRecording(false);
-      }, 2500);
-    }
-  };
 
   const handleFileUpload = async (e) => {
     const files = Array.from(e.target.files || []);
@@ -256,17 +229,30 @@ export default function NewThoughtModal() {
 
               <button
                 type="button"
-                onClick={toggleSpeechRecognition}
-                className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                onClick={toggleRecording}
+                disabled={isTranscribing}
+                className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border transition-all cursor-pointer disabled:opacity-50 ${
                   isRecording
-                    ? 'bg-rose-50 text-rose-600 border-rose-300 animate-pulse'
+                    ? 'bg-rose-50 text-rose-600 border-rose-300'
                     : 'bg-[#ecfeff] text-[#020617] border-[#020617]/20 hover:bg-[#d5eae8]'
                 }`}
               >
-                {isRecording ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5 text-[#0891b2]" />}
-                <span>{isRecording ? 'Listening...' : 'Voice Input'}</span>
+                <Mic className="w-3.5 h-3.5 text-[#0891b2]" />
+                <span>{isTranscribing ? 'Transcribing...' : isRecording ? 'Stop Dictation' : 'Speak Problem'}</span>
               </button>
             </div>
+
+            {(isRecording || isTranscribing) && (
+              <div className="mb-2 rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
+                <WhatsAppVoiceBar
+                  variant="dictation"
+                  recordingSeconds={recordingSeconds}
+                  isBusy={isTranscribing}
+                  onCancel={cancelRecording}
+                  onConfirm={stopRecording}
+                />
+              </div>
+            )}
 
             <textarea
               rows={4}
