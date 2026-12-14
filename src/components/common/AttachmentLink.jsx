@@ -1,5 +1,5 @@
-import React from 'react';
-import { ExternalLink, FileText, Mic, ZoomIn } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ExternalLink, FileText, Pause, Play, ZoomIn } from 'lucide-react';
 
 function isImageAttachment(attachment) {
   if (!attachment) return false;
@@ -22,6 +22,99 @@ function isAudioAttachment(attachment) {
   return /\.webm(\?|#|$)/i.test(url || name) && /voice|audio/i.test(name);
 }
 
+const BUBBLE_WAVE_HEIGHTS = [7, 13, 18, 10, 20, 14, 9, 17, 22, 12, 16, 10, 19, 13, 8, 15, 11, 14];
+
+function WhatsAppAudioBubble({ attachment, showSize }) {
+  const audioRef = useRef(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentSec, setCurrentSec] = useState(0);
+  const [durationSec, setDurationSec] = useState(0);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return undefined;
+    const onTime = () => setCurrentSec(el.currentTime || 0);
+    const onMeta = () => {
+      if (Number.isFinite(el.duration)) setDurationSec(el.duration);
+    };
+    const onEnded = () => {
+      setIsPlaying(false);
+      setCurrentSec(0);
+    };
+    el.addEventListener('timeupdate', onTime);
+    el.addEventListener('loadedmetadata', onMeta);
+    el.addEventListener('ended', onEnded);
+    return () => {
+      el.removeEventListener('timeupdate', onTime);
+      el.removeEventListener('loadedmetadata', onMeta);
+      el.removeEventListener('ended', onEnded);
+    };
+  }, [attachment.url]);
+
+  const togglePlay = (e) => {
+    e.stopPropagation();
+    const el = audioRef.current;
+    if (!el) return;
+    if (el.paused) {
+      el.play()
+        .then(() => setIsPlaying(true))
+        .catch(() => {});
+    } else {
+      el.pause();
+      setIsPlaying(false);
+    }
+  };
+
+  const formatTimer = (sec = 0) => {
+    const safe = Math.max(0, Math.floor(sec));
+    return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+  };
+
+  const ratio = durationSec > 0 ? Math.min(1, Math.max(0, currentSec / durationSec)) : 0;
+
+  return (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className="w-[235px] sm:w-[260px] rounded-2xl border border-slate-200/90 bg-slate-50 px-3 py-2 flex items-center gap-2.5"
+    >
+      <audio ref={audioRef} preload="metadata" src={attachment.url} className="hidden" />
+      <button
+        type="button"
+        onClick={togglePlay}
+        className="w-9 h-9 rounded-full bg-[#00a884] hover:bg-[#008f6f] text-white flex items-center justify-center flex-shrink-0 cursor-pointer transition-colors"
+        aria-label={isPlaying ? 'Pause voice message' : 'Play voice message'}
+      >
+        {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+      </button>
+
+      <div className="flex-1 min-w-0 space-y-1">
+        <div className="flex items-center gap-[3px] h-5">
+          {BUBBLE_WAVE_HEIGHTS.map((h, i) => {
+            const active = i / BUBBLE_WAVE_HEIGHTS.length <= ratio;
+            return (
+              <span
+                key={i}
+                style={{ height: `${h}px` }}
+                className={`w-[3px] rounded-full transition-colors ${
+                  active ? 'bg-[#00a884]' : 'bg-slate-300'
+                }`}
+              />
+            );
+          })}
+        </div>
+        <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500">
+          <span className="tabular-nums">
+            {durationSec > 0
+              ? `${formatTimer(isPlaying || currentSec > 0 ? currentSec : durationSec)}`
+              : 'Voice note'}
+          </span>
+          {showSize && attachment.size && <span>{attachment.size}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AttachmentLink({
   attachment,
   className = '',
@@ -34,28 +127,7 @@ export default function AttachmentLink({
   const isAudio = Boolean(attachment.url) && isAudioAttachment(attachment);
 
   if (isAudio) {
-    return (
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full min-w-[215px] max-w-[300px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 space-y-1.5"
-      >
-        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700">
-          <span className="inline-flex items-center gap-1.5 truncate">
-            <Mic className="w-3.5 h-3.5 text-[#0891b2] flex-shrink-0" />
-            <span className="truncate">{attachment.name || 'Voice Message'}</span>
-          </span>
-          {showSize && attachment.size && (
-            <span className="text-[10px] text-slate-400 flex-shrink-0">{attachment.size}</span>
-          )}
-        </div>
-        <audio
-          controls
-          preload="metadata"
-          src={attachment.url}
-          className="w-full h-8 block"
-        />
-      </div>
-    );
+    return <WhatsAppAudioBubble attachment={attachment} showSize={showSize} />;
   }
 
   if (isImg) {

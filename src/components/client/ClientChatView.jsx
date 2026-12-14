@@ -4,6 +4,7 @@ import { useApp } from '../../context/useApp';
 import { useCallAndSocket } from '../../context/useCallAndSocket';
 import { useConversationReadReceipt } from '../../hooks/useConversationReadReceipt';
 import { useChatTyping } from '../../hooks/useChatTyping';
+import { useSpeechToText } from '../../hooks/useSpeechToText';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import { formatCallTimer } from '../../utils/callMediaHelpers';
 import { useWhatsAppChatExtras } from '../../hooks/useWhatsAppChatExtras';
@@ -138,23 +139,17 @@ export default function ClientChatView() {
   });
 
   const {
-    isRecording,
-    recordingSeconds,
+    isRecording: isVoiceNoteRecording,
+    recordingSeconds: voiceNoteSeconds,
     isUploadingVoice,
-    toggleRecording,
-    cancelRecording,
-    stopAndSendRecording,
+    toggleRecording: toggleVoiceNote,
+    cancelRecording: cancelVoiceNote,
+    stopAndSendRecording: sendVoiceNote,
   } = useVoiceRecorder({
     onVoiceUploaded: async (voiceAtt, durationSec) => {
+      if (!activeThought) return;
       const label = `Voice message (${formatCallTimer(durationSec)})`;
-      const ok = !activeThought
-        ? await submitThink({
-            title: label,
-            description: label,
-            category: null,
-            attachments: [voiceAtt],
-          })
-        : await sendMessage(activeThought.id, label, [voiceAtt]);
+      const ok = await sendMessage(activeThought.id, label, [voiceAtt]);
       if (!ok) {
         setAttachments((prev) => [...prev, voiceAtt]);
       }
@@ -163,6 +158,35 @@ export default function ClientChatView() {
       showToast('Voice Message', msg, 'error');
     },
   });
+
+  const {
+    isRecording: isDictating,
+    isTranscribing: isDictationTranscribing,
+    recordingSeconds: dictationSeconds,
+    toggleRecording: toggleDictation,
+    stopRecording: stopDictation,
+    cancelRecording: cancelDictation,
+  } = useSpeechToText({
+    getCurrentValue: () => inputValRef.current,
+    onLiveValue: (nextVal) => {
+      inputValRef.current = nextVal;
+      setInputVal(nextVal);
+      handleTypingChange(nextVal);
+    },
+    onTranscript: (text) => {
+      setInputVal((prev) => {
+        const next = (prev ? `${prev} ` : '') + text;
+        inputValRef.current = next;
+        handleTypingChange(next);
+        return next;
+      });
+    },
+    onError: (msg) => {
+      showToast('Voice Dictation', msg, 'error');
+    },
+  });
+
+  const isWhatsAppVoiceMode = Boolean(activeThought);
 
   useEffect(() => {
     if (currentConvId) joinConversation(currentConvId);
@@ -374,12 +398,13 @@ export default function ClientChatView() {
           setAttachments((prev) => prev.filter((_, i) => i !== idx))
         }
         onFileUpload={handleFileUpload}
-        isRecording={isRecording}
-        recordingSeconds={recordingSeconds}
-        isUploadingVoice={isUploadingVoice}
-        onToggleVoice={toggleRecording}
-        onCancelVoice={cancelRecording}
-        onSendVoice={stopAndSendRecording}
+        voiceMode={isWhatsAppVoiceMode ? 'whatsapp' : 'dictation'}
+        isRecording={isWhatsAppVoiceMode ? isVoiceNoteRecording : isDictating}
+        recordingSeconds={isWhatsAppVoiceMode ? voiceNoteSeconds : dictationSeconds}
+        isUploadingVoice={isWhatsAppVoiceMode ? isUploadingVoice : isDictationTranscribing}
+        onToggleVoice={isWhatsAppVoiceMode ? toggleVoiceNote : toggleDictation}
+        onCancelVoice={isWhatsAppVoiceMode ? cancelVoiceNote : cancelDictation}
+        onSendVoice={isWhatsAppVoiceMode ? sendVoiceNote : stopDictation}
         replyingTo={replyingTo}
         onCancelReply={() => setReplyingTo(null)}
         onSubmit={handleSend}
