@@ -10,8 +10,9 @@ import {
   Video,
   X,
 } from 'lucide-react-native';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BackHandler,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -169,6 +170,53 @@ export default function ChatRoomScreen() {
       }
     };
   }, []);
+
+  const handleGoBack = useCallback(() => {
+    if (lightboxImageUrl) {
+      setLightboxImageUrl(null);
+      return true;
+    }
+    if (selectedMsg) {
+      setSelectedMsg(null);
+      return true;
+    }
+    if (infoMsg) {
+      setInfoMsg(null);
+      return true;
+    }
+    if (forwardingMsg) {
+      setForwardingMsg(null);
+      return true;
+    }
+    if (showStatusModal) {
+      setShowStatusModal(false);
+      return true;
+    }
+    if (showContextModal) {
+      setShowContextModal(false);
+      return true;
+    }
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)/messages');
+    }
+    return true;
+  }, [
+    forwardingMsg,
+    infoMsg,
+    lightboxImageUrl,
+    router,
+    selectedMsg,
+    showContextModal,
+    showStatusModal,
+  ]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', handleGoBack);
+    return () => sub.remove();
+  }, [handleGoBack]);
 
   useEffect(() => {
     if (!convId || !user?.id || !conversation) return;
@@ -342,7 +390,7 @@ export default function ChatRoomScreen() {
         <Text style={{ color: palette.text, fontWeight: '800', marginTop: 10 }}>
           Conversation not found
         </Text>
-        <AppButton title="Go Back" onPress={() => router.back()} style={{ marginTop: 14 }} />
+        <AppButton title="Go Back" onPress={handleGoBack} style={{ marginTop: 14 }} />
       </View>
     );
   }
@@ -363,7 +411,7 @@ export default function ChatRoomScreen() {
           },
         ]}
       >
-        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
+        <Pressable onPress={handleGoBack} style={styles.backBtn} hitSlop={8}>
           <ArrowLeft size={21} color={palette.text} />
         </Pressable>
 

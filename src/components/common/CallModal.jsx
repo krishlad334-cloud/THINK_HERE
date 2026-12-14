@@ -24,6 +24,7 @@ export default function CallModal() {
     activeCall,
     localStream,
     remoteStream,
+    remoteMediaTick,
     isMuted,
     isVideoOff,
     facingMode,
@@ -51,6 +52,7 @@ export default function CallModal() {
       currentUser={currentUser}
       localStream={localStream}
       remoteStream={remoteStream}
+      remoteMediaTick={remoteMediaTick}
       isMuted={isMuted}
       isVideoOff={isVideoOff}
       facingMode={facingMode}
@@ -76,6 +78,7 @@ function ActiveCallWindow({
   currentUser,
   localStream,
   remoteStream,
+  remoteMediaTick,
   isMuted,
   isVideoOff,
   facingMode,
@@ -102,21 +105,23 @@ function ActiveCallWindow({
   // Draggable corner self-preview offset relative to bottom-right anchor
   const [previewOffset, setPreviewOffset] = useState({ x: 0, y: 0 });
   const [showE2eeDetails, setShowE2eeDetails] = useState(false);
+  const [audioAutoplayBlocked, setAudioAutoplayBlocked] = useState(false);
   const dragStateRef = useRef(null);
 
   const isVideoCall = activeCall.callType === 'video';
   const isConnected = activeCall.status === 'connected';
-  const isTerminalNotice = ['busy', 'rejected', 'missed'].includes(activeCall.status);
+  const isTerminalNotice = ['busy', 'rejected', 'missed', 'failed'].includes(activeCall.status);
   const isReconnecting = connectionStatus === 'reconnecting' || activeCall.status === 'reconnecting';
 
   const hasRemoteVideoTrack = Boolean(
-    remoteStream?.getVideoTracks?.().some((track) => track.readyState === 'live')
+    remoteMediaTick >= 0 &&
+      remoteStream?.getVideoTracks?.().some((track) => track.readyState === 'live')
   );
   const hasLocalVideoTrack = Boolean(
     localStream?.getVideoTracks?.().some((track) => track.readyState === 'live')
   );
   const showRemoteVideo =
-    isVideoCall && isConnected && hasRemoteVideoTrack && peerMediaState.videoEnabled !== false;
+    isVideoCall && !isTerminalNotice && hasRemoteVideoTrack && peerMediaState.videoEnabled !== false;
   const showLocalFullscreen =
     isVideoCall &&
     !showRemoteVideo &&
@@ -134,9 +139,11 @@ function ActiveCallWindow({
     }
     el.muted = false;
     if (remoteStream) {
-      el.play().catch(() => {});
+      el.play()
+        .then(() => setAudioAutoplayBlocked(false))
+        .catch(() => setAudioAutoplayBlocked(true));
     }
-  }, [remoteStream, isMinimized, isVideoCall, showRemoteVideo]);
+  }, [remoteStream, remoteMediaTick, isMinimized, isVideoCall, showRemoteVideo]);
 
   // Bind remote audio element for audio calls (or when remote video element isn't mounted)
   useEffect(() => {
@@ -147,9 +154,17 @@ function ActiveCallWindow({
     }
     el.muted = false;
     if (remoteStream) {
-      el.play().catch(() => {});
+      el.play()
+        .then(() => setAudioAutoplayBlocked(false))
+        .catch(() => setAudioAutoplayBlocked(true));
     }
-  }, [remoteStream, isMinimized, isVideoCall]);
+  }, [remoteStream, remoteMediaTick, isMinimized, isVideoCall]);
+
+  const handleResumeBlockedAudio = () => {
+    setAudioAutoplayBlocked(false);
+    remoteVideoRef.current?.play?.().catch(() => {});
+    remoteAudioRef.current?.play?.().catch(() => {});
+  };
 
   // Bind local preview video stream (always muted to prevent feedback)
   useEffect(() => {
@@ -616,6 +631,16 @@ function ActiveCallWindow({
             </div>
           )}
 
+          {audioAutoplayBlocked && remoteStream && (
+            <button
+              type="button"
+              onClick={handleResumeBlockedAudio}
+              className="absolute bottom-20 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold shadow-xl cursor-pointer"
+            >
+              Tap to Enable Call Sound
+            </button>
+          )}
+
           {upgradeState === 'outgoing_pending' && (
             <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-cyan-500/40 text-cyan-300 text-xs font-semibold shadow-lg">
               Requesting video switch...
@@ -731,7 +756,7 @@ function ActiveCallWindow({
             <button
               type="button"
               onClick={() => endCall('hangup')}
-              className="px-5 py-3.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-2 shadow-lg shadow-rose-600/30 transition-all ml-1 cursor-pointer"
+              className="px-5 py-3.5 rounded-full bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-bold flex items-center gap-2 shadow-lg shadow-rose-600/30 transition-all ml-1 cursor-pointer ring-1 ring-rose-300/20"
               title="End Call"
               aria-label="End Call"
             >

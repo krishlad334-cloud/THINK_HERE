@@ -19,21 +19,21 @@ export default function IncomingCallModal() {
       aria-modal="true"
       aria-label={`Incoming ${isVideo ? 'video' : 'audio'} call from ${incomingCall.participantName}`}
     >
-      <div className="relative w-full max-w-sm bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 text-white rounded-3xl border border-slate-700/80 shadow-2xl overflow-hidden p-6 sm:p-7 text-center">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800/90 border border-slate-700 text-[11px] font-semibold text-cyan-300 mb-6">
+      <div className="relative w-full max-w-sm bg-gradient-to-b from-[#102a43] via-slate-900 to-[#07111f] text-white rounded-[2rem] border border-cyan-400/25 shadow-2xl shadow-cyan-950/40 overflow-hidden p-6 sm:p-7 text-center">
+        <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cyan-400/10 border border-cyan-300/25 text-[11px] font-bold uppercase tracking-wider text-cyan-200 mb-6">
           {isVideo ? <Video className="w-3.5 h-3.5" /> : <PhoneCall className="w-3.5 h-3.5" />}
           <span>{isVideo ? 'Incoming Video Call' : 'Incoming Audio Call'}</span>
         </div>
 
         <div className="relative mx-auto w-28 h-28 flex items-center justify-center mb-5">
-          <span className="absolute inset-0 rounded-full bg-emerald-500/20 animate-ping" />
-          <span className="absolute -inset-2 rounded-full border border-emerald-400/30 animate-pulse" />
+          <span className="absolute inset-0 rounded-full bg-cyan-400/20 animate-ping" />
+          <span className="absolute -inset-2 rounded-full border border-cyan-300/35 animate-pulse" />
           <UserAvatar
             src={incomingCall.participantAvatar}
             name={incomingCall.participantName}
             role={incomingCall.participantRole}
             size="2xl"
-            className="ring-4 ring-emerald-500/40 shadow-2xl relative z-10"
+            className="ring-4 ring-cyan-400/40 shadow-2xl relative z-10"
           />
         </div>
 
@@ -53,7 +53,7 @@ export default function IncomingCallModal() {
             <button
               type="button"
               onClick={() => rejectIncomingCall('declined')}
-              className="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-rose-600/35 transition-all cursor-pointer"
+              className="w-[4.5rem] h-[4.5rem] rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-rose-600/35 transition-all cursor-pointer"
               aria-label="Decline call"
               title="Decline"
             >
@@ -66,7 +66,7 @@ export default function IncomingCallModal() {
             <button
               type="button"
               onClick={acceptIncomingCall}
-              className="w-16 h-16 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-emerald-500/35 transition-all cursor-pointer animate-bounce"
+              className="w-[4.5rem] h-[4.5rem] rounded-full bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-cyan-500/35 transition-all cursor-pointer"
               aria-label="Accept call"
               title="Accept"
             >

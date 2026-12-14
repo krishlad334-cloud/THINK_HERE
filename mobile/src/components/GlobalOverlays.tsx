@@ -42,6 +42,7 @@ export function GlobalOverlays() {
     activeCall,
     localStream,
     remoteStream,
+    remoteMediaTick,
     callSeconds,
     isMuted,
     isVideoOff,
@@ -75,15 +76,20 @@ export function GlobalOverlays() {
   const isConnected = activeCall?.status === 'connected';
   const isReconnecting =
     connectionStatus === 'reconnecting' || activeCall?.status === 'reconnecting';
-  const isTerminal = activeCall ? ['busy', 'rejected', 'missed'].includes(activeCall.status) : false;
+  const isTerminal = activeCall ? ['busy', 'rejected', 'missed', 'failed'].includes(activeCall.status) : false;
 
   const remoteStreamUrl =
     remoteStream && typeof remoteStream.toURL === 'function' ? remoteStream.toURL() : null;
   const localStreamUrl =
     localStream && typeof localStream.toURL === 'function' ? localStream.toURL() : null;
 
-  const hasRemoteVideoTrack = Boolean(
-    remoteStream?.getVideoTracks?.()?.some((t: any) => t?.readyState !== 'ended')
+  const hasRemoteVideoTrack = useMemo(
+    () =>
+      Boolean(
+        remoteMediaTick >= 0 &&
+          remoteStream?.getVideoTracks?.()?.some((t: any) => t?.readyState !== 'ended')
+      ),
+    [remoteStream, remoteMediaTick]
   );
   const hasLocalVideoTrack = Boolean(
     localStream?.getVideoTracks?.()?.some((t: any) => t?.readyState !== 'ended')
@@ -91,7 +97,7 @@ export function GlobalOverlays() {
   const showRemoteVideo = Boolean(
     RTCView &&
       isVideoCall &&
-      isConnected &&
+      !isTerminal &&
       remoteStreamUrl &&
       hasRemoteVideoTrack &&
       peerMediaState.videoEnabled !== false
@@ -236,7 +242,7 @@ export function GlobalOverlays() {
 
               <Pressable
                 onPress={() => acceptIncomingCall()}
-                style={[styles.roundCallBtn, { backgroundColor: '#10b981' }]}
+                style={[styles.roundCallBtn, { backgroundColor: '#06b6d4' }]}
               >
                 {incomingCall?.callType === 'video' ? (
                   <Video size={24} color="#ffffff" />
@@ -387,6 +393,7 @@ export function GlobalOverlays() {
           <View style={styles.callStage}>
             {showRemoteVideo && RTCView ? (
               <RTCView
+                key={`remote-stage-${remoteStreamUrl}-${remoteMediaTick}`}
                 streamURL={remoteStreamUrl}
                 objectFit="cover"
                 zOrder={0}
@@ -395,6 +402,7 @@ export function GlobalOverlays() {
             ) : showLocalFullscreen && RTCView ? (
               <>
                 <RTCView
+                  key={`local-stage-${localStreamUrl}`}
                   streamURL={localStreamUrl}
                   objectFit="cover"
                   mirror={facingMode === 'user'}
@@ -508,6 +516,7 @@ export function GlobalOverlays() {
               <View style={styles.selfPreviewCard}>
                 {RTCView && !isVideoOff && localStreamUrl && hasLocalVideoTrack ? (
                   <RTCView
+                    key={`local-pip-${localStreamUrl}`}
                     streamURL={localStreamUrl}
                     objectFit="cover"
                     mirror={facingMode === 'user'}

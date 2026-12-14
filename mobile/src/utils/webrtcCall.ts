@@ -43,6 +43,23 @@ export function isWebRtcNativeAvailable(): boolean {
   return Boolean(NativeModules && NativeModules.WebRTCModule);
 }
 
+export function serializeSdp(desc: any): { type: string; sdp: string } | null {
+  if (!desc || !desc.type || !desc.sdp) return null;
+  return {
+    type: String(desc.type),
+    sdp: String(desc.sdp),
+  };
+}
+
+export function serializeIceCandidate(cand: any): Record<string, any> | null {
+  if (!cand || cand.candidate === undefined) return null;
+  return {
+    candidate: String(cand.candidate),
+    sdpMid: cand.sdpMid ?? null,
+    sdpMLineIndex: cand.sdpMLineIndex ?? null,
+  };
+}
+
 export function stopNativeMediaStream(stream: any): void {
   if (!stream || typeof stream.getTracks !== 'function') return;
   try {

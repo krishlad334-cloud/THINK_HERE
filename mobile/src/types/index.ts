@@ -316,7 +316,7 @@ export interface ActiveCallState {
   thoughtId: string | null;
   calleeId?: string | null;
   callType: 'audio' | 'video';
-  status: 'calling' | 'ringing' | 'connecting' | 'connected' | 'reconnecting' | 'busy' | 'rejected' | 'missed';
+  status: 'calling' | 'ringing' | 'connecting' | 'connected' | 'reconnecting' | 'failed' | 'busy' | 'rejected' | 'missed';
   statusText: string;
   participantId: string | null;
   participantName: string;
