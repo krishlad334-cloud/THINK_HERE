@@ -50,6 +50,27 @@ function RootNavigator() {
   const segments = useSegments();
   const router = useRouter();
   const wasAuthenticatedRef = useRef(false);
+  const canAutoReloadRef = useRef(true);
+
+  useEffect(() => {
+    const firstSeg = segments[0];
+    const inSensitiveFlow =
+      firstSeg === 'chat' ||
+      firstSeg === 'thought' ||
+      firstSeg === 'assessment' ||
+      firstSeg === 'jobs';
+    canAutoReloadRef.current = !activeCall && !incomingCall && !inSensitiveFlow;
+  }, [activeCall, incomingCall, segments]);
+
+  useEffect(() => {
+    checkAndApplyOtaUpdate(true);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        checkAndApplyOtaUpdate(canAutoReloadRef.current);
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -124,19 +145,6 @@ export default function RootLayout() {
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [fontsLoaded]);
-
-  useEffect(() => {
-    if (__DEV__ || !Updates.isEnabled) return undefined;
-
-    checkAndApplyOtaUpdate(true);
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        checkAndApplyOtaUpdate(false);
-      }
-    });
-
-    return () => sub.remove();
-  }, []);
 
   if (!fontsLoaded) {
     return null;
