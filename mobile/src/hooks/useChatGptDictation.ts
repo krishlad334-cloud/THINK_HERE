@@ -148,6 +148,11 @@ export function useChatGptDictation({
       }
 
       const recordedFile = new File(uri);
+      if (recordedFile.size === 0) {
+        showToast('Dictation Empty', 'No audio was captured. Speak clearly and try again.', 'info');
+        return;
+      }
+
       const base64 = await recordedFile.base64();
       const dataUrl = base64.startsWith('data:') ? base64 : `data:audio/m4a;base64,${base64}`;
 
@@ -166,9 +171,13 @@ export function useChatGptDictation({
       }
       onTranscribedRef.current(transcribedText);
     } catch (err: any) {
+      const rawMsg = String(err?.message || '');
+      const isServerUnconfigured = /GEMINI_API_KEY|GROQ_API_KEY|OPENAI_API_KEY|not configured/i.test(rawMsg);
       showToast(
-        'Speech Transcription Unavailable',
-        err?.message || 'Add the /api/ai/transcribe endpoint on your backend to convert speech to text.',
+        isServerUnconfigured ? 'Voice-to-Text Offline' : 'Speech Transcription Unavailable',
+        isServerUnconfigured
+          ? 'Speech service key is not enabled on the server yet. Type your problem or use your keyboard mic.'
+          : rawMsg || 'Could not convert speech to text right now.',
         'error'
       );
     } finally {
