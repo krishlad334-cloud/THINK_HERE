@@ -903,20 +903,32 @@ function AuthenticatedCallAndSocketManager({
       });
 
       let stream;
+      let resolvedVideoFallback = false;
       try {
         stream = await requestUserMediaForCall(inc.callType);
       } catch (err) {
-        setMediaPermissionError(err.mediaError || classifyMediaError(err, inc.callType));
-        if (socketRef.current?.connected) {
-          socketRef.current.emit('call:reject', {
-            callId: inc.callId,
-            reason: 'media_permission_denied',
-          });
-        } else {
-          apiRejectCall(inc.callId, { reason: 'media_permission_denied' }).catch(() => {});
+        let finalMediaErr = err;
+        if (inc.callType === 'video') {
+          try {
+            stream = await requestUserMediaForCall('audio');
+            resolvedVideoFallback = true;
+          } catch (audioErr) {
+            finalMediaErr = audioErr;
+          }
         }
-        resetAllCallState();
-        return;
+        if (!stream) {
+          setMediaPermissionError(finalMediaErr.mediaError || classifyMediaError(finalMediaErr, inc.callType));
+          if (socketRef.current?.connected) {
+            socketRef.current.emit('call:reject', {
+              callId: inc.callId,
+              reason: 'media_permission_denied',
+            });
+          } else {
+            apiRejectCall(inc.callId, { reason: 'media_permission_denied' }).catch(() => {});
+          }
+          resetAllCallState();
+          return;
+        }
       }
 
       if (!activeCallRef.current || String(activeCallRef.current.callId) !== String(inc.callId)) {
@@ -927,10 +939,10 @@ function AuthenticatedCallAndSocketManager({
       localStreamRef.current = stream;
       setLocalStream(stream);
       isMutedRef.current = false;
-      isVideoOffRef.current = inc.callType !== 'video';
+      isVideoOffRef.current = inc.callType !== 'video' || resolvedVideoFallback;
       facingModeRef.current = 'user';
       setIsMuted(false);
-      setIsVideoOff(inc.callType !== 'video');
+      setIsVideoOff(inc.callType !== 'video' || resolvedVideoFallback);
       setFacingMode('user');
 
       try {
@@ -950,6 +962,9 @@ function AuthenticatedCallAndSocketManager({
         });
         if (!acceptAck || (!acceptAck.error && acceptAck.success !== false)) {
           acceptedConfirmed = true;
+        }
+        if (acceptAck?.timedOut) {
+          apiAcceptCall(inc.callId).catch(() => {});
         }
       }
 
@@ -1947,6 +1962,9 @@ function AuthenticatedCallAndSocketManager({
       }
       const curr = activeCallRef.current;
       if (curr && String(curr.callId) === String(callId)) {
+        if (!curr.connectedAt && payload?.reason && !['hangup', 'cancelled', 'completed'].includes(String(payload.reason))) {
+          showToastRef.current?.('Call Ended', payload?.message || `Call disconnected (${payload.reason}).`, 'info');
+        }
         playCallEndTone();
         resetAllCallState();
       }
