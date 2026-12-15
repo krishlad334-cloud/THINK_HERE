@@ -117,6 +117,13 @@ export async function requestUserMediaForCall(callType = 'audio') {
   try {
     return await navigator.mediaDevices.getUserMedia(constraints);
   } catch (err) {
+    if (callType === 'video' && (err?.name === 'OverconstrainedError' || err?.name === 'NotReadableError')) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      } catch (fallbackErr) {
+        throw Object.assign(fallbackErr, { mediaError: classifyMediaError(fallbackErr, callType) });
+      }
+    }
     throw Object.assign(err, { mediaError: classifyMediaError(err, callType) });
   }
 }

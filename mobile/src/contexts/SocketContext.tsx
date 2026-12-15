@@ -421,6 +421,9 @@ function AuthenticatedSocketManager({
 
   const resetCallState = useCallback(() => {
     try {
+      getInCallManager()?.setForceSpeakerphoneOn?.(false);
+      getInCallManager()?.stopRingtone?.();
+      getInCallManager()?.stopRingback?.();
       getInCallManager()?.stop?.();
     } catch {
       // Ignore audio-route cleanup errors.
@@ -487,9 +490,13 @@ function AuthenticatedSocketManager({
 
   const fetchIceServersCached = useCallback(() => {
     if (!iceServersPromiseRef.current) {
-      iceServersPromiseRef.current = apiGetIceServers()
-        .then((res) => res?.iceServers || FALLBACK_ICE_SERVERS)
+      const timeoutFallback = new Promise<any[]>((resolve) => {
+        setTimeout(() => resolve(FALLBACK_ICE_SERVERS), 2500);
+      });
+      const fetchTask = apiGetIceServers()
+        .then((res) => (Array.isArray(res?.iceServers) && res.iceServers.length > 0 ? res.iceServers : FALLBACK_ICE_SERVERS))
         .catch(() => FALLBACK_ICE_SERVERS);
+      iceServersPromiseRef.current = Promise.race([fetchTask, timeoutFallback]);
     }
     return iceServersPromiseRef.current;
   }, []);
@@ -543,6 +550,18 @@ function AuthenticatedSocketManager({
             pc.iceConnectionState !== 'completed' &&
             pc.connectionState !== 'connected'
           ) {
+            attemptIceRestart(callId);
+          }
+        }, 12000);
+        setTimeout(() => {
+          if (
+            pcRef.current === pc &&
+            activeCallRef.current &&
+            String(activeCallRef.current.callId) === String(callId) &&
+            pc.iceConnectionState !== 'connected' &&
+            pc.iceConnectionState !== 'completed' &&
+            pc.connectionState !== 'connected'
+          ) {
             setConnectionStatus('failed');
             setActiveCallSync((prev) =>
               prev && String(prev.callId) === String(callId)
@@ -550,7 +569,7 @@ function AuthenticatedSocketManager({
                 : prev
             );
           }
-        }, 20000);
+        }, 32000);
 
         if (stream && typeof stream.getTracks === 'function') {
           stream.getTracks().forEach((track: any) => {
@@ -772,7 +791,10 @@ function AuthenticatedSocketManager({
     try {
       if (inCallStartedKeyRef.current !== callKey) {
         inCallStartedKeyRef.current = callKey;
+        manager?.stopRingtone?.();
+        manager?.stopRingback?.();
         manager?.start?.({ media: activeCall.callType === 'video' ? 'video' : 'audio' });
+        manager?.setKeepScreenOn?.(activeCall.callType === 'video');
       }
       manager?.setForceSpeakerphoneOn?.(isSpeakerOn);
     } catch {
@@ -1127,6 +1149,14 @@ function AuthenticatedSocketManager({
       );
 
       try {
+        // Guard against duplicate call:accepted events recreating an active offer
+        if (
+          pcRef.current &&
+          pcRef.current.localDescription &&
+          pcRef.current.signalingState !== 'closed'
+        ) {
+          return;
+        }
         const pc = await createConfiguredPeerConnection(resolvedCallId, localStreamRef.current);
         if (!pc) return;
         const offer = await pc.createOffer({
@@ -1143,6 +1173,9 @@ function AuthenticatedSocketManager({
         }
       } catch (err: any) {
         showToast('Call Failed', err?.message || 'Could not establish the call connection.', 'error');
+        if (socket.connected) {
+          socket.emit('call:end', { callId: resolvedCallId, durationSeconds: 0, reason: 'connection_failed' });
+        }
         resetCallState();
       }
     });
@@ -1151,8 +1184,20 @@ function AuthenticatedSocketManager({
       if (isDisposed) return;
       const normalized = normalizeCallPayload(payload, activeUserRef.current?.id);
       if (!normalized?.callId || activeCallRef.current) return;
+      if (
+        incomingCallRef.current &&
+        String(incomingCallRef.current.callId) === String(normalized.callId)
+      ) {
+        return;
+      }
+      fetchIceServersCached();
       setIncomingCallSync(normalized);
       socket.emit('call:ring-ack', { callId: normalized.callId });
+      try {
+        getInCallManager()?.startRingtone?.('_DEFAULT_');
+      } catch {
+        // Optional ringtone module
+      }
     });
 
     socket.on('call:offer', async (payload: any) => {
@@ -1279,6 +1324,7 @@ function AuthenticatedSocketManager({
       setLocalStream(updatedStream);
       isVideoOffRef.current = false;
       setIsVideoOff(false);
+      setIsSpeakerOn(true);
       setActiveCallSync((prev) =>
         prev && String(prev.callId) === String(callId) ? { ...prev, callType: 'video' } : prev
       );
@@ -1398,7 +1444,9 @@ function AuthenticatedSocketManager({
   }, [
     user.id,
     createConfiguredPeerConnection,
+    fetchIceServersCached,
     flushPendingIceCandidates,
+    getInCallManager,
     logout,
     processIncomingOffer,
     resetCallState,
@@ -1509,6 +1557,7 @@ function AuthenticatedSocketManager({
       facingModeRef.current = 'user';
       setIsMuted(false);
       setIsVideoOff(callType !== 'video');
+      setIsSpeakerOn(callType === 'video');
       setFacingMode('user');
       setIsMinimized(false);
       setConnectionStatus('calling');
@@ -1691,7 +1740,13 @@ function AuthenticatedSocketManager({
       facingModeRef.current = 'user';
       setIsMuted(false);
       setIsVideoOff(inc.callType !== 'video');
+      setIsSpeakerOn(inc.callType === 'video');
       setFacingMode('user');
+      try {
+        getInCallManager()?.stopRingtone?.();
+      } catch {
+        // Ignore
+      }
 
       try {
         await createConfiguredPeerConnection(inc.callId, stream);
@@ -1741,6 +1796,7 @@ function AuthenticatedSocketManager({
     }
   }, [
     createConfiguredPeerConnection,
+    getInCallManager,
     processIncomingOffer,
     resetCallState,
     setActiveCallSync,
@@ -1751,6 +1807,11 @@ function AuthenticatedSocketManager({
   const rejectIncomingCall = useCallback(
     async (reason = 'declined') => {
       const inc = incomingCallRef.current;
+      try {
+        getInCallManager()?.stopRingtone?.();
+      } catch {
+        // Ignore
+      }
       setIncomingCallSync(null);
       if (!inc?.callId) return;
       if (socketRef.current?.connected) {
@@ -1759,7 +1820,7 @@ function AuthenticatedSocketManager({
         await apiRejectCall(inc.callId, { reason }).catch(() => {});
       }
     },
-    [setIncomingCallSync]
+    [getInCallManager, setIncomingCallSync]
   );
 
   const endCall = useCallback(
@@ -1967,6 +2028,7 @@ function AuthenticatedSocketManager({
         setLocalStream(updatedStream);
         isVideoOffRef.current = false;
         setIsVideoOff(false);
+        setIsSpeakerOn(true);
         setActiveCallSync((prev) =>
           prev && String(prev.callId) === String(curr.callId) ? { ...prev, callType: 'video' } : prev
         );

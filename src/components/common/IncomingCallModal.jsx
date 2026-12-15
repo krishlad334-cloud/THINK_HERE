@@ -19,21 +19,19 @@ export default function IncomingCallModal() {
       aria-modal="true"
       aria-label={`Incoming ${isVideo ? 'video' : 'audio'} call from ${incomingCall.participantName}`}
     >
-      <div className="relative w-full max-w-sm bg-gradient-to-b from-[#102a43] via-slate-900 to-[#07111f] text-white rounded-[2rem] border border-cyan-400/25 shadow-2xl shadow-cyan-950/40 overflow-hidden p-6 sm:p-7 text-center">
-        <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cyan-400/10 border border-cyan-300/25 text-[11px] font-bold uppercase tracking-wider text-cyan-200 mb-6">
-          {isVideo ? <Video className="w-3.5 h-3.5" /> : <PhoneCall className="w-3.5 h-3.5" />}
-          <span>{isVideo ? 'Incoming Video Call' : 'Incoming Audio Call'}</span>
+      <div className="relative w-full max-w-sm bg-[#0b141a] text-white rounded-[2rem] border border-white/10 shadow-2xl overflow-hidden p-7 text-center">
+        <div className="inline-flex items-center gap-1.5 text-xs text-slate-400 mb-6">
+          {isVideo ? <Video className="w-3.5 h-3.5 text-emerald-400" /> : <PhoneCall className="w-3.5 h-3.5 text-emerald-400" />}
+          <span>{isVideo ? 'OverThink Video Call' : 'OverThink Voice Call'}</span>
         </div>
 
         <div className="relative mx-auto w-28 h-28 flex items-center justify-center mb-5">
-          <span className="absolute inset-0 rounded-full bg-cyan-400/20 animate-ping" />
-          <span className="absolute -inset-2 rounded-full border border-cyan-300/35 animate-pulse" />
           <UserAvatar
             src={incomingCall.participantAvatar}
             name={incomingCall.participantName}
             role={incomingCall.participantRole}
             size="2xl"
-            className="ring-4 ring-cyan-400/40 shadow-2xl relative z-10"
+            className="ring-2 ring-white/15 shadow-2xl relative z-10"
           />
         </div>
 
@@ -44,35 +42,33 @@ export default function IncomingCallModal() {
           {isConsultant && <VerifiedBadge size="md" />}
         </div>
 
-        <p className="text-xs text-slate-400 mb-8">
-          {isConsultant ? 'Verified OverThink Consultant' : 'OverThink Client'} • Encrypted WebRTC
-        </p>
+        <p className="text-xs text-slate-400 mb-8">End-to-end encrypted</p>
 
-        <div className="flex items-center justify-center gap-10">
+        <div className="flex items-center justify-center gap-12">
           <div className="flex flex-col items-center gap-2">
             <button
               type="button"
               onClick={() => rejectIncomingCall('declined')}
-              className="w-[4.5rem] h-[4.5rem] rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-rose-600/35 transition-all cursor-pointer"
+              className="w-16 h-16 rounded-full bg-red-500 hover:bg-red-400 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-red-500/30 transition-all cursor-pointer"
               aria-label="Decline call"
               title="Decline"
             >
-              <PhoneOff className="w-7 h-7" />
+              <PhoneOff className="w-6 h-6" />
             </button>
-            <span className="text-xs font-semibold text-slate-300">Decline</span>
+            <span className="text-xs font-medium text-slate-300">Decline</span>
           </div>
 
           <div className="flex flex-col items-center gap-2">
             <button
               type="button"
               onClick={acceptIncomingCall}
-              className="w-[4.5rem] h-[4.5rem] rounded-full bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-cyan-500/35 transition-all cursor-pointer"
+              className="w-16 h-16 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30 transition-all cursor-pointer"
               aria-label="Accept call"
               title="Accept"
             >
-              {isVideo ? <Video className="w-7 h-7" /> : <PhoneCall className="w-7 h-7" />}
+              {isVideo ? <Video className="w-6 h-6" /> : <PhoneCall className="w-6 h-6" />}
             </button>
-            <span className="text-xs font-semibold text-emerald-300">Accept</span>
+            <span className="text-xs font-medium text-emerald-300">Accept</span>
           </div>
         </div>
       </div>
