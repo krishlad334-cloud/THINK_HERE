@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AppState } from 'react-native';
+import { AppState, NativeModules } from 'react-native';
 import { io, Socket } from 'socket.io-client';
 import { getSocketConfig } from '@/services/apiClient';
 import {
@@ -286,9 +286,14 @@ function AuthenticatedSocketManager({
   const inCallManagerRef = useRef<any | null>(null);
   const getInCallManager = useCallback(() => {
     if (inCallManagerRef.current !== null) return inCallManagerRef.current;
+    if (!NativeModules?.InCallManager) {
+      inCallManagerRef.current = null;
+      return null;
+    }
     try {
       // Optional until the native development build is regenerated.
-      inCallManagerRef.current = require('react-native-incall-manager');
+      const mod = require('react-native-incall-manager');
+      inCallManagerRef.current = mod?.default || mod || null;
     } catch {
       inCallManagerRef.current = null;
     }
@@ -318,6 +323,7 @@ function AuthenticatedSocketManager({
   const typingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const autoCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const connectionTimeoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hardConnectionTimeoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initiateFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inCallStartedKeyRef = useRef<string | null>(null);
 
@@ -361,6 +367,10 @@ function AuthenticatedSocketManager({
     if (connectionTimeoutTimerRef.current) {
       clearTimeout(connectionTimeoutTimerRef.current);
       connectionTimeoutTimerRef.current = null;
+    }
+    if (hardConnectionTimeoutTimerRef.current) {
+      clearTimeout(hardConnectionTimeoutTimerRef.current);
+      hardConnectionTimeoutTimerRef.current = null;
     }
     if (disconnectRestartTimerRef.current) {
       clearTimeout(disconnectRestartTimerRef.current);
@@ -543,6 +553,10 @@ function AuthenticatedSocketManager({
           clearTimeout(connectionTimeoutTimerRef.current);
           connectionTimeoutTimerRef.current = null;
         }
+        if (hardConnectionTimeoutTimerRef.current) {
+          clearTimeout(hardConnectionTimeoutTimerRef.current);
+          hardConnectionTimeoutTimerRef.current = null;
+        }
         connectionTimeoutTimerRef.current = setTimeout(() => {
           if (
             pcRef.current === pc &&
@@ -553,7 +567,7 @@ function AuthenticatedSocketManager({
             attemptIceRestart(callId);
           }
         }, 12000);
-        setTimeout(() => {
+        hardConnectionTimeoutTimerRef.current = setTimeout(() => {
           if (
             pcRef.current === pc &&
             activeCallRef.current &&
@@ -636,6 +650,10 @@ function AuthenticatedSocketManager({
               clearTimeout(connectionTimeoutTimerRef.current);
               connectionTimeoutTimerRef.current = null;
             }
+            if (hardConnectionTimeoutTimerRef.current) {
+              clearTimeout(hardConnectionTimeoutTimerRef.current);
+              hardConnectionTimeoutTimerRef.current = null;
+            }
             if (disconnectRestartTimerRef.current) {
               clearTimeout(disconnectRestartTimerRef.current);
               disconnectRestartTimerRef.current = null;
@@ -683,6 +701,10 @@ function AuthenticatedSocketManager({
             if (connectionTimeoutTimerRef.current) {
               clearTimeout(connectionTimeoutTimerRef.current);
               connectionTimeoutTimerRef.current = null;
+            }
+            if (hardConnectionTimeoutTimerRef.current) {
+              clearTimeout(hardConnectionTimeoutTimerRef.current);
+              hardConnectionTimeoutTimerRef.current = null;
             }
             setConnectionStatus('connected');
             setActiveCallSync((prev) => {
@@ -1408,9 +1430,13 @@ function AuthenticatedSocketManager({
       const matchesIncoming =
         incomingCallRef.current &&
         String(incomingCallRef.current.callId) === String(callId);
+      const currActive = activeCallRef.current;
       const matchesActive =
-        activeCallRef.current &&
-        String(activeCallRef.current.callId) === String(callId);
+        currActive &&
+        String(currActive.callId) === String(callId);
+      if (matchesActive && !currActive.connectedAt && payload?.reason && !['hangup', 'cancelled', 'completed'].includes(String(payload.reason))) {
+        showToast('Call Ended', payload?.message || `Call disconnected (${payload.reason}).`, 'info');
+      }
       if (matchesIncoming || matchesActive) resetCallState();
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.CALLS });
     });
@@ -1709,24 +1735,35 @@ function AuthenticatedSocketManager({
       setConnectionStatus('connecting');
 
       let stream: any;
+      let resolvedVideoFallback = false;
       try {
         stream = await requestNativeCallMedia(webrtc, inc.callType, 'user');
       } catch (err: any) {
-        showToast(
-          inc.callType === 'video' ? 'Camera / Mic Permission Needed' : 'Microphone Permission Needed',
-          classifyNativeMediaError(err, inc.callType),
-          'error'
-        );
-        if (socketRef.current?.connected) {
-          socketRef.current.emit('call:reject', {
-            callId: inc.callId,
-            reason: 'media_permission_denied',
-          });
-        } else {
-          await apiRejectCall(inc.callId, { reason: 'media_permission_denied' }).catch(() => {});
+        if (inc.callType === 'video') {
+          try {
+            stream = await requestNativeCallMedia(webrtc, 'audio', 'user');
+            resolvedVideoFallback = true;
+          } catch (audioErr: any) {
+            err = audioErr;
+          }
         }
-        resetCallState();
-        return;
+        if (!stream) {
+          showToast(
+            inc.callType === 'video' ? 'Camera / Mic Permission Needed' : 'Microphone Permission Needed',
+            classifyNativeMediaError(err, inc.callType),
+            'error'
+          );
+          if (socketRef.current?.connected) {
+            socketRef.current.emit('call:reject', {
+              callId: inc.callId,
+              reason: 'media_permission_denied',
+            });
+          } else {
+            await apiRejectCall(inc.callId, { reason: 'media_permission_denied' }).catch(() => {});
+          }
+          resetCallState();
+          return;
+        }
       }
 
       if (!activeCallRef.current || String(activeCallRef.current.callId) !== String(inc.callId)) {
@@ -1736,10 +1773,10 @@ function AuthenticatedSocketManager({
       localStreamRef.current = stream;
       setLocalStream(stream);
       isMutedRef.current = false;
-      isVideoOffRef.current = inc.callType !== 'video';
+      isVideoOffRef.current = inc.callType !== 'video' || resolvedVideoFallback;
       facingModeRef.current = 'user';
       setIsMuted(false);
-      setIsVideoOff(inc.callType !== 'video');
+      setIsVideoOff(inc.callType !== 'video' || resolvedVideoFallback);
       setIsSpeakerOn(inc.callType === 'video');
       setFacingMode('user');
       try {
@@ -1765,6 +1802,9 @@ function AuthenticatedSocketManager({
         });
         if (!acceptAck || (!acceptAck.error && acceptAck.success !== false)) {
           acceptedConfirmed = true;
+        }
+        if (acceptAck?.timedOut) {
+          apiAcceptCall(inc.callId).catch(() => {});
         }
       }
 

@@ -203,59 +203,7 @@ export function GlobalOverlays() {
         </View>
       </Modal>
 
-      <Modal visible={Boolean(incomingCall)} transparent animationType="slide">
-        <View style={[styles.callBackdrop, { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 36 }]}>
-          <View style={styles.incomingShell}>
-            <View style={styles.incomingHeaderMeta}>
-              <View style={styles.e2eeQuietRow}>
-                <Lock size={12} color="#94a3b8" />
-                <Text style={styles.e2eeQuietText}>End-to-end encrypted</Text>
-              </View>
-              <Text style={styles.callName}>{incomingCall?.participantName}</Text>
-              <Text style={styles.callSub}>
-                {incomingCall?.callType === 'video' ? 'OverThink Video Call' : 'OverThink Voice Call'}
-              </Text>
-            </View>
-
-            <View style={styles.incomingAvatarRing}>
-              <UserAvatar
-                src={incomingCall?.participantAvatar}
-                name={incomingCall?.participantName}
-                role={incomingCall?.participantRole}
-                size="2xl"
-              />
-            </View>
-
-            <View style={styles.callActionsRow}>
-              <View style={styles.callActionCol}>
-                <Pressable
-                  onPress={() => rejectIncomingCall('declined')}
-                  style={[styles.roundCallBtn, { backgroundColor: '#ef4444' }]}
-                >
-                  <PhoneOff size={26} color="#ffffff" />
-                </Pressable>
-                <Text style={styles.roundCallLabel}>Decline</Text>
-              </View>
-
-              <View style={styles.callActionCol}>
-                <Pressable
-                  onPress={() => acceptIncomingCall()}
-                  style={[styles.roundCallBtn, { backgroundColor: '#22c55e' }]}
-                >
-                  {incomingCall?.callType === 'video' ? (
-                    <Video size={26} color="#ffffff" />
-                  ) : (
-                    <Phone size={26} color="#ffffff" />
-                  )}
-                </Pressable>
-                <Text style={styles.roundCallLabel}>Accept</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {activeCall && isMinimized ? (
+      {activeCall && isMinimized && !incomingCall ? (
         <View
           style={[
             styles.miniCallBar,
@@ -314,19 +262,74 @@ export function GlobalOverlays() {
       ) : null}
 
       <Modal
-        visible={Boolean(activeCall) && !isMinimized}
+        visible={Boolean(incomingCall || (activeCall && !isMinimized))}
         animationType="fade"
         statusBarTranslucent
         onRequestClose={() => {
-          if (!isTerminal) setIsMinimized(true);
+          if (incomingCall) {
+            rejectIncomingCall('declined');
+          } else if (activeCall && !isTerminal) {
+            setIsMinimized(true);
+          }
         }}
       >
-        <View
-          style={[
-            styles.fullscreenCallContainer,
-            { paddingTop: insets.top + 6, paddingBottom: Math.max(insets.bottom, 14) },
-          ]}
-        >
+        {incomingCall ? (
+          <View style={[styles.callBackdrop, { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 36 }]}>
+            <View style={styles.incomingShell}>
+              <View style={styles.incomingHeaderMeta}>
+                <View style={styles.e2eeQuietRow}>
+                  <Lock size={12} color="#94a3b8" />
+                  <Text style={styles.e2eeQuietText}>End-to-end encrypted</Text>
+                </View>
+                <Text style={styles.callName}>{incomingCall?.participantName}</Text>
+                <Text style={styles.callSub}>
+                  {incomingCall?.callType === 'video' ? 'OverThink Video Call' : 'OverThink Voice Call'}
+                </Text>
+              </View>
+
+              <View style={styles.incomingAvatarRing}>
+                <UserAvatar
+                  src={incomingCall?.participantAvatar}
+                  name={incomingCall?.participantName}
+                  role={incomingCall?.participantRole}
+                  size="2xl"
+                />
+              </View>
+
+              <View style={styles.callActionsRow}>
+                <View style={styles.callActionCol}>
+                  <Pressable
+                    onPress={() => rejectIncomingCall('declined')}
+                    style={[styles.roundCallBtn, { backgroundColor: '#ef4444' }]}
+                  >
+                    <PhoneOff size={26} color="#ffffff" />
+                  </Pressable>
+                  <Text style={styles.roundCallLabel}>Decline</Text>
+                </View>
+
+                <View style={styles.callActionCol}>
+                  <Pressable
+                    onPress={() => acceptIncomingCall()}
+                    style={[styles.roundCallBtn, { backgroundColor: '#22c55e' }]}
+                  >
+                    {incomingCall?.callType === 'video' ? (
+                      <Video size={26} color="#ffffff" />
+                    ) : (
+                      <Phone size={26} color="#ffffff" />
+                    )}
+                  </Pressable>
+                  <Text style={styles.roundCallLabel}>Accept</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+        ) : activeCall ? (
+          <View
+            style={[
+              styles.fullscreenCallContainer,
+              { paddingTop: insets.top + 6, paddingBottom: Math.max(insets.bottom, 14) },
+            ]}
+          >
           {showRemoteVideo && RTCView ? (
             <RTCView
               key={`remote-stage-${remoteStreamUrl}`}
@@ -614,6 +617,7 @@ export function GlobalOverlays() {
             </View>
           </View>
         </View>
+        ) : null}
       </Modal>
     </>
   );
