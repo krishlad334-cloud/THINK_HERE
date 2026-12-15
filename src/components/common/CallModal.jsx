@@ -373,9 +373,9 @@ function ActiveCallWindow({
     >
       {!isVideoCall && <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />}
 
-      <div className="relative w-full h-full sm:max-w-4xl sm:h-[640px] sm:max-h-[92dvh] bg-slate-900 sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col border-0 sm:border border-slate-800">
+      <div className="relative w-full h-full sm:max-w-4xl sm:h-[640px] sm:max-h-[92dvh] bg-[#0b141a] sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col border-0 sm:border border-white/10">
         {/* Top Call Header */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3 bg-slate-900/95 border-b border-slate-800 z-20 gap-2">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3 bg-[#111b21]/95 border-b border-white/10 z-20 gap-2">
           <div className="flex items-center gap-3 min-w-0">
             <span className="flex h-2.5 w-2.5 relative flex-shrink-0">
               {!isTerminalNotice && (
@@ -459,7 +459,7 @@ function ActiveCallWindow({
         {/* Main Call Stage */}
         <div
           ref={stageRef}
-          className="flex-1 relative bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center overflow-hidden"
+          className="flex-1 relative bg-[#0b141a] flex items-center justify-center overflow-hidden"
         >
           {/* Remote Video Stream when active */}
           {isVideoCall && (
@@ -488,25 +488,15 @@ function ActiveCallWindow({
             </>
           )}
 
-          {!showRemoteVideo && (
-            <div
-              className={`relative z-10 flex flex-col items-center justify-center text-center px-6 ${
-                showLocalFullscreen ? '-translate-y-12' : ''
-              }`}
-            >
+          {!showRemoteVideo && !showLocalFullscreen && (
+            <div className="relative z-10 flex flex-col items-center justify-center text-center px-6">
               <div className="relative mb-5">
-                {!isTerminalNotice && (
-                  <>
-                    <div className="absolute -inset-4 rounded-full border border-[#0891b2]/25 animate-ping pointer-events-none" />
-                    <div className="absolute -inset-2 rounded-full border border-[#0891b2]/45 animate-pulse pointer-events-none" />
-                  </>
-                )}
                 <UserAvatar
                   src={activeCall.participantAvatar}
                   name={activeCall.participantName}
                   role={activeCall.participantRole}
                   size="3xl"
-                  className="ring-4 ring-slate-800 shadow-2xl relative z-10"
+                  className="ring-2 ring-white/15 shadow-2xl relative z-10"
                 />
               </div>
 
@@ -516,7 +506,7 @@ function ActiveCallWindow({
 
               <p className="text-slate-300 text-sm mt-1.5 flex items-center gap-1.5">
                 {isVideoCall ? (
-                  <Video className="w-4 h-4 text-cyan-400" />
+                  <Video className="w-4 h-4 text-emerald-400" />
                 ) : (
                   <PhoneCall className="w-4 h-4 text-emerald-400" />
                 )}
@@ -690,7 +680,7 @@ function ActiveCallWindow({
         </div>
 
         {/* Bottom Controls */}
-        <div className="px-4 sm:px-6 py-4 bg-slate-950/95 border-t border-slate-800 flex items-center justify-between z-20">
+        <div className="px-4 sm:px-6 py-4 bg-[#111b21]/95 border-t border-white/10 flex items-center justify-between z-20">
           <div className="text-xs text-slate-400 hidden sm:block">
             {isVideoCall ? 'HD Video Call' : 'Voice Call'}
           </div>

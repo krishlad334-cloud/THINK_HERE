@@ -113,10 +113,17 @@ export async function requestNativeCallMedia(
   };
 
   if (callType !== 'video') {
-    return webrtc.mediaDevices.getUserMedia({
-      audio: audioConstraints,
-      video: false,
-    });
+    try {
+      return await webrtc.mediaDevices.getUserMedia({
+        audio: audioConstraints,
+        video: false,
+      });
+    } catch {
+      return webrtc.mediaDevices.getUserMedia({
+        audio: true,
+        video: false,
+      });
+    }
   }
 
   try {

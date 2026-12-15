@@ -26,7 +26,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
-import { BRAND_COLORS, RADII } from '@/theme/tokens';
+import { RADII } from '@/theme/tokens';
 import { formatCallTimer } from '@/utils/formatters';
 import { getWebRtcModule } from '@/utils/webrtcCall';
 import { AppButton } from './AppButton';
@@ -204,16 +204,18 @@ export function GlobalOverlays() {
       </Modal>
 
       <Modal visible={Boolean(incomingCall)} transparent animationType="slide">
-        <View style={[styles.callBackdrop, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 24 }]}>
-          <View style={styles.incomingCard}>
-            <View style={styles.e2eeHeaderPill}>
-              <ShieldCheck size={14} color="#34d399" />
-              <Text style={styles.e2eeHeaderPillText}>End-to-End Encrypted WebRTC</Text>
+        <View style={[styles.callBackdrop, { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 36 }]}>
+          <View style={styles.incomingShell}>
+            <View style={styles.incomingHeaderMeta}>
+              <View style={styles.e2eeQuietRow}>
+                <Lock size={12} color="#94a3b8" />
+                <Text style={styles.e2eeQuietText}>End-to-end encrypted</Text>
+              </View>
+              <Text style={styles.callName}>{incomingCall?.participantName}</Text>
+              <Text style={styles.callSub}>
+                {incomingCall?.callType === 'video' ? 'OverThink Video Call' : 'OverThink Voice Call'}
+              </Text>
             </View>
-
-            <Text style={styles.callBadge}>
-              Incoming {incomingCall?.callType === 'audio' ? 'Audio' : 'Video'} Consultation
-            </Text>
 
             <View style={styles.incomingAvatarRing}>
               <UserAvatar
@@ -224,33 +226,30 @@ export function GlobalOverlays() {
               />
             </View>
 
-            <Text style={styles.callName}>{incomingCall?.participantName}</Text>
-            <Text style={styles.callSub}>
-              {incomingCall?.participantRole === 'consultant'
-                ? 'Verified OverThink Consultant'
-                : 'OverThink Consultation Room'}
-            </Text>
-
             <View style={styles.callActionsRow}>
-              <Pressable
-                onPress={() => rejectIncomingCall('declined')}
-                style={[styles.roundCallBtn, { backgroundColor: '#e11d48' }]}
-              >
-                <PhoneOff size={24} color="#ffffff" />
+              <View style={styles.callActionCol}>
+                <Pressable
+                  onPress={() => rejectIncomingCall('declined')}
+                  style={[styles.roundCallBtn, { backgroundColor: '#ef4444' }]}
+                >
+                  <PhoneOff size={26} color="#ffffff" />
+                </Pressable>
                 <Text style={styles.roundCallLabel}>Decline</Text>
-              </Pressable>
+              </View>
 
-              <Pressable
-                onPress={() => acceptIncomingCall()}
-                style={[styles.roundCallBtn, { backgroundColor: '#06b6d4' }]}
-              >
-                {incomingCall?.callType === 'video' ? (
-                  <Video size={24} color="#ffffff" />
-                ) : (
-                  <Phone size={24} color="#ffffff" />
-                )}
+              <View style={styles.callActionCol}>
+                <Pressable
+                  onPress={() => acceptIncomingCall()}
+                  style={[styles.roundCallBtn, { backgroundColor: '#22c55e' }]}
+                >
+                  {incomingCall?.callType === 'video' ? (
+                    <Video size={26} color="#ffffff" />
+                  ) : (
+                    <Phone size={26} color="#ffffff" />
+                  )}
+                </Pressable>
                 <Text style={styles.roundCallLabel}>Accept</Text>
-              </Pressable>
+              </View>
             </View>
           </View>
         </View>
@@ -325,101 +324,90 @@ export function GlobalOverlays() {
         <View
           style={[
             styles.fullscreenCallContainer,
-            { paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 16) },
+            { paddingTop: insets.top + 6, paddingBottom: Math.max(insets.bottom, 14) },
           ]}
         >
-          <View style={styles.callTopBar}>
-            <View style={styles.callTopParticipant}>
-              <View
-                style={[
-                  styles.liveIndicatorDot,
-                  {
-                    backgroundColor: isTerminal
-                      ? '#f43f5e'
-                      : isReconnecting
-                        ? '#f59e0b'
-                        : isConnected
-                          ? '#10b981'
-                          : '#0891b2',
-                  },
-                ]}
-              />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.topBarName} numberOfLines={1}>
-                  {activeCall?.participantName || 'Participant'}
-                </Text>
-                <Text
-                  style={[
-                    styles.topBarTimer,
-                    { color: isReconnecting ? '#fcd34d' : isConnected ? '#34d399' : '#94a3b8' },
-                  ]}
-                >
-                  {statusLabel}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.callTopActions}>
-              <Pressable
-                onPress={() => setShowE2eeCard((prev) => !prev)}
-                style={[
-                  styles.e2eeHeaderBtn,
-                  e2eeState.active ? styles.e2eeHeaderBtnActive : null,
-                ]}
-              >
-                <ShieldCheck size={14} color={e2eeState.active ? '#34d399' : '#22d3ee'} />
-                <Text
-                  style={[
-                    styles.e2eeHeaderBtnText,
-                    { color: e2eeState.active ? '#a7f3d0' : '#cbd5e1' },
-                  ]}
-                >
-                  {e2eeState.safetyCode ? e2eeState.safetyCode : 'E2EE'}
-                </Text>
-              </Pressable>
-
-              {!isTerminal ? (
-                <Pressable
-                  onPress={() => setIsMinimized(true)}
-                  style={styles.minimizeBtn}
-                  hitSlop={8}
-                >
-                  <Minimize2 size={18} color="#e2e8f0" />
-                </Pressable>
-              ) : null}
-            </View>
-          </View>
-
-          <View style={styles.callStage}>
-            {showRemoteVideo && RTCView ? (
+          {showRemoteVideo && RTCView ? (
+            <RTCView
+              key={`remote-stage-${remoteStreamUrl}`}
+              streamURL={remoteStreamUrl}
+              objectFit="cover"
+              zOrder={0}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : showLocalFullscreen && RTCView ? (
+            <>
               <RTCView
-                key={`remote-stage-${remoteStreamUrl}-${remoteMediaTick}`}
-                streamURL={remoteStreamUrl}
+                key={`local-stage-${localStreamUrl}`}
+                streamURL={localStreamUrl}
                 objectFit="cover"
+                mirror={facingMode === 'user'}
                 zOrder={0}
                 style={StyleSheet.absoluteFill}
               />
-            ) : showLocalFullscreen && RTCView ? (
-              <>
-                <RTCView
-                  key={`local-stage-${localStreamUrl}`}
-                  streamURL={localStreamUrl}
-                  objectFit="cover"
-                  mirror={facingMode === 'user'}
-                  zOrder={0}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View style={[StyleSheet.absoluteFill, styles.localFullscreenScrim]} pointerEvents="none" />
-              </>
-            ) : null}
+              <View style={[StyleSheet.absoluteFill, styles.localFullscreenScrim]} pointerEvents="none" />
+            </>
+          ) : null}
 
-            {!showRemoteVideo ? (
-              <View
-                style={[
-                  styles.stageAvatarWrap,
-                  showLocalFullscreen ? styles.stageAvatarFloating : null,
-                ]}
+          <View style={styles.callTopBar}>
+            {!isTerminal ? (
+              <Pressable
+                onPress={() => setIsMinimized(true)}
+                style={styles.minimizeBtn}
+                hitSlop={8}
               >
+                <Minimize2 size={18} color="#f1f5f9" />
+              </Pressable>
+            ) : (
+              <View style={{ width: 36 }} />
+            )}
+
+            <View style={styles.callTopCenter}>
+              {isVideoCall || showRemoteVideo ? (
+                <>
+                  <Text style={styles.topBarName} numberOfLines={1}>
+                    {activeCall?.participantName || 'Participant'}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.topBarTimer,
+                      { color: isReconnecting ? '#fcd34d' : isConnected ? '#4ade80' : '#cbd5e1' },
+                    ]}
+                  >
+                    {statusLabel}
+                  </Text>
+                </>
+              ) : (
+                <View style={styles.e2eeQuietRow}>
+                  <Lock size={11} color="#94a3b8" />
+                  <Text style={styles.e2eeQuietText}>End-to-end encrypted</Text>
+                </View>
+              )}
+            </View>
+
+            <Pressable
+              onPress={() => setShowE2eeCard((prev) => !prev)}
+              style={[
+                styles.e2eeHeaderBtn,
+                e2eeState.active ? styles.e2eeHeaderBtnActive : null,
+              ]}
+            >
+              <ShieldCheck size={14} color={e2eeState.active ? '#4ade80' : '#94a3b8'} />
+              {e2eeState.safetyCode ? (
+                <Text style={styles.e2eeHeaderBtnText}>{e2eeState.safetyCode}</Text>
+              ) : null}
+            </Pressable>
+          </View>
+
+          <View style={styles.callStage}>
+            {!showRemoteVideo && !showLocalFullscreen ? (
+              <View style={styles.stageAvatarWrap}>
+                <Text style={styles.callName}>{activeCall?.participantName}</Text>
+                <Text style={[styles.callTimer, { color: isReconnecting ? '#fcd34d' : '#cbd5e1' }]}>
+                  {isConnected && isVideoCall && peerMediaState.videoEnabled === false
+                    ? `Camera off · ${statusLabel}`
+                    : statusLabel}
+                </Text>
                 <View style={styles.stageAvatarRing}>
                   <UserAvatar
                     src={activeCall?.participantAvatar}
@@ -428,11 +416,6 @@ export function GlobalOverlays() {
                     size="2xl"
                   />
                 </View>
-                <Text style={styles.callName}>{activeCall?.participantName}</Text>
-                <Text style={styles.callTimer}>{statusLabel}</Text>
-                {isConnected && isVideoCall && peerMediaState.videoEnabled === false ? (
-                  <Text style={styles.stageSubStatus}>Camera turned off by participant</Text>
-                ) : null}
               </View>
             ) : null}
 
@@ -448,12 +431,12 @@ export function GlobalOverlays() {
                   </Pressable>
                 </View>
                 <Text style={styles.e2eeVerifyBody}>
-                  Voice & video packets are encrypted peer-to-peer using WebRTC {e2eeState.protocol}.
+                  Voice &amp; video streams are encrypted peer-to-peer using WebRTC {e2eeState.protocol}.
                 </Text>
                 {e2eeState.safetyCode ? (
                   <View style={styles.safetyCodeBox}>
                     <View>
-                      <Text style={styles.safetyCodeLabel}>SAFETY VERIFICATION CODE</Text>
+                      <Text style={styles.safetyCodeLabel}>SAFETY CODE</Text>
                       <Text style={styles.safetyCodeValue}>{e2eeState.safetyCode}</Text>
                     </View>
                     {e2eeState.fingerprintTag ? (
@@ -465,7 +448,7 @@ export function GlobalOverlays() {
                   </View>
                 ) : (
                   <Text style={styles.e2eePendingText}>
-                    Exchanging DTLS certificates once peer media connects...
+                    Verifying DTLS keys once media connects...
                   </Text>
                 )}
               </View>
@@ -475,7 +458,7 @@ export function GlobalOverlays() {
               <View style={styles.peerMutedBanner}>
                 <MicOff size={13} color="#fda4af" />
                 <Text style={styles.peerMutedText}>
-                  {activeCall?.participantName} muted microphone
+                  {activeCall?.participantName} is muted
                 </Text>
               </View>
             ) : null}
@@ -529,32 +512,22 @@ export function GlobalOverlays() {
                     <Text style={styles.selfPreviewOffText}>Cam off</Text>
                   </View>
                 )}
-                <View style={styles.selfPreviewYouBadge}>
-                  <Text style={styles.selfPreviewYouText}>You</Text>
-                </View>
               </View>
             ) : null}
           </View>
 
           <View style={styles.callControlsWrapper}>
             <View style={styles.whatsappControlsDock}>
-              <Pressable
-                onPress={toggleSpeaker}
-                disabled={isTerminal}
-                style={[
-                  styles.controlBtn,
-                  { backgroundColor: isSpeakerOn ? '#ffffff' : 'rgba(255,255,255,0.12)' },
-                ]}
-              >
-                {isSpeakerOn ? (
-                  <Volume2 size={21} color="#0f172a" />
-                ) : (
-                  <VolumeX size={21} color="#ffffff" />
-                )}
-              </Pressable>
-
               {isVideoCall ? (
                 <>
+                  <Pressable
+                    onPress={switchCamera}
+                    disabled={isTerminal}
+                    style={[styles.controlBtn, { backgroundColor: 'rgba(255,255,255,0.12)' }]}
+                  >
+                    <SwitchCamera size={21} color="#ffffff" />
+                  </Pressable>
+
                   <Pressable
                     onPress={toggleCamera}
                     disabled={isTerminal}
@@ -564,37 +537,61 @@ export function GlobalOverlays() {
                     ]}
                   >
                     {isVideoOff ? (
-                      <VideoOff size={21} color="#0f172a" />
+                      <VideoOff size={21} color="#0b141a" />
                     ) : (
                       <Video size={21} color="#ffffff" />
                     )}
                   </Pressable>
 
                   <Pressable
-                    onPress={switchCamera}
+                    onPress={toggleSpeaker}
                     disabled={isTerminal}
-                    style={[styles.controlBtn, { backgroundColor: 'rgba(255,255,255,0.12)' }]}
+                    style={[
+                      styles.controlBtn,
+                      { backgroundColor: isSpeakerOn ? '#ffffff' : 'rgba(255,255,255,0.12)' },
+                    ]}
                   >
-                    <SwitchCamera size={21} color="#ffffff" />
+                    {isSpeakerOn ? (
+                      <Volume2 size={21} color="#0b141a" />
+                    ) : (
+                      <VolumeX size={21} color="#ffffff" />
+                    )}
                   </Pressable>
                 </>
               ) : (
-                <Pressable
-                  onPress={requestUpgradeToVideo}
-                  disabled={isTerminal || upgradeState === 'outgoing_pending'}
-                  style={[
-                    styles.controlBtn,
-                    {
-                      backgroundColor:
-                        upgradeState === 'outgoing_pending'
-                          ? BRAND_COLORS.brandCyan
-                          : 'rgba(255,255,255,0.12)',
-                      opacity: !webrtcSupported ? 0.5 : 1,
-                    },
-                  ]}
-                >
-                  <Video size={21} color="#ffffff" />
-                </Pressable>
+                <>
+                  <Pressable
+                    onPress={toggleSpeaker}
+                    disabled={isTerminal}
+                    style={[
+                      styles.controlBtn,
+                      { backgroundColor: isSpeakerOn ? '#ffffff' : 'rgba(255,255,255,0.12)' },
+                    ]}
+                  >
+                    {isSpeakerOn ? (
+                      <Volume2 size={21} color="#0b141a" />
+                    ) : (
+                      <VolumeX size={21} color="#ffffff" />
+                    )}
+                  </Pressable>
+
+                  <Pressable
+                    onPress={requestUpgradeToVideo}
+                    disabled={isTerminal || upgradeState === 'outgoing_pending'}
+                    style={[
+                      styles.controlBtn,
+                      {
+                        backgroundColor:
+                          upgradeState === 'outgoing_pending'
+                            ? '#22c55e'
+                            : 'rgba(255,255,255,0.12)',
+                        opacity: !webrtcSupported ? 0.5 : 1,
+                      },
+                    ]}
+                  >
+                    <Video size={21} color="#ffffff" />
+                  </Pressable>
+                </>
               )}
 
               <Pressable
@@ -605,7 +602,7 @@ export function GlobalOverlays() {
                   { backgroundColor: isMuted ? '#ffffff' : 'rgba(255,255,255,0.12)' },
                 ]}
               >
-                {isMuted ? <MicOff size={21} color="#0f172a" /> : <Mic size={21} color="#ffffff" />}
+                {isMuted ? <MicOff size={21} color="#0b141a" /> : <Mic size={21} color="#ffffff" />}
               </Pressable>
 
               <Pressable
@@ -698,51 +695,52 @@ const styles = StyleSheet.create({
   },
   callBackdrop: {
     flex: 1,
-    backgroundColor: '#0A0816',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
+    backgroundColor: '#0b141a',
+    paddingHorizontal: 24,
   },
-  callCard: {
-    width: '100%',
-    maxWidth: 360,
+  incomingShell: {
+    flex: 1,
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 14,
   },
-  callBadge: {
-    color: BRAND_COLORS.brandSecondary,
+  incomingHeaderMeta: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  e2eeQuietRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  e2eeQuietText: {
+    color: '#94a3b8',
     fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-    marginBottom: 10,
+    fontWeight: '500',
+  },
+  callActionCol: {
+    alignItems: 'center',
+    gap: 8,
   },
   callName: {
-    color: '#F5F3FF',
-    fontSize: 24,
-    fontWeight: '900',
+    color: '#f8fafc',
+    fontSize: 26,
+    fontWeight: '800',
     textAlign: 'center',
   },
   callSub: {
-    color: '#A9A4C8',
-    fontSize: 13,
+    color: '#94a3b8',
+    fontSize: 14,
+    fontWeight: '500',
   },
   callTimer: {
-    color: BRAND_COLORS.brandSecondary,
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  callNote: {
-    color: '#94a3b8',
-    fontSize: 11,
-    textAlign: 'center',
-    lineHeight: 16,
-    marginTop: 4,
+    color: '#cbd5e1',
+    fontSize: 15,
+    fontWeight: '600',
   },
   callActionsRow: {
     flexDirection: 'row',
-    gap: 44,
-    marginTop: 28,
+    gap: 64,
+    marginBottom: 12,
   },
   roundCallBtn: {
     width: 68,
@@ -750,18 +748,11 @@ const styles = StyleSheet.create({
     borderRadius: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
   },
   roundCallLabel: {
-    color: '#ffffff',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  callControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 24,
-    marginTop: 26,
+    color: '#cbd5e1',
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   controlBtn: {
     width: 50,
@@ -770,40 +761,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  incomingCard: {
-    width: '100%',
-    maxWidth: 360,
-    alignItems: 'center',
-    gap: 10,
-    padding: 24,
-    borderRadius: 28,
-    backgroundColor: 'rgba(15, 23, 42, 0.92)',
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.2)',
-  },
-  e2eeHeaderPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(16, 185, 129, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.35)',
-    marginBottom: 4,
-  },
-  e2eeHeaderPillText: {
-    color: '#a7f3d0',
-    fontSize: 11,
-    fontWeight: '700',
-  },
   incomingAvatarRing: {
-    padding: 6,
+    padding: 8,
     borderRadius: 999,
     borderWidth: 2,
-    borderColor: 'rgba(16, 185, 129, 0.45)',
-    marginVertical: 6,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
   },
   miniCallBar: {
     position: 'absolute',
@@ -867,68 +829,55 @@ const styles = StyleSheet.create({
   },
   fullscreenCallContainer: {
     flex: 1,
-    backgroundColor: '#060914',
+    backgroundColor: '#0b141a',
   },
   callTopBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: 'rgba(15, 23, 42, 0.94)',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(148, 163, 184, 0.14)',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    zIndex: 20,
     gap: 10,
   },
-  callTopParticipant: {
+  callTopCenter: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  liveIndicatorDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    gap: 2,
   },
   topBarName: {
     color: '#f8fafc',
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: '700',
   },
   topBarTimer: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '600',
-  },
-  callTopActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
   },
   e2eeHeaderBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: 'rgba(30, 41, 59, 0.9)',
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.25)',
+    gap: 4,
+    minWidth: 36,
+    height: 36,
+    paddingHorizontal: 9,
+    borderRadius: 18,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    justifyContent: 'center',
   },
   e2eeHeaderBtnActive: {
-    backgroundColor: 'rgba(6, 78, 59, 0.72)',
-    borderColor: 'rgba(16, 185, 129, 0.45)',
+    backgroundColor: 'rgba(6, 78, 59, 0.65)',
   },
   e2eeHeaderBtnText: {
+    color: '#cbd5e1',
     fontSize: 11,
     fontWeight: '700',
   },
   minimizeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: 'rgba(30, 41, 59, 0.9)',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -948,8 +897,8 @@ const styles = StyleSheet.create({
     padding: 8,
     borderRadius: 999,
     borderWidth: 2,
-    borderColor: 'rgba(8, 145, 178, 0.45)',
-    marginBottom: 4,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    marginTop: 22,
   },
   stageSubStatus: {
     color: '#94a3b8',
@@ -1130,10 +1079,10 @@ const styles = StyleSheet.create({
   },
   callControlsWrapper: {
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 8,
-    backgroundColor: 'rgba(6, 9, 20, 0.94)',
+    paddingTop: 8,
+    paddingBottom: 6,
     alignItems: 'center',
+    zIndex: 20,
   },
   whatsappControlsDock: {
     width: '100%',
@@ -1143,16 +1092,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-evenly',
     paddingVertical: 14,
     paddingHorizontal: 12,
-    borderRadius: 28,
-    backgroundColor: '#1b2430',
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.16)',
+    borderRadius: 32,
+    backgroundColor: '#1f2c34',
   },
   localFullscreenScrim: {
-    backgroundColor: 'rgba(6, 9, 20, 0.42)',
-  },
-  stageAvatarFloating: {
-    marginTop: -64,
-    zIndex: 15,
+    backgroundColor: 'rgba(11, 20, 26, 0.22)',
   },
 });

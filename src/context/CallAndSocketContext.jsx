@@ -362,9 +362,17 @@ function AuthenticatedCallAndSocketManager({
 
   const fetchIceServersCached = useCallback(() => {
     if (!iceServersPromiseRef.current) {
-      iceServersPromiseRef.current = apiGetIceServers()
-        .then((res) => res?.iceServers || FALLBACK_ICE_SERVERS)
+      const timeoutFallback = new Promise((resolve) => {
+        setTimeout(() => resolve(FALLBACK_ICE_SERVERS), 2500);
+      });
+      const fetchTask = apiGetIceServers()
+        .then((res) =>
+          Array.isArray(res?.iceServers) && res.iceServers.length > 0
+            ? res.iceServers
+            : FALLBACK_ICE_SERVERS
+        )
         .catch(() => FALLBACK_ICE_SERVERS);
+      iceServersPromiseRef.current = Promise.race([fetchTask, timeoutFallback]);
     }
     return iceServersPromiseRef.current;
   }, []);
@@ -415,6 +423,18 @@ function AuthenticatedCallAndSocketManager({
             pc.iceConnectionState !== 'completed' &&
             pc.connectionState !== 'connected'
           ) {
+            attemptIceRestart(callId);
+          }
+        }, 12000);
+        setTimeout(() => {
+          if (
+            pcRef.current === pc &&
+            activeCallRef.current &&
+            String(activeCallRef.current.callId) === String(callId) &&
+            pc.iceConnectionState !== 'connected' &&
+            pc.iceConnectionState !== 'completed' &&
+            pc.connectionState !== 'connected'
+          ) {
             setConnectionStatus('failed');
             setActiveCallSync((prev) =>
               prev && String(prev.callId) === String(callId)
@@ -422,7 +442,7 @@ function AuthenticatedCallAndSocketManager({
                 : prev
             );
           }
-        }, 20000);
+        }, 32000);
 
         if (stream) {
           stream.getTracks().forEach((track) => {
@@ -1620,7 +1640,15 @@ function AuthenticatedCallAndSocketManager({
       );
 
       try {
+        if (
+          pcRef.current &&
+          pcRef.current.localDescription &&
+          pcRef.current.signalingState !== 'closed'
+        ) {
+          return;
+        }
         const pc = await createConfiguredPeerConnection(resolvedCallId, localStreamRef.current);
+        if (!pc) return;
         const offer = await pc.createOffer({
           offerToReceiveAudio: true,
           offerToReceiveVideo: true,
@@ -1653,6 +1681,7 @@ function AuthenticatedCallAndSocketManager({
         return;
       }
 
+      fetchIceServersCached();
       setIncomingCallSync(normalized);
       socket.emit('call:ring-ack', { callId: normalized.callId });
       startIncomingRingtone();
@@ -2000,6 +2029,7 @@ function AuthenticatedCallAndSocketManager({
     sessionSid,
     clearTimers,
     createConfiguredPeerConnection,
+    fetchIceServersCached,
     flushPendingIceCandidates,
     processIncomingOffer,
     resetAllCallState,
