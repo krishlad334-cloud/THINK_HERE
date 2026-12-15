@@ -11,7 +11,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useManualRefresh } from '@/hooks/useManualRefresh';
 import { useThoughtsQuery, useToggleSaveThoughtMutation } from '@/hooks/useWorkspaceData';
-import { BRAND_COLORS, RADII } from '@/theme/tokens';
+import { RADII } from '@/theme/tokens';
 import { isClientThought } from '@/utils/thoughtFilters';
 
 export default function SavedSolutionsScreen() {
@@ -46,9 +46,6 @@ export default function SavedSolutionsScreen() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: palette.text }]}>{t('savedSolutions')}</Text>
-          <Text style={{ color: palette.textMuted, fontSize: 11 }}>
-            {t('savedSolutionsSubtitle')}
-          </Text>
         </View>
       </View>
 
@@ -71,7 +68,7 @@ export default function SavedSolutionsScreen() {
             />
           ) : (
             <EmptyState
-              icon={<Bookmark size={24} color={BRAND_COLORS.accentYellow} />}
+              icon={<Bookmark size={22} color={palette.accent} />}
               title={t('noSavedTitle')}
               description={t('noSavedDesc')}
               actionLabel={t('browseThoughtsAction')}
@@ -94,13 +91,11 @@ export default function SavedSolutionsScreen() {
               style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}
             >
               <View style={styles.topRow}>
-                <View style={[styles.catChip, { backgroundColor: palette.accentSoft }]}>
-                  <Text style={{ color: palette.accentText, fontSize: 10.5, fontWeight: '700' }}>
-                    {item.category}
-                  </Text>
-                </View>
+                <Text style={{ color: palette.textMuted, fontSize: 12, fontWeight: '600' }}>
+                  {item.category || 'General'}
+                </Text>
                 <Pressable onPress={() => toggleSave.mutate(item.id)} hitSlop={8}>
-                  <Bookmark size={18} color="#d97706" fill="#d97706" />
+                  <Bookmark size={18} color={palette.accent} fill={palette.accent} />
                 </Pressable>
               </View>
 

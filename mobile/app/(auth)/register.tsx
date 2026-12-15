@@ -150,46 +150,54 @@ export default function RegisterScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: insets.top + 18, paddingBottom: insets.bottom + 28 },
+          { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 28 },
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <OverThinkLogo size="md" />
+        <View style={styles.topBrand}>
+          <OverThinkLogo size="lg" showTagline />
+        </View>
 
         <View
           style={[
-            styles.modeSwitch,
-            { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
+            styles.authCard,
+            { backgroundColor: palette.card, borderColor: palette.border },
           ]}
         >
-          <Pressable
-            onPress={() => router.replace('/(auth)/login')}
-            style={styles.modePill}
+          <View
+            style={[
+              styles.modeSwitch,
+              { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
+            ]}
           >
-            <Text style={[styles.modePillInactive, { color: palette.textMuted }]}>Sign In</Text>
-          </Pressable>
-          <View style={[styles.modePill, { backgroundColor: palette.surface }]}>
-            <Text style={[styles.modePillActive, { color: palette.text }]}>Create Account</Text>
+            <Pressable
+              onPress={() => router.replace('/(auth)/login')}
+              style={styles.modePill}
+            >
+              <Text style={[styles.modePillInactive, { color: palette.textMuted }]}>Sign In</Text>
+            </Pressable>
+            <View style={[styles.modePill, { backgroundColor: palette.surface }]}>
+              <Text style={[styles.modePillActive, { color: palette.text }]}>Create Account</Text>
+            </View>
           </View>
-        </View>
 
-        <View style={styles.headingWrap}>
-          <Text style={[styles.sub, { color: palette.textMuted }]}>{STEP_SUBTITLES[step]}</Text>
+          <View style={styles.headingWrap}>
+            <Text style={[styles.sub, { color: palette.textMuted }]}>{STEP_SUBTITLES[step]}</Text>
 
-          <View style={styles.progressRow}>
-            {[1, 2, 3].map((idx) => (
-              <View
-                key={idx}
-                style={[
-                  styles.progressBar,
-                  {
-                    backgroundColor: step >= idx ? palette.primary : palette.border,
-                  },
-                ]}
-              />
-            ))}
+            <View style={styles.progressRow}>
+              {[1, 2, 3].map((idx) => (
+                <View
+                  key={idx}
+                  style={[
+                    styles.progressBar,
+                    {
+                      backgroundColor: step >= idx ? palette.primary : palette.border,
+                    },
+                  ]}
+                />
+              ))}
+            </View>
           </View>
-        </View>
 
         {error ? (
           <View
@@ -500,6 +508,7 @@ export default function RegisterScreen() {
             </View>
           </View>
         )}
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -508,8 +517,19 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: {
-    paddingHorizontal: 22,
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
     gap: 18,
+  },
+  topBrand: {
+    alignItems: 'center',
+  },
+  authCard: {
+    borderRadius: RADII.xxl,
+    borderWidth: 1,
+    padding: 18,
+    gap: 16,
   },
   modeSwitch: {
     flexDirection: 'row',

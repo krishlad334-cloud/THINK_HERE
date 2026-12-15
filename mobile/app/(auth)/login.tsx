@@ -101,168 +101,154 @@ export default function LoginScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: insets.top + 18, paddingBottom: insets.bottom + 28 },
+          { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 28 },
         ]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.topBrand}>
-          <OverThinkLogo size="md" />
-          <View style={styles.introCopy}>
-            <Text style={[styles.welcomeTitle, { color: palette.text }]}>Welcome back</Text>
-            <Text style={[styles.welcomeSubtitle, { color: palette.textMuted }]}>Sign in to continue your journey.</Text>
-          </View>
+          <OverThinkLogo size="lg" showTagline />
         </View>
 
         <View
           style={[
-            styles.modeSwitch,
-            { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
+            styles.authCard,
+            { backgroundColor: palette.card, borderColor: palette.border },
           ]}
         >
-          <View style={[styles.modePill, { backgroundColor: palette.surface }]}>
-            <Text style={[styles.modePillActive, { color: palette.text }]}>Sign In</Text>
-          </View>
-          <Pressable
-            onPress={() => router.replace('/(auth)/register')}
-            style={styles.modePill}
-          >
-            <Text style={[styles.modePillInactive, { color: palette.textMuted }]}>
-              Create Account
-            </Text>
-          </Pressable>
-        </View>
-
-        {serverError ? (
           <View
             style={[
-              styles.errorBox,
-              { backgroundColor: palette.dangerSoft, borderColor: palette.danger },
+              styles.modeSwitch,
+              { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
             ]}
           >
-            <AlertCircle size={18} color={palette.danger} />
-            <Text style={[styles.errorText, { color: palette.danger }]}>{serverError}</Text>
-          </View>
-        ) : null}
-
-        <View style={styles.form}>
-          <Controller
-            control={control}
-            name="identifier"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <AppInput
-                label="Email Address or Mobile Number"
-                placeholder="Email or mobile number"
-                autoCapitalize="none"
-                autoComplete="username"
-                keyboardType="email-address"
-                value={value}
-                onBlur={onBlur}
-                onChangeText={(t) => {
-                  setServerError('');
-                  onChange(t);
-                }}
-                error={errors.identifier?.message}
-                leftIcon={
-                  typedIdentifier?.includes('@') ? (
-                    <Mail size={18} color={palette.textMuted} />
-                  ) : (
-                    <User size={18} color={palette.textMuted} />
-                  )
-                }
-              />
-            )}
-          />
-
-          <View>
-            <View style={styles.pwHeader}>
-              <Text style={[styles.pwLabel, { color: palette.textSecondary }]}>Password</Text>
-              <Pressable
-                onPress={() =>
-                  router.push({
-                    pathname: '/(auth)/forgot-password',
-                    params: {
-                      email: typedIdentifier?.includes('@') ? typedIdentifier.trim() : '',
-                    },
-                  })
-                }
-              >
-                <Text style={[styles.forgotLink, { color: palette.accent }]}>
-                  Forgot password?
-                </Text>
-              </Pressable>
+            <View style={[styles.modePill, { backgroundColor: palette.surface }]}>
+              <Text style={[styles.modePillActive, { color: palette.text }]}>Sign In</Text>
             </View>
+            <Pressable
+              onPress={() => router.replace('/(auth)/register')}
+              style={styles.modePill}
+            >
+              <Text style={[styles.modePillInactive, { color: palette.textMuted }]}>
+                Create Account
+              </Text>
+            </Pressable>
+          </View>
 
+          {serverError ? (
+            <View
+              style={[
+                styles.errorBox,
+                { backgroundColor: palette.dangerSoft, borderColor: palette.danger },
+              ]}
+            >
+              <AlertCircle size={18} color={palette.danger} />
+              <Text style={[styles.errorText, { color: palette.danger }]}>{serverError}</Text>
+            </View>
+          ) : null}
+
+          <View style={styles.form}>
             <Controller
               control={control}
-              name="password"
+              name="identifier"
               render={({ field: { onChange, onBlur, value } }) => (
                 <AppInput
-                  placeholder="Enter your password"
-                  secureTextEntry={!showPassword}
+                  label="Email or Mobile Number"
+                  placeholder="name@example.com or 10-digit mobile"
                   autoCapitalize="none"
+                  autoComplete="username"
+                  keyboardType="email-address"
                   value={value}
                   onBlur={onBlur}
                   onChangeText={(t) => {
                     setServerError('');
                     onChange(t);
                   }}
-                  error={errors.password?.message}
-                  leftIcon={<Lock size={18} color={palette.textMuted} />}
-                  rightElement={
-                    <Pressable onPress={() => setShowPassword((p) => !p)} hitSlop={8}>
-                      {showPassword ? (
-                        <EyeOff size={18} color={palette.textMuted} />
-                      ) : (
-                        <Eye size={18} color={palette.textMuted} />
-                      )}
-                    </Pressable>
+                  error={errors.identifier?.message}
+                  leftIcon={
+                    typedIdentifier?.includes('@') ? (
+                      <Mail size={18} color={palette.textMuted} />
+                    ) : (
+                      <User size={18} color={palette.textMuted} />
+                    )
                   }
                 />
               )}
             />
+
+            <View>
+              <View style={styles.pwHeader}>
+                <Text style={[styles.pwLabel, { color: palette.textSecondary }]}>Password</Text>
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(auth)/forgot-password',
+                      params: {
+                        email: typedIdentifier?.includes('@') ? typedIdentifier.trim() : '',
+                      },
+                    })
+                  }
+                >
+                  <Text style={[styles.forgotLink, { color: palette.accent }]}>
+                    Forgot password?
+                  </Text>
+                </Pressable>
+              </View>
+
+              <Controller
+                control={control}
+                name="password"
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <AppInput
+                    placeholder="Enter your password"
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    value={value}
+                    onBlur={onBlur}
+                    onChangeText={(t) => {
+                      setServerError('');
+                      onChange(t);
+                    }}
+                    error={errors.password?.message}
+                    leftIcon={<Lock size={18} color={palette.textMuted} />}
+                    rightElement={
+                      <Pressable onPress={() => setShowPassword((p) => !p)} hitSlop={8}>
+                        {showPassword ? (
+                          <EyeOff size={18} color={palette.textMuted} />
+                        ) : (
+                          <Eye size={18} color={palette.textMuted} />
+                        )}
+                      </Pressable>
+                    }
+                  />
+                )}
+              />
+            </View>
+
+            <AppButton
+              title="Sign In"
+              onPress={handleSubmit(onSubmit)}
+              loading={isSubmitting}
+              disabled={isDemoLoading}
+              size="lg"
+              fullWidth
+              rightIcon={<ArrowRight size={18} color={palette.primaryText} />}
+            />
           </View>
-
-          <AppButton
-            title="Sign In"
-            onPress={handleSubmit(onSubmit)}
-            loading={isSubmitting}
-            disabled={isDemoLoading}
-            size="lg"
-            fullWidth
-            rightIcon={<ArrowRight size={18} color={palette.primaryText} />}
-          />
-        </View>
-
-        <View style={styles.dividerRow}>
-          <View style={[styles.line, { backgroundColor: palette.border }]} />
-          <Text style={[styles.dividerLabel, { color: palette.textMuted }]}>or</Text>
-          <View style={[styles.line, { backgroundColor: palette.border }]} />
         </View>
 
         <Pressable
           onPress={handleDemoConsultant}
           disabled={isSubmitting || isDemoLoading}
           style={({ pressed }) => [
-            styles.demoCard,
-            {
-              backgroundColor: palette.card,
-              borderColor: palette.border,
-              opacity: pressed || isDemoLoading ? 0.78 : 1,
-            },
+            styles.demoLinkRow,
+            { opacity: pressed || isDemoLoading ? 0.65 : 1 },
           ]}
         >
-          <View style={[styles.demoIcon, { backgroundColor: palette.surfaceSecondary }]}>
-            <Briefcase size={18} color={palette.accent} />
-          </View>
-          <View style={styles.demoTextWrap}>
-            <Text style={[styles.demoTitle, { color: palette.text }]}>
-              {isDemoLoading ? 'Opening Demo Consultant...' : 'Try Demo Consultant Mode'}
-            </Text>
-            <Text style={[styles.demoSub, { color: palette.textMuted }]}>
-              Explore consultant workspace &amp; live chat
-            </Text>
-          </View>
-          <ArrowRight size={17} color={palette.textMuted} />
+          <Briefcase size={15} color={palette.accent} />
+          <Text style={[styles.demoTitle, { color: palette.textSecondary }]}>
+            {isDemoLoading ? 'Opening Demo Consultant...' : 'Explore as Demo Consultant'}
+          </Text>
+          <ArrowRight size={14} color={palette.textMuted} />
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -272,25 +258,19 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: {
+    flexGrow: 1,
+    justifyContent: 'center',
     paddingHorizontal: 20,
-    gap: 16,
+    gap: 20,
   },
   topBrand: {
+    alignItems: 'center',
+  },
+  authCard: {
+    borderRadius: RADII.xxl,
+    borderWidth: 1,
+    padding: 18,
     gap: 16,
-    marginBottom: 2,
-  },
-  introCopy: {
-    gap: 3,
-  },
-  welcomeTitle: {
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-  },
-  welcomeSubtitle: {
-    fontSize: 12.5,
-    lineHeight: 18,
-    fontWeight: '600',
   },
   modeSwitch: {
     flexDirection: 'row',
@@ -343,46 +323,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  dividerRow: {
+  demoLinkRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginVertical: 2,
-  },
-  line: {
-    flex: 1,
-    height: 1,
-  },
-  dividerLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-  },
-  demoCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-  },
-  demoIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#020617',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  demoTextWrap: {
-    flex: 1,
+    gap: 7,
+    paddingVertical: 10,
   },
   demoTitle: {
     fontSize: 13.5,
-    fontWeight: '800',
-  },
-  demoSub: {
-    fontSize: 11.5,
-    marginTop: 2,
+    fontWeight: '700',
   },
 });
