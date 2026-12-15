@@ -31,7 +31,7 @@ import { PasswordStrengthMeter } from '@/components/PasswordStrengthMeter';
 import { DIAL_CODES } from '@/constants/config';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
-import { BRAND_COLORS, RADII } from '@/theme/tokens';
+import { RADII } from '@/theme/tokens';
 import { registerStep2Schema, registerStep3Schema } from '@/utils/validation';
 
 const ACCOUNT_OPTIONS = [
@@ -150,54 +150,54 @@ export default function RegisterScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: insets.top + 18, paddingBottom: insets.bottom + 28 },
+          { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 28 },
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <OverThinkLogo size="md" showTagline />
+        <View style={styles.topBrand}>
+          <OverThinkLogo size="lg" showTagline />
+        </View>
 
         <View
           style={[
-            styles.modeSwitch,
-            { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
+            styles.authCard,
+            { backgroundColor: palette.card, borderColor: palette.border },
           ]}
         >
-          <Pressable
-            onPress={() => router.replace('/(auth)/login')}
-            style={styles.modePill}
+          <View
+            style={[
+              styles.modeSwitch,
+              { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
+            ]}
           >
-            <Text style={[styles.modePillInactive, { color: palette.textMuted }]}>Sign In</Text>
-          </Pressable>
-          <View style={[styles.modePill, { backgroundColor: palette.surface }]}>
-            <Text style={[styles.modePillActive, { color: palette.text }]}>Create Account</Text>
-          </View>
-        </View>
-
-        <View style={styles.headingWrap}>
-          <View style={styles.headingRow}>
-            <Text style={[styles.heading, { color: palette.text }]}>Create Account</Text>
-            <View style={[styles.stepBadge, { backgroundColor: palette.accentSoft }]}>
-              <Text style={[styles.stepBadgeText, { color: palette.accentText }]}>
-                Step {step} of 3
-              </Text>
+            <Pressable
+              onPress={() => router.replace('/(auth)/login')}
+              style={styles.modePill}
+            >
+              <Text style={[styles.modePillInactive, { color: palette.textMuted }]}>Sign In</Text>
+            </Pressable>
+            <View style={[styles.modePill, { backgroundColor: palette.surface }]}>
+              <Text style={[styles.modePillActive, { color: palette.text }]}>Create Account</Text>
             </View>
           </View>
-          <Text style={[styles.sub, { color: palette.textMuted }]}>{STEP_SUBTITLES[step]}</Text>
 
-          <View style={styles.progressRow}>
-            {[1, 2, 3].map((idx) => (
-              <View
-                key={idx}
-                style={[
-                  styles.progressBar,
-                  {
-                    backgroundColor: step >= idx ? palette.primary : palette.border,
-                  },
-                ]}
-              />
-            ))}
+          <View style={styles.headingWrap}>
+            <Text style={[styles.sub, { color: palette.textMuted }]}>{STEP_SUBTITLES[step]}</Text>
+
+            <View style={styles.progressRow}>
+              {[1, 2, 3].map((idx) => (
+                <View
+                  key={idx}
+                  style={[
+                    styles.progressBar,
+                    {
+                      backgroundColor: step >= idx ? palette.primary : palette.border,
+                    },
+                  ]}
+                />
+              ))}
+            </View>
           </View>
-        </View>
 
         {error ? (
           <View
@@ -270,11 +270,11 @@ export default function RegisterScreen() {
             })}
 
             <AppButton
-              title="Continue to Personal Details"
+              title="Continue"
               onPress={handleStep1Next}
               size="lg"
               fullWidth
-              rightIcon={<ArrowRight size={18} color={BRAND_COLORS.brandCyanBright} />}
+              rightIcon={<ArrowRight size={18} color={palette.primaryText} />}
               style={{ marginTop: 6 }}
             />
 
@@ -284,20 +284,20 @@ export default function RegisterScreen() {
                 disabled={isDemoLoading}
                 style={[
                   styles.demoBtn,
-                  { backgroundColor: palette.accentSoft, borderColor: palette.accent },
+                  { backgroundColor: palette.card, borderColor: palette.border },
                 ]}
               >
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.demoTitle, { color: palette.text }]}>
                     {isDemoLoading
                       ? 'Opening Demo Consultant...'
-                      : 'Skip Form & Exam → Enter Demo Consultant'}
+                      : 'Skip Form & Enter Demo Consultant'}
                   </Text>
-                  <Text style={[styles.demoSub, { color: palette.textSecondary }]}>
-                    Instant verified access to the Consultant Workspace
+                  <Text style={[styles.demoSub, { color: palette.textMuted }]}>
+                    Instant access to the Consultant Workspace
                   </Text>
                 </View>
-                <ArrowRight size={18} color={palette.accent} />
+                <ArrowRight size={17} color={palette.textMuted} />
               </Pressable>
             ) : null}
           </View>
@@ -387,10 +387,10 @@ export default function RegisterScreen() {
                 leftIcon={<ArrowLeft size={16} color={palette.text} />}
               />
               <AppButton
-                title="Continue to Password"
+                title="Continue"
                 onPress={handleStep2Next}
                 style={{ flex: 1 }}
-                rightIcon={<ArrowRight size={17} color={BRAND_COLORS.brandCyanBright} />}
+                rightIcon={<ArrowRight size={17} color={palette.primaryText} />}
               />
             </View>
           </View>
@@ -503,21 +503,12 @@ export default function RegisterScreen() {
                 onPress={handleFinalSubmit}
                 loading={isRegistering}
                 style={{ flex: 1 }}
-                rightIcon={<CheckCircle2 size={17} color={BRAND_COLORS.brandCyanBright} />}
+                rightIcon={<CheckCircle2 size={17} color={palette.primaryText} />}
               />
             </View>
           </View>
         )}
-
-        <Pressable
-          onPress={() => router.replace('/(auth)/login')}
-          style={styles.bottomSwitch}
-        >
-          <Text style={[styles.bottomSwitchText, { color: palette.textMuted }]}>
-            Already have an account?{' '}
-            <Text style={[styles.bottomSwitchBold, { color: palette.text }]}>Sign In</Text>
-          </Text>
-        </Pressable>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -526,8 +517,19 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: {
-    paddingHorizontal: 22,
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
     gap: 18,
+  },
+  topBrand: {
+    alignItems: 'center',
+  },
+  authCard: {
+    borderRadius: RADII.xxl,
+    borderWidth: 1,
+    padding: 18,
+    gap: 16,
   },
   modeSwitch: {
     flexDirection: 'row',

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { MessageSquare, PhoneCall, Search, X } from 'lucide-react-native';
+import { PhoneCall, Search, MessageSquare, X } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import {
   FlatList,
@@ -14,7 +14,6 @@ import { AppHeader } from '@/components/AppHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { QueryStateCard } from '@/components/QueryStateCard';
 import { SkeletonCardList } from '@/components/SkeletonCard';
-import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { useAuth } from '@/contexts/AuthContext';
@@ -31,7 +30,7 @@ export default function MessagesTab() {
   const { palette } = useTheme();
   const { t } = useLanguage();
   const { user, role } = useAuth();
-  const { isUserOnline, typingByConv, isSocketConnected } = useSocket();
+  const { isUserOnline, typingByConv } = useSocket();
   const { data: conversations = [], isLoading, isError, error, refetch } = useConversationsQuery();
   const { refreshing, onRefresh } = useManualRefresh(refetch);
   const { data: thoughts = [] } = useThoughtsQuery();
@@ -75,48 +74,37 @@ export default function MessagesTab() {
       <AppHeader title={t('messagesTitle')} />
 
       <View style={styles.topArea}>
-        <View
-          style={[
-            styles.searchBar,
-            { backgroundColor: palette.card, borderColor: palette.border },
-          ]}
-        >
-          <Search size={17} color={palette.textMuted} />
-          <TextInput
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder={t('searchConversations')}
-            placeholderTextColor={palette.textMuted}
-            style={[styles.searchInput, { color: palette.text }]}
-          />
-          {searchQuery ? (
-            <Pressable onPress={() => setSearchQuery('')}>
-              <X size={16} color={palette.textMuted} />
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View style={styles.liveRow}>
-          <View style={styles.liveLeft}>
-            <View
-              style={[
-                styles.socketDot,
-                { backgroundColor: isSocketConnected ? '#10b981' : '#f59e0b' },
-              ]}
+        <View style={styles.searchRow}>
+          <View
+            style={[
+              styles.searchBar,
+              { backgroundColor: palette.card, borderColor: palette.border },
+            ]}
+          >
+            <Search size={17} color={palette.textMuted} />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder={t('searchConversations')}
+              placeholderTextColor={palette.textMuted}
+              style={[styles.searchInput, { color: palette.text }]}
             />
-            <Text style={{ color: palette.textMuted, fontSize: 11, fontWeight: '600' }}>
-              {isSocketConnected ? t('syncConnected') : t('syncConnecting')}
-            </Text>
+            {searchQuery ? (
+              <Pressable onPress={() => setSearchQuery('')}>
+                <X size={16} color={palette.textMuted} />
+              </Pressable>
+            ) : null}
           </View>
+
           <Pressable
             onPress={() => router.push('/calls')}
-            style={styles.callLogsLink}
-            hitSlop={6}
+            style={[
+              styles.callsIconBtn,
+              { backgroundColor: palette.card, borderColor: palette.border },
+            ]}
+            accessibilityLabel={t('callsShortLabel')}
           >
-            <PhoneCall size={13} color={palette.accent} />
-            <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
-              {t('callsShortLabel')}
-            </Text>
+            <PhoneCall size={18} color={palette.textSecondary} />
           </Pressable>
         </View>
       </View>
@@ -174,7 +162,7 @@ export default function MessagesTab() {
                 styles.convCard,
                 {
                   backgroundColor: palette.card,
-                  borderColor: unreadCount > 0 ? palette.accent : palette.border,
+                  borderColor: palette.border,
                   opacity: pressed ? 0.92 : 1,
                 },
               ]}
@@ -195,14 +183,14 @@ export default function MessagesTab() {
                     </Text>
                     {isClientRole ? <VerifiedBadge size="xs" /> : null}
                   </View>
-                  <Text style={{ color: palette.textMuted, fontSize: 11 }}>
+                  <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
                     {timeAgo(lastMsg?.createdAt || item.updatedAt || item.createdAt)}
                   </Text>
                 </View>
 
                 {thought?.title ? (
                   <Text
-                    style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}
+                    style={{ color: palette.textSecondary, fontSize: 12, fontWeight: '600' }}
                     numberOfLines={1}
                   >
                     {thought.title}
@@ -214,24 +202,24 @@ export default function MessagesTab() {
                     style={[
                       styles.preview,
                       {
-                        color: isTyping ? palette.accent : palette.textSecondary,
-                        fontWeight: isTyping || unreadCount > 0 ? '700' : '400',
+                        color: isTyping ? palette.accent : palette.textMuted,
+                        fontWeight: isTyping || unreadCount > 0 ? '600' : '400',
                       },
                     ]}
                     numberOfLines={1}
                   >
                     {isTyping
                       ? 'Typing...'
-                      : lastMsg?.text || 'Tap to open consultation room'}
+                      : lastMsg?.text || 'Tap to open chat'}
                   </Text>
 
                   {unreadCount > 0 ? (
-                    <View style={[styles.unreadBadge, { backgroundColor: palette.accent }]}>
-                      <Text style={styles.unreadText}>{unreadCount}</Text>
+                    <View style={[styles.unreadBadge, { backgroundColor: palette.primary }]}>
+                      <Text style={[styles.unreadText, { color: palette.primaryText }]}>
+                        {unreadCount}
+                      </Text>
                     </View>
-                  ) : (
-                    <StatusBadge status={thought?.status || item.status} />
-                  )}
+                  ) : null}
                 </View>
               </View>
             </Pressable>
@@ -247,9 +235,14 @@ const styles = StyleSheet.create({
   topArea: {
     paddingHorizontal: 16,
     paddingTop: 12,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
   searchBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -259,27 +252,13 @@ const styles = StyleSheet.create({
     height: 44,
   },
   searchInput: { flex: 1, fontSize: 13.5 },
-  liveRow: {
-    flexDirection: 'row',
+  callsIconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADII.md,
+    borderWidth: 1,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-    paddingHorizontal: 2,
-  },
-  liveLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  callLogsLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  socketDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    justifyContent: 'center',
   },
   listContent: {
     padding: 16,

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import {
+  ArrowRight,
   FolderKanban,
   Lightbulb,
   MessageSquare,
@@ -13,7 +14,6 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -26,17 +26,15 @@ import { QueryStateCard } from '@/components/QueryStateCard';
 import { SkeletonCardList } from '@/components/SkeletonCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { UserAvatar } from '@/components/UserAvatar';
-import { THOUGHT_CATEGORIES } from '@/constants/config';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSocket } from '@/contexts/SocketContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useManualRefresh } from '@/hooks/useManualRefresh';
 import { useConversationsQuery, useThoughtsQuery } from '@/hooks/useWorkspaceData';
-import { BRAND_COLORS, RADII } from '@/theme/tokens';
+import { RADII } from '@/theme/tokens';
 import { Thought } from '@/types';
 import { timeAgo } from '@/utils/formatters';
-import { doesCategoryMatchFilter } from '@/utils/normalizers';
 import { isClientThought, isConsultantThought } from '@/utils/thoughtFilters';
 
 export default function ThoughtsOrConsultsTab() {
@@ -55,44 +53,41 @@ function MyThoughtsView() {
   const { data: conversations = [] } = useConversationsQuery();
 
   const [filterMode, setFilterMode] = useState<'all' | 'consultant_responses' | 'ai_responses'>('all');
-  const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
   const myThoughts = useMemo(
-    () => thoughts.filter((t) => isClientThought(t, user)),
+    () => thoughts.filter((item) => isClientThought(item, user)),
     [thoughts, user]
   );
 
   const filtered = useMemo(() => {
-    return myThoughts.filter((t) => {
+    return myThoughts.filter((item) => {
       if (filterMode === 'consultant_responses') {
         const hasHuman =
-          (t.solutions || []).some((s) => !s.isAIGenerated) ||
-          t.status === 'answered' ||
-          t.status === 'resolved';
+          (item.solutions || []).some((s) => !s.isAIGenerated) ||
+          item.status === 'answered' ||
+          item.status === 'resolved';
         if (!hasHuman) return false;
       } else if (filterMode === 'ai_responses') {
         const hasAI =
-          (t.solutions || []).some((s) => s.isAIGenerated) || t.status === 'ai_fallback';
+          (item.solutions || []).some((s) => s.isAIGenerated) || item.status === 'ai_fallback';
         if (!hasAI) return false;
       }
-
-      if (!doesCategoryMatchFilter(t, activeCategory)) return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const hit =
-          t.id?.toLowerCase().includes(q) ||
-          t.title?.toLowerCase().includes(q) ||
-          t.description?.toLowerCase().includes(q) ||
-          t.category?.toLowerCase().includes(q) ||
-          t.status?.toLowerCase().includes(q) ||
-          t.assignedConsultantName?.toLowerCase().includes(q);
+          item.id?.toLowerCase().includes(q) ||
+          item.title?.toLowerCase().includes(q) ||
+          item.description?.toLowerCase().includes(q) ||
+          item.category?.toLowerCase().includes(q) ||
+          item.status?.toLowerCase().includes(q) ||
+          item.assignedConsultantName?.toLowerCase().includes(q);
         if (!hit) return false;
       }
       return true;
     });
-  }, [myThoughts, filterMode, activeCategory, searchQuery]);
+  }, [myThoughts, filterMode, searchQuery]);
 
   const openChat = (thought: Thought) => {
     const conv = conversations.find((c) => c.thinkId === thought.id);
@@ -113,7 +108,6 @@ function MyThoughtsView() {
         }
         ListHeaderComponent={
           <View style={styles.headerBlock}>
-            {/* Mode Tabs */}
             <View
               style={[
                 styles.segmentRow,
@@ -137,8 +131,8 @@ function MyThoughtsView() {
                   >
                     <Text
                       style={{
-                        fontSize: 12,
-                        fontWeight: active ? '800' : '600',
+                        fontSize: 12.5,
+                        fontWeight: active ? '700' : '500',
                         color: active ? palette.text : palette.textMuted,
                       }}
                     >
@@ -149,7 +143,6 @@ function MyThoughtsView() {
               })}
             </View>
 
-            {/* Search */}
             <View
               style={[
                 styles.searchBar,
@@ -170,36 +163,6 @@ function MyThoughtsView() {
                 </Pressable>
               ) : null}
             </View>
-
-            {/* Categories */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-              {['All', ...THOUGHT_CATEGORIES].map((cat) => {
-                const active = activeCategory === cat;
-                return (
-                  <Pressable
-                    key={cat}
-                    onPress={() => setActiveCategory(cat)}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: active ? palette.primary : palette.surface,
-                        borderColor: active ? palette.primary : palette.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: '700',
-                        color: active ? palette.primaryText : palette.textSecondary,
-                      }}
-                    >
-                      {cat}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
           </View>
         }
         ListEmptyComponent={
@@ -214,7 +177,7 @@ function MyThoughtsView() {
             />
           ) : (
             <EmptyState
-              icon={<Lightbulb size={24} color={palette.accent} />}
+              icon={<Lightbulb size={22} color={palette.accent} />}
               title={t('noThoughtsYet')}
               description={t('noFilteredThoughtsDesc')}
               actionLabel={t('startConsultationCta')}
@@ -223,27 +186,30 @@ function MyThoughtsView() {
           )
         }
         renderItem={({ item }) => (
-          <View
-            style={[
+          <Pressable
+            onPress={() => router.push(`/thought/${item.id}`)}
+            style={({ pressed }) => [
               styles.card,
-              { backgroundColor: palette.card, borderColor: palette.border },
+              {
+                backgroundColor: palette.card,
+                borderColor: palette.border,
+                opacity: pressed ? 0.92 : 1,
+              },
             ]}
           >
             <View style={styles.cardTop}>
-              <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
-                {item.category} • {timeAgo(item.createdAt)}
+              <Text style={{ color: palette.textMuted, fontSize: 12, fontWeight: '500' }}>
+                {item.category ? `${item.category} · ` : ''}{timeAgo(item.createdAt)}
               </Text>
               <StatusBadge status={item.status} pendingLabel={t('waitingExpert')} />
             </View>
 
-            <Pressable onPress={() => router.push(`/thought/${item.id}`)}>
-              <Text style={[styles.cardTitle, { color: palette.text }]}>{item.title}</Text>
-              <Text style={[styles.cardDesc, { color: palette.textSecondary }]} numberOfLines={2}>
-                {item.description}
-              </Text>
-            </Pressable>
+            <Text style={[styles.cardTitle, { color: palette.text }]}>{item.title}</Text>
+            <Text style={[styles.cardDesc, { color: palette.textSecondary }]} numberOfLines={2}>
+              {item.description}
+            </Text>
 
-            <View style={styles.metaLine}>
+            <View style={[styles.cardFooter, { borderTopColor: palette.borderSubtle }]}>
               {item.assignedConsultantName ? (
                 <View style={styles.consRow}>
                   <UserAvatar
@@ -252,35 +218,28 @@ function MyThoughtsView() {
                     role="consultant"
                     size="xs"
                   />
-                  <Text style={{ color: palette.text, fontSize: 12, fontWeight: '700' }}>
-                    {t('acceptedBy')} {item.assignedConsultantName}
+                  <Text style={{ color: palette.text, fontSize: 12.5, fontWeight: '600', flex: 1 }} numberOfLines={1}>
+                    {item.assignedConsultantName}
                   </Text>
                 </View>
               ) : (
-                <Text style={{ color: palette.warning, fontSize: 12, fontWeight: '600' }}>
+                <Text style={{ color: palette.textMuted, fontSize: 12, flex: 1 }}>
                   {t('waitingDesc')}
                 </Text>
               )}
-            </View>
 
-            <View style={styles.cardActions}>
-              <AppButton
-                title={t('detailsBtn')}
-                variant="outline"
-                size="sm"
-                onPress={() => router.push(`/thought/${item.id}`)}
-              />
               {item.assignedConsultantName ? (
                 <AppButton
                   title={t('openChatBtn')}
                   size="sm"
                   onPress={() => openChat(item)}
-                  leftIcon={<MessageSquare size={15} color={BRAND_COLORS.brandSecondary} />}
-                  style={{ flex: 1 }}
+                  leftIcon={<MessageSquare size={14} color={palette.primaryText} />}
                 />
-              ) : null}
+              ) : (
+                <ArrowRight size={16} color={palette.textMuted} />
+              )}
             </View>
-          </View>
+          </Pressable>
         )}
       />
     </View>
@@ -297,7 +256,7 @@ function MyConsultationsView() {
   const { data: conversations = [] } = useConversationsQuery();
 
   const myConsultations = useMemo(
-    () => thoughts.filter((t) => isConsultantThought(t, user)),
+    () => thoughts.filter((item) => isConsultantThought(item, user)),
     [thoughts, user]
   );
 
@@ -322,7 +281,7 @@ function MyConsultationsView() {
 
   return (
     <View style={[styles.flex, { backgroundColor: palette.background }]}>
-      <AppHeader title="My Consultations" />
+      <AppHeader title="Consultations" />
 
       <FlatList
         data={myConsultations}
@@ -343,65 +302,65 @@ function MyConsultationsView() {
             />
           ) : (
             <EmptyState
-              icon={<FolderKanban size={24} color={palette.accent} />}
+              icon={<FolderKanban size={22} color={palette.accent} />}
               title="No active consultations yet"
-              description="Browse the client submission feed to accept an OverThink and start consulting."
-              actionLabel="Browse Available OverThinks"
+              description="Accept a request from the Feed tab to begin consulting."
+              actionLabel="Browse Feed"
               onAction={() => router.push('/(tabs)')}
             />
           )
         }
         renderItem={({ item }) => (
-          <View
+          <Pressable
+            onPress={() => router.push(`/thought/${item.id}`)}
             style={[
               styles.card,
               { backgroundColor: palette.card, borderColor: palette.border },
             ]}
           >
             <View style={styles.cardTop}>
-              <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
-                {item.category}
+              <Text style={{ color: palette.textMuted, fontSize: 12, fontWeight: '500' }}>
+                {item.category || 'General'} · {timeAgo(item.createdAt)}
               </Text>
               <StatusBadge status={item.status} />
             </View>
 
-            <Pressable onPress={() => router.push(`/thought/${item.id}`)}>
-              <Text style={[styles.cardTitle, { color: palette.text }]}>{item.title}</Text>
-            </Pressable>
+            <Text style={[styles.cardTitle, { color: palette.text }]}>{item.title}</Text>
 
-            <View style={styles.consRow}>
-              <UserAvatar src={item.clientAvatar} name={item.clientName} role="client" size="xs" />
-              <Text style={{ color: palette.textSecondary, fontSize: 12, fontWeight: '700' }}>
-                {item.clientName} • Started {timeAgo(item.createdAt)}
-              </Text>
-            </View>
+            <View style={[styles.cardFooter, { borderTopColor: palette.borderSubtle }]}>
+              <View style={styles.consRow}>
+                <UserAvatar src={item.clientAvatar} name={item.clientName} role="client" size="xs" />
+                <Text style={{ color: palette.textSecondary, fontSize: 12.5, fontWeight: '600', flex: 1 }} numberOfLines={1}>
+                  {item.clientName}
+                </Text>
+              </View>
 
-            <View style={styles.cardActions}>
-              <AppButton
-                title="Open Chat"
-                size="sm"
-                onPress={() => handleOpenChat(item.id)}
-                leftIcon={<MessageSquare size={14} color={BRAND_COLORS.brandSecondary} />}
-                style={{ flex: 1 }}
-              />
-              <AppButton
-                title="Audio"
-                variant="outline"
-                size="sm"
-                disabled={Boolean(activeCall)}
-                onPress={() => handleCall(item, 'audio')}
-                leftIcon={<PhoneCall size={14} color={palette.accent} />}
-              />
-              <AppButton
-                title="Video"
-                variant="accent"
-                size="sm"
-                disabled={Boolean(activeCall)}
-                onPress={() => handleCall(item, 'video')}
-                leftIcon={<Video size={14} color="#020617" />}
-              />
+              <View style={styles.callIconRow}>
+                <Pressable
+                  disabled={Boolean(activeCall)}
+                  onPress={() => handleCall(item, 'audio')}
+                  style={[styles.iconPillBtn, { backgroundColor: palette.surfaceSecondary, opacity: activeCall ? 0.45 : 1 }]}
+                  accessibilityLabel="Audio call"
+                >
+                  <PhoneCall size={15} color={palette.textSecondary} />
+                </Pressable>
+                <Pressable
+                  disabled={Boolean(activeCall)}
+                  onPress={() => handleCall(item, 'video')}
+                  style={[styles.iconPillBtn, { backgroundColor: palette.surfaceSecondary, opacity: activeCall ? 0.45 : 1 }]}
+                  accessibilityLabel="Video call"
+                >
+                  <Video size={15} color={palette.textSecondary} />
+                </Pressable>
+                <AppButton
+                  title="Chat"
+                  size="sm"
+                  onPress={() => handleOpenChat(item.id)}
+                  leftIcon={<MessageSquare size={14} color={palette.primaryText} />}
+                />
+              </View>
             </View>
-          </View>
+          </Pressable>
         )}
       />
     </View>
@@ -413,7 +372,7 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
     gap: 12,
-    paddingBottom: 92,
+    paddingBottom: 32,
   },
   headerBlock: { gap: 10, marginBottom: 4 },
   segmentRow: {
@@ -438,18 +397,11 @@ const styles = StyleSheet.create({
     height: 44,
   },
   searchInput: { flex: 1, fontSize: 13.5 },
-  chipsRow: { gap: 8, paddingVertical: 2 },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
   card: {
     borderRadius: RADII.xl,
     borderWidth: 1,
     padding: 16,
-    gap: 10,
+    gap: 8,
   },
   cardTop: {
     flexDirection: 'row',
@@ -457,28 +409,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  cardTitle: { fontSize: 15.5, fontWeight: '800', lineHeight: 21, marginBottom: 3 },
+  cardTitle: { fontSize: 15.5, fontWeight: '700', lineHeight: 21, marginTop: 2 },
   cardDesc: { fontSize: 13, lineHeight: 19 },
-  metaLine: { paddingTop: 2 },
-  consRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardActions: {
+  cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingTop: 4,
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingTop: 10,
+    marginTop: 4,
+    borderTopWidth: 1,
   },
-  fab: {
-    position: 'absolute',
-    right: 18,
-    bottom: 18,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  consRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  callIconRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  iconPillBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 6,
   },
 });

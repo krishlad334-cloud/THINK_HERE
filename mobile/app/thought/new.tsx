@@ -5,7 +5,6 @@ import {
   Clock,
   FileText,
   Image as ImageIcon,
-  MessageSquare,
   Mic,
   Paperclip,
   Send,
@@ -248,7 +247,7 @@ export default function NewThoughtScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.flex, { backgroundColor: palette.background }]}
     >
-      {/* Clean Chat Header */}
+      {/* Clean Header */}
       <View
         style={[
           styles.header,
@@ -270,59 +269,47 @@ export default function NewThoughtScreen() {
           <ArrowLeft size={21} color={palette.text} />
         </Pressable>
 
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.headerTitle, { color: palette.text }]}>
-            {t('newChatTitle')}
-          </Text>
-          <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
-            {t('newChatSub')}
-          </Text>
-        </View>
+        <Text style={[styles.headerTitle, { color: palette.text, flex: 1 }]}>
+          {t('newChatTitle')}
+        </Text>
       </View>
 
       {preferredConsultant ? (
         <View
           style={[
             styles.prefBanner,
-            { backgroundColor: palette.accentSoft, borderBottomColor: palette.border },
+            { backgroundColor: palette.surfaceSecondary, borderBottomColor: palette.border },
           ]}
         >
-          <Text style={{ flex: 1, color: palette.text, fontSize: 12, fontWeight: '600' }}>
-            Preferred specialist:{' '}
-            <Text style={{ fontWeight: '800' }}>{preferredConsultant.name}</Text>
+          <Text style={{ flex: 1, color: palette.text, fontSize: 12.5, fontWeight: '500' }}>
+            Consultant:{' '}
+            <Text style={{ fontWeight: '700' }}>{preferredConsultant.name}</Text>
           </Text>
           <Pressable onPress={() => setPreferredConsultant(null)}>
-            <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '800' }}>Clear</Text>
+            <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>Clear</Text>
           </Pressable>
         </View>
       ) : null}
 
-      {/* Simple Chat Body */}
+      {/* Clean Chat Canvas */}
       <ScrollView
         ref={scrollRef}
         style={styles.flex}
-        contentContainerStyle={styles.chatBody}
+        contentContainerStyle={[
+          styles.chatBody,
+          sentBubbles.length === 0 && styles.emptyCenterBody,
+        ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
         {sentBubbles.length === 0 ? (
-          <View
-            style={[
-              styles.welcomeBubble,
-              { backgroundColor: palette.card, borderColor: palette.border },
-            ]}
-          >
-            <View style={[styles.welcomeIcon, { backgroundColor: palette.accentSoft }]}>
-              <MessageSquare size={18} color={palette.accent} />
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={{ color: palette.text, fontSize: 14, fontWeight: '800' }}>
-                {t('shareProblemTitle')}
-              </Text>
-              <Text style={{ color: palette.textSecondary, fontSize: 13, lineHeight: 19 }}>
-                {t('shareProblemDesc')}
-              </Text>
-            </View>
+          <View style={styles.emptyPromptWrap}>
+            <Text style={[styles.emptyPromptTitle, { color: palette.text }]}>
+              {t('shareProblemTitle')}
+            </Text>
+            <Text style={[styles.emptyPromptHint, { color: palette.textMuted }]}>
+              {t('newChatSub')}
+            </Text>
           </View>
         ) : (
           <View style={{ gap: 12 }}>
@@ -463,144 +450,153 @@ export default function NewThoughtScreen() {
         onRemove={(attId) => setAttachments((prev) => prev.filter((a) => a.id !== attId))}
       />
 
-      {/* Bottom ChatGPT-Style Problem Composer */}
+      {/* Spacious Full-Width ChatGPT-Style Problem Composer */}
       <View
         style={[
-          styles.composer,
+          styles.composerOuter,
           {
             paddingBottom: Math.max(12, insets.bottom),
-            backgroundColor: palette.surface,
-            borderTopColor: palette.border,
+            backgroundColor: palette.background,
           },
         ]}
       >
-        {isListening || isTranscribing ? (
-          <View style={styles.dictationRow}>
-            <Pressable
-              onPress={cancelDictation}
-              disabled={isTranscribing}
-              style={[
-                styles.compBtn,
-                { backgroundColor: palette.surfaceSecondary, opacity: isTranscribing ? 0.5 : 1 },
-              ]}
-              accessibilityLabel="Cancel voice dictation"
-            >
-              <X size={18} color={palette.textSecondary} />
-            </Pressable>
+        <View
+          style={[
+            styles.composerCard,
+            {
+              backgroundColor: palette.card,
+              borderColor: isListening || isTranscribing ? palette.accent : palette.border,
+            },
+          ]}
+        >
+          {isListening || isTranscribing ? (
+            <View style={styles.dictationRow}>
+              <Pressable
+                onPress={cancelDictation}
+                disabled={isTranscribing}
+                style={[
+                  styles.toolbarBtn,
+                  { backgroundColor: palette.surfaceSecondary, opacity: isTranscribing ? 0.5 : 1 },
+                ]}
+                accessibilityLabel="Cancel voice dictation"
+              >
+                <X size={18} color={palette.textSecondary} />
+              </Pressable>
 
-            <View
-              style={[
-                styles.dictationPill,
-                { backgroundColor: palette.inputBg, borderColor: palette.accent },
-              ]}
-            >
-              <View style={[styles.dictationDot, { backgroundColor: palette.accent }]} />
-              <Text style={{ color: palette.text, fontSize: 13, fontWeight: '700', flex: 1 }}>
-                {isTranscribing
-                  ? 'Converting speech to text...'
-                  : `Listening... ${formatAudioSeconds(dictationSeconds)}`}
-              </Text>
+              <View style={styles.dictationInfo}>
+                <View style={[styles.dictationDot, { backgroundColor: palette.accent }]} />
+                <Text style={{ color: palette.text, fontSize: 14, fontWeight: '600', flex: 1 }}>
+                  {isTranscribing
+                    ? 'Converting speech to text...'
+                    : `Listening... ${formatAudioSeconds(dictationSeconds)}`}
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={finishDictation}
+                disabled={isTranscribing}
+                style={[
+                  styles.sendCircle,
+                  { backgroundColor: palette.primary, opacity: isTranscribing ? 0.65 : 1 },
+                ]}
+                accessibilityLabel="Finish dictation and insert text"
+              >
+                {isTranscribing ? (
+                  <ActivityIndicator size="small" color={palette.primaryText} />
+                ) : (
+                  <Check size={18} color={palette.primaryText} />
+                )}
+              </Pressable>
             </View>
-
-            <Pressable
-              onPress={finishDictation}
-              disabled={isTranscribing}
-              style={[
-                styles.sendCircle,
-                { backgroundColor: palette.primary, opacity: isTranscribing ? 0.65 : 1 },
-              ]}
-              accessibilityLabel="Finish dictation and write text"
-            >
-              {isTranscribing ? (
-                <ActivityIndicator size="small" color={palette.primaryText} />
-              ) : (
-                <Check size={19} color={palette.primaryText} />
-              )}
-            </Pressable>
-          </View>
-        ) : (
-          <>
-            <Pressable
-              onPress={handlePickImage}
-              disabled={isUploading || isSending || composerDisabled}
-              style={styles.compBtn}
-              accessibilityLabel="Attach image"
-            >
-              <ImageIcon
-                size={20}
-                color={composerDisabled ? palette.textMuted : palette.accent}
+          ) : (
+            <>
+              <TextInput
+                value={inputText}
+                onChangeText={setInputText}
+                editable={!composerDisabled && !isSending}
+                placeholder={
+                  isUploading
+                    ? 'Uploading attachment...'
+                    : composerDisabled
+                      ? 'Sent! Tap "New Message" above to ask another...'
+                      : t('composerPlaceholder')
+                }
+                placeholderTextColor={palette.textMuted}
+                multiline
+                style={[styles.fullWidthInput, { color: palette.text }]}
               />
-            </Pressable>
-            <Pressable
-              onPress={handlePickDocument}
-              disabled={isUploading || isSending || composerDisabled}
-              style={styles.compBtn}
-              accessibilityLabel="Attach document"
-            >
-              <Paperclip
-                size={20}
-                color={composerDisabled ? palette.textMuted : palette.textSecondary}
-              />
-            </Pressable>
 
-            <TextInput
-              value={inputText}
-              onChangeText={setInputText}
-              editable={!composerDisabled && !isSending}
-              placeholder={
-                isUploading
-                  ? 'Uploading attachment...'
-                  : composerDisabled
-                    ? 'Sent! Tap "New Message" above to ask another...'
-                    : t('composerPlaceholder')
-              }
-              placeholderTextColor={palette.textMuted}
-              multiline
-              style={[
-                styles.compInput,
-                {
-                  backgroundColor: palette.inputBg,
-                  borderColor: palette.border,
-                  color: palette.text,
-                },
-              ]}
-            />
+              <View style={styles.toolbarRow}>
+                <View style={styles.toolbarLeft}>
+                  <Pressable
+                    onPress={handlePickImage}
+                    disabled={isUploading || isSending || composerDisabled}
+                    style={[styles.toolbarBtn, { backgroundColor: palette.surfaceSecondary }]}
+                    accessibilityLabel="Attach image"
+                  >
+                    <ImageIcon
+                      size={18}
+                      color={composerDisabled ? palette.textMuted : palette.textSecondary}
+                    />
+                  </Pressable>
+                  <Pressable
+                    onPress={handlePickDocument}
+                    disabled={isUploading || isSending || composerDisabled}
+                    style={[styles.toolbarBtn, { backgroundColor: palette.surfaceSecondary }]}
+                    accessibilityLabel="Attach document"
+                  >
+                    <Paperclip
+                      size={18}
+                      color={composerDisabled ? palette.textMuted : palette.textSecondary}
+                    />
+                  </Pressable>
+                </View>
 
-            <Pressable
-              onPress={startDictation}
-              disabled={isUploading || isSending || composerDisabled}
-              style={[
-                styles.compBtn,
-                { backgroundColor: palette.surfaceSecondary, opacity: composerDisabled ? 0.45 : 1 },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Speak your problem"
-            >
-              <Mic size={19} color={composerDisabled ? palette.textMuted : palette.accent} />
-            </Pressable>
+                <View style={styles.toolbarRight}>
+                  <Pressable
+                    onPress={startDictation}
+                    disabled={isUploading || isSending || composerDisabled}
+                    style={[
+                      styles.toolbarBtn,
+                      {
+                        backgroundColor: palette.surfaceSecondary,
+                        opacity: composerDisabled ? 0.45 : 1,
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Speak your problem"
+                  >
+                    <Mic size={18} color={composerDisabled ? palette.textMuted : palette.text} />
+                  </Pressable>
 
-            <Pressable
-              onPress={handleSend}
-              disabled={!canSend}
-              accessibilityLabel="Send message"
-              style={[
-                styles.sendCircle,
-                {
-                  backgroundColor: canSend ? palette.primary : palette.surfaceSecondary,
-                },
-              ]}
-            >
-              {isSending || isUploading ? (
-                <ActivityIndicator size="small" color={canSend ? palette.primaryText : palette.accent} />
-              ) : (
-                <Send
-                  size={18}
-                  color={canSend ? palette.primaryText : palette.textMuted}
-                />
-              )}
-            </Pressable>
-          </>
-        )}
+                  <Pressable
+                    onPress={handleSend}
+                    disabled={!canSend}
+                    accessibilityLabel="Send message"
+                    style={[
+                      styles.sendCircle,
+                      {
+                        backgroundColor: canSend ? palette.primary : palette.surfaceSecondary,
+                      },
+                    ]}
+                  >
+                    {isSending || isUploading ? (
+                      <ActivityIndicator
+                        size="small"
+                        color={canSend ? palette.primaryText : palette.accent}
+                      />
+                    ) : (
+                      <Send
+                        size={17}
+                        color={canSend ? palette.primaryText : palette.textMuted}
+                      />
+                    )}
+                  </Pressable>
+                </View>
+              </View>
+            </>
+          )}
+        </View>
       </View>
     </KeyboardAvoidingView>
   );
@@ -634,23 +630,28 @@ const styles = StyleSheet.create({
   },
   chatBody: {
     flexGrow: 1,
-    padding: 16,
+    padding: 18,
     justifyContent: 'flex-end',
   },
-  welcomeBubble: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    padding: 14,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    gap: 12,
-  },
-  welcomeIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
+  emptyCenterBody: {
     justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyPromptWrap: {
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    gap: 8,
+  },
+  emptyPromptTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    textAlign: 'center',
+    letterSpacing: -0.3,
+  },
+  emptyPromptHint: {
+    fontSize: 13.5,
+    textAlign: 'center',
+    lineHeight: 20,
   },
   sentRow: {
     alignItems: 'flex-end',
@@ -694,54 +695,66 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 999,
   },
-  composer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    paddingHorizontal: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    gap: 6,
+  composerOuter: {
+    paddingHorizontal: 14,
+    paddingTop: 6,
   },
-  compBtn: {
+  composerCard: {
+    borderRadius: 24,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 10,
+    gap: 10,
+  },
+  fullWidthInput: {
+    width: '100%',
+    minHeight: 48,
+    maxHeight: 150,
+    fontSize: 15,
+    lineHeight: 21,
+    textAlignVertical: 'top',
+  },
+  toolbarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  toolbarLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  toolbarRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  toolbarBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendCircle: {
     width: 38,
     height: 38,
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  compInput: {
-    flex: 1,
-    minHeight: 40,
-    maxHeight: 120,
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    fontSize: 14,
-  },
-  sendCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   dictationRow: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    minHeight: 42,
+    gap: 10,
+    minHeight: 44,
   },
-  dictationPill: {
+  dictationInfo: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    paddingHorizontal: 14,
   },
   dictationDot: {
     width: 9,

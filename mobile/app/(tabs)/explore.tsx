@@ -10,8 +10,6 @@ import {
   MessageSquare,
   Search,
   ShieldCheck,
-  Sparkles,
-  Star,
   TrendingUp,
   Upload,
   Users,
@@ -35,7 +33,7 @@ import { QueryStateCard } from '@/components/QueryStateCard';
 import { SkeletonCardList } from '@/components/SkeletonCard';
 import { UserAvatar } from '@/components/UserAvatar';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
-import { JOB_INDUSTRIES, WORK_MODE_FILTERS } from '@/constants/jobsCatalog';
+import { WORK_MODE_FILTERS } from '@/constants/jobsCatalog';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -48,20 +46,11 @@ import {
   useThoughtsQuery,
   useToggleSaveJobMutation,
 } from '@/hooks/useWorkspaceData';
-import { BRAND_COLORS, RADII } from '@/theme/tokens';
+import { RADII } from '@/theme/tokens';
 import { User } from '@/types';
 import { formatDate } from '@/utils/formatters';
 import { rankJobsByResume } from '@/utils/resumeAnalyzer';
 import { isConsultantThought } from '@/utils/thoughtFilters';
-
-const SKILL_CHIPS = [
-  'All',
-  'System Architecture',
-  'Career Transition',
-  'Go-To-Market',
-  'UI/UX Design',
-  'Resume ATS Overhaul',
-];
 
 export default function ExploreOrAnalyticsTab() {
   const { role } = useAuth();
@@ -83,10 +72,8 @@ function ClientExploreHub() {
   const toggleSaveJob = useToggleSaveJobMutation();
 
   const [section, setSection] = useState<'consultants' | 'jobs'>('consultants');
-  const [filterSkill, setFilterSkill] = useState('All');
   const [consQuery, setConsQuery] = useState('');
 
-  const [selectedIndustry, setSelectedIndustry] = useState<string>('All Industries');
   const [selectedWorkMode, setSelectedWorkMode] = useState<string>('All');
   const [jobQuery, setJobQuery] = useState('');
   const [jobPageLimit, setJobPageLimit] = useState(15);
@@ -102,24 +89,20 @@ function ClientExploreHub() {
   );
 
   const filteredConsultants = useMemo(() => {
+    const q = consQuery.trim().toLowerCase();
+    if (!q) return consultants;
     return consultants.filter((c) => {
-      if (filterSkill !== 'All' && !(c.skills || []).includes(filterSkill)) return false;
-      if (consQuery.trim()) {
-        const q = consQuery.toLowerCase();
-        const hit =
-          c.name?.toLowerCase().includes(q) ||
-          (c.title || c.headline || '').toLowerCase().includes(q) ||
-          (c.skills || []).some((s) => s.toLowerCase().includes(q));
-        if (!hit) return false;
-      }
-      return true;
+      return (
+        c.name?.toLowerCase().includes(q) ||
+        (c.title || c.headline || '').toLowerCase().includes(q) ||
+        (c.skills || []).some((s) => s.toLowerCase().includes(q))
+      );
     });
-  }, [consultants, filterSkill, consQuery]);
+  }, [consultants, consQuery]);
 
   const filteredJobs = useMemo(() => {
     const q = jobQuery.trim().toLowerCase();
     return rankedJobs.filter((job) => {
-      if (selectedIndustry !== 'All Industries' && job.industry !== selectedIndustry) return false;
       if (selectedWorkMode === 'Recommended' && !job.isRecommended) return false;
       if (selectedWorkMode === 'Remote' && !job.location.toLowerCase().includes('remote')) return false;
       if (selectedWorkMode === 'Hybrid' && !job.location.toLowerCase().includes('hybrid')) return false;
@@ -135,7 +118,7 @@ function ClientExploreHub() {
         (job.skills || []).some((s) => s.toLowerCase().includes(q))
       );
     });
-  }, [rankedJobs, selectedIndustry, selectedWorkMode, jobQuery]);
+  }, [rankedJobs, selectedWorkMode, jobQuery]);
 
   const handleBookConsultant = (consultant: User) => {
     const existingConv = conversations.find(
@@ -146,9 +129,9 @@ function ClientExploreHub() {
       return;
     }
     const matchingThought = thoughts.find(
-      (t) =>
-        String(t.assignedConsultantId) === String(consultant.id) ||
-        t.assignedConsultantName === consultant.name
+      (item) =>
+        String(item.assignedConsultantId) === String(consultant.id) ||
+        item.assignedConsultantName === consultant.name
     );
     if (matchingThought) {
       router.push(`/thought/${matchingThought.id}`);
@@ -157,10 +140,10 @@ function ClientExploreHub() {
     setPreferredConsultant(consultant);
     showToast(
       'Consultant Selected',
-      `Tap the + button on Home to start a consultation with ${consultant.name}.`,
+      `Tap the + button to start a consultation with ${consultant.name}.`,
       'info'
     );
-    router.push('/(tabs)');
+    router.push('/thought/new');
   };
 
   return (
@@ -168,10 +151,6 @@ function ClientExploreHub() {
       <AppHeader title={t('exploreTitle')} />
 
       <View style={styles.topControls}>
-        <Text style={{ color: palette.textMuted, fontSize: 11.5, lineHeight: 16 }}>
-          {t('exploreBannerText')}
-        </Text>
-        {/* Sub-navigation between Specialists & Jobs + Saved Solutions */}
         <View
           style={[
             styles.segmentRow,
@@ -184,12 +163,12 @@ function ClientExploreHub() {
           >
             <Text
               style={{
-                fontSize: 12.5,
-                fontWeight: section === 'consultants' ? '800' : '600',
+                fontSize: 13,
+                fontWeight: section === 'consultants' ? '700' : '500',
                 color: section === 'consultants' ? palette.text : palette.textMuted,
               }}
             >
-              {t('findSpecialists')}
+              Specialists
             </Text>
           </Pressable>
           <Pressable
@@ -198,29 +177,15 @@ function ClientExploreHub() {
           >
             <Text
               style={{
-                fontSize: 12.5,
-                fontWeight: section === 'jobs' ? '800' : '600',
+                fontSize: 13,
+                fontWeight: section === 'jobs' ? '700' : '500',
                 color: section === 'jobs' ? palette.text : palette.textMuted,
               }}
             >
-              {t('jobCareerHub')}
+              Jobs
             </Text>
           </Pressable>
         </View>
-
-        <Pressable
-          onPress={() => router.push('/saved-solutions')}
-          style={[
-            styles.savedBanner,
-            { backgroundColor: palette.card, borderColor: palette.border },
-          ]}
-        >
-          <Bookmark size={16} color={BRAND_COLORS.accentYellow} />
-          <Text style={{ flex: 1, color: palette.text, fontSize: 12.5, fontWeight: '700' }}>
-            View My Saved Solutions &amp; Bookmarked Roadmaps
-          </Text>
-          <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '800' }}>Open →</Text>
-        </Pressable>
       </View>
 
       {section === 'consultants' ? (
@@ -232,7 +197,7 @@ function ClientExploreHub() {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
           }
           ListHeaderComponent={
-            <View style={{ gap: 10, marginBottom: 4 }}>
+            <View style={styles.searchRow}>
               <View
                 style={[
                   styles.searchBar,
@@ -243,7 +208,7 @@ function ClientExploreHub() {
                 <TextInput
                   value={consQuery}
                   onChangeText={setConsQuery}
-                  placeholder="Search consultants by skill or name..."
+                  placeholder="Search specialists..."
                   placeholderTextColor={palette.textMuted}
                   style={[styles.searchInput, { color: palette.text }]}
                 />
@@ -254,34 +219,16 @@ function ClientExploreHub() {
                 ) : null}
               </View>
 
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-                {SKILL_CHIPS.map((skill) => {
-                  const active = filterSkill === skill;
-                  return (
-                    <Pressable
-                      key={skill}
-                      onPress={() => setFilterSkill(skill)}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: active ? palette.primary : palette.surface,
-                          borderColor: active ? palette.primary : palette.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 11.5,
-                          fontWeight: '700',
-                          color: active ? palette.primaryText : palette.textSecondary,
-                        }}
-                      >
-                        {skill}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+              <Pressable
+                onPress={() => router.push('/saved-solutions')}
+                style={[
+                  styles.savedIconBtn,
+                  { backgroundColor: palette.card, borderColor: palette.border },
+                ]}
+                accessibilityLabel="Saved Solutions"
+              >
+                <Bookmark size={18} color={palette.textSecondary} />
+              </Pressable>
             </View>
           }
           ListEmptyComponent={
@@ -290,17 +237,17 @@ function ClientExploreHub() {
             ) : isError ? (
               <QueryStateCard
                 mode="error"
-                title="Unable to load consultants"
+                title="Unable to load specialists"
                 message={(error as Error)?.message}
                 onRetry={() => { refetch(); }}
               />
             ) : (
               <EmptyState
-                icon={<ShieldCheck size={24} color={palette.accent} />}
-                title="No consultants match your filters"
-                description="Try clearing your skill filter or tap + on Home to share your thought."
-                actionLabel="Go to Home"
-                onAction={() => router.push('/(tabs)')}
+                icon={<ShieldCheck size={22} color={palette.accent} />}
+                title="No specialists found"
+                description="Try another name or specialty."
+                actionLabel="Clear Search"
+                onAction={() => setConsQuery('')}
               />
             )
           }
@@ -316,7 +263,7 @@ function ClientExploreHub() {
                   src={item.avatar}
                   name={item.name}
                   role="consultant"
-                  size="lg"
+                  size="md"
                   rounded="xl"
                 />
                 <View style={{ flex: 1, gap: 2 }}>
@@ -326,51 +273,27 @@ function ClientExploreHub() {
                     </Text>
                     {item.isVerified ? <VerifiedBadge size="xs" /> : null}
                   </View>
-                  <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
-                    {item.title}
+                  <Text style={{ color: palette.textSecondary, fontSize: 12.5, fontWeight: '500' }} numberOfLines={1}>
+                    {item.title || item.headline || 'Specialist'}
                   </Text>
-                  <View style={styles.ratingRow}>
-                    <Star size={13} color="#f59e0b" fill="#f59e0b" />
-                    <Text style={{ color: palette.text, fontSize: 11.5, fontWeight: '800' }}>
-                      {item.rating || '5.0'}
-                    </Text>
-                    <Text style={{ color: palette.textMuted, fontSize: 11 }}>
-                      ({item.reviewsCount || 0}) • {item.location || 'Remote'}
-                    </Text>
-                  </View>
+                  <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
+                    {item.location || 'Remote'} · Replies {item.responseTime || '< 2h'}
+                  </Text>
                 </View>
-              </View>
-
-              {item.bio ? (
-                <Text style={{ color: palette.textSecondary, fontSize: 12.5, lineHeight: 18 }} numberOfLines={2}>
-                  {item.bio}
-                </Text>
-              ) : null}
-
-              <View style={styles.skillsWrap}>
-                {(item.skills || []).slice(0, 4).map((skill, idx) => (
-                  <View key={idx} style={[styles.skillBadge, { backgroundColor: palette.surfaceSecondary }]}>
-                    <Text style={{ color: palette.textSecondary, fontSize: 10.5, fontWeight: '700' }}>
-                      {skill}
-                    </Text>
-                  </View>
-                ))}
               </View>
 
               <View style={[styles.consFooter, { borderTopColor: palette.borderSubtle }]}>
-                <View>
-                  <Text style={[styles.rateVal, { color: palette.text }]}>
-                    ${item.hourlyRate || 150}
-                    <Text style={{ fontSize: 11, fontWeight: '500', color: palette.textMuted }}>
-                      /hr • {item.responseTime || '< 2h'}
-                    </Text>
+                <Text style={[styles.rateVal, { color: palette.text }]}>
+                  ${item.hourlyRate || 150}
+                  <Text style={{ fontSize: 12, fontWeight: '500', color: palette.textMuted }}>
+                    /hr
                   </Text>
-                </View>
+                </Text>
                 <AppButton
-                  title="Book / Consult"
+                  title="Consult"
                   size="sm"
                   onPress={() => handleBookConsultant(item)}
-                  leftIcon={<MessageSquare size={14} color={BRAND_COLORS.brandSecondary} />}
+                  leftIcon={<MessageSquare size={14} color={palette.primaryText} />}
                 />
               </View>
             </View>
@@ -383,31 +306,31 @@ function ClientExploreHub() {
           contentContainerStyle={styles.listContent}
           ListHeaderComponent={
             <View style={{ gap: 10, marginBottom: 4 }}>
-              {/* Resume Analyzer Banner */}
               <Pressable
                 onPress={() => router.push('/jobs/resume')}
                 style={[
-                  styles.resumeBanner,
-                  { backgroundColor: palette.primary },
+                  styles.resumeRow,
+                  { backgroundColor: palette.card, borderColor: palette.border },
                 ]}
               >
-                <View style={styles.resumeBannerIcon}>
-                  <Upload size={20} color={BRAND_COLORS.brandSecondary} />
+                <View style={[styles.resumeIcon, { backgroundColor: palette.surfaceSecondary }]}>
+                  <Upload size={17} color={palette.text} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: '#ffffff', fontSize: 14, fontWeight: '800' }}>
-                    {resumeProfile ? 'Resume Matched & Active' : 'Upload & Analyze Resume'}
+                  <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '700' }}>
+                    {resumeProfile ? 'Resume Active' : 'Upload Resume'}
                   </Text>
-                  <Text style={{ color: '#cbd5e1', fontSize: 11.5, marginTop: 2 }}>
+                  <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
                     {resumeProfile
-                      ? `${resumeProfile.skills.length} skills • ${recommendedCount} recommended jobs`
-                      : 'Match across 21 industries with AI skill scoring'}
+                      ? `${resumeProfile.skills.length} skills · ${recommendedCount} matches`
+                      : 'Match skills to open jobs'}
                   </Text>
                 </View>
-                <Sparkles size={18} color={BRAND_COLORS.brandSecondary} />
+                <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>
+                  {resumeProfile ? 'Edit' : 'Upload'}
+                </Text>
               </Pressable>
 
-              {/* Search */}
               <View
                 style={[
                   styles.searchBar,
@@ -429,7 +352,6 @@ function ClientExploreHub() {
                 ) : null}
               </View>
 
-              {/* Work Mode Chips */}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
                 {WORK_MODE_FILTERS.map((mode) => {
                   const active = selectedWorkMode === mode;
@@ -447,8 +369,8 @@ function ClientExploreHub() {
                     >
                       <Text
                         style={{
-                          fontSize: 11.5,
-                          fontWeight: '700',
+                          fontSize: 12,
+                          fontWeight: '600',
                           color: active ? palette.primaryText : palette.textSecondary,
                         }}
                       >
@@ -458,50 +380,15 @@ function ClientExploreHub() {
                   );
                 })}
               </ScrollView>
-
-              {/* Industry Chips */}
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-                {JOB_INDUSTRIES.map((ind) => {
-                  const active = selectedIndustry === ind;
-                  return (
-                    <Pressable
-                      key={ind}
-                      onPress={() => setSelectedIndustry(ind)}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: active ? palette.accentSoft : palette.surface,
-                          borderColor: active ? palette.accent : palette.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: '700',
-                          color: active ? palette.accentText : palette.textMuted,
-                        }}
-                      >
-                        {ind}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-
-              <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
-                Showing {Math.min(jobPageLimit, filteredJobs.length)} of {filteredJobs.length} roles
-              </Text>
             </View>
           }
           ListEmptyComponent={
             <EmptyState
-              icon={<Briefcase size={24} color={palette.accent} />}
-              title="No jobs matched those filters"
-              description="Reset your industry or work mode filter to explore all 21 sectors."
+              icon={<Briefcase size={22} color={palette.accent} />}
+              title="No matching jobs"
+              description="Reset your filter or search query to see more roles."
               actionLabel="Reset Filters"
               onAction={() => {
-                setSelectedIndustry('All Industries');
                 setSelectedWorkMode('All');
                 setJobQuery('');
               }}
@@ -510,7 +397,7 @@ function ClientExploreHub() {
           ListFooterComponent={
             filteredJobs.length > jobPageLimit ? (
               <AppButton
-                title={`Load More Jobs (${filteredJobs.length - jobPageLimit} remaining)`}
+                title={`Load More (${filteredJobs.length - jobPageLimit} more)`}
                 variant="outline"
                 onPress={() => setJobPageLimit((p) => p + 15)}
                 fullWidth
@@ -525,72 +412,45 @@ function ClientExploreHub() {
               ]}
             >
               <View style={styles.jobTop}>
-                <View style={[styles.catChip, { backgroundColor: palette.accentSoft }]}>
-                  <Text style={{ color: palette.accentText, fontSize: 10.5, fontWeight: '700' }}>
-                    {item.industry}
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[styles.jobTitle, { color: palette.text }]}>{item.title}</Text>
+                  <Text style={{ color: palette.textSecondary, fontSize: 12.5, fontWeight: '600' }}>
+                    {item.company} · {item.industry}
                   </Text>
                 </View>
-                <View style={[styles.matchBadge, { backgroundColor: palette.successSoft }]}>
-                  <Text style={{ color: palette.success, fontSize: 10.5, fontWeight: '800' }}>
-                    {item.matchPercentage} Match
-                  </Text>
-                </View>
+                <Pressable
+                  onPress={() => toggleSaveJob.mutate(item.id)}
+                  hitSlop={8}
+                  style={styles.bookmarkBtn}
+                >
+                  <Bookmark
+                    size={17}
+                    color={item.isSaved ? palette.accent : palette.textMuted}
+                    fill={item.isSaved ? palette.accent : 'none'}
+                  />
+                </Pressable>
               </View>
-
-              <Text style={[styles.jobTitle, { color: palette.text }]}>{item.title}</Text>
-              <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '700' }}>
-                {item.company}
-              </Text>
 
               <View style={styles.jobMeta}>
                 <MapPin size={12} color={palette.textMuted} />
-                <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
-                  {item.location} • {item.type} • {item.salary}
+                <Text style={{ color: palette.textMuted, fontSize: 12 }} numberOfLines={1}>
+                  {item.location} · {item.salary} · {item.matchPercentage} match
                 </Text>
               </View>
 
-              <Text style={{ color: palette.textSecondary, fontSize: 12, lineHeight: 17 }} numberOfLines={2}>
-                {item.description}
-              </Text>
-
-              <View style={styles.skillsWrap}>
-                {(item.skills || []).slice(0, 4).map((s, idx) => (
-                  <View key={idx} style={[styles.skillBadge, { backgroundColor: palette.surfaceSecondary }]}>
-                    <Text style={{ color: palette.textSecondary, fontSize: 10.5, fontWeight: '600' }}>
-                      {s}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-
-              <View style={styles.jobActions}>
-                <Pressable
-                  onPress={() => toggleSaveJob.mutate(item.id)}
-                  style={[
-                    styles.saveJobBtn,
-                    {
-                      borderColor: item.isSaved ? BRAND_COLORS.accentYellow : palette.border,
-                      backgroundColor: item.isSaved ? palette.warningSoft : palette.surface,
-                    },
-                  ]}
-                >
-                  <Bookmark
-                    size={16}
-                    color={item.isSaved ? '#d97706' : palette.textMuted}
-                    fill={item.isSaved ? '#d97706' : 'none'}
+              <AppButton
+                title={item.isApplied ? 'Applied' : 'Apply'}
+                variant={item.isApplied ? 'outline' : 'primary'}
+                disabled={Boolean(item.isApplied)}
+                size="sm"
+                onPress={() => router.push(`/jobs/apply/${item.id}`)}
+                leftIcon={
+                  <FileText
+                    size={14}
+                    color={item.isApplied ? palette.textSecondary : palette.primaryText}
                   />
-                </Pressable>
-
-                <AppButton
-                  title={item.isApplied ? 'Applied ✓' : 'Easy Apply'}
-                  variant={item.isApplied ? 'outline' : 'primary'}
-                  disabled={Boolean(item.isApplied)}
-                  size="sm"
-                  onPress={() => router.push(`/jobs/apply/${item.id}`)}
-                  leftIcon={<FileText size={14} color={item.isApplied ? palette.success : BRAND_COLORS.brandSecondary} />}
-                  style={{ flex: 1 }}
-                />
-              </View>
+                }
+              />
             </View>
           )}
         />
@@ -607,14 +467,14 @@ function ConsultantAnalyticsView() {
   const [referenceDate] = useState(() => new Date());
 
   const myConsultations = useMemo(
-    () => thoughts.filter((t) => isConsultantThought(t, user)),
+    () => thoughts.filter((item) => isConsultantThought(item, user)),
     [thoughts, user]
   );
 
   const completedConsultations = useMemo(
     () =>
       myConsultations.filter(
-        (t) => t.status === 'resolved' || t.status === 'answered' || t.status === 'closed'
+        (item) => item.status === 'resolved' || item.status === 'answered' || item.status === 'closed'
       ),
     [myConsultations]
   );
@@ -624,8 +484,8 @@ function ConsultantAnalyticsView() {
 
   const domainBreakdown = useMemo(() => {
     const counts = new Map<string, number>();
-    myConsultations.forEach((t) => {
-      const cat = t.category || 'General Consultation';
+    myConsultations.forEach((item) => {
+      const cat = item.category || 'General';
       counts.set(cat, (counts.get(cat) || 0) + 1);
     });
     const total = myConsultations.length || 1;
@@ -650,8 +510,8 @@ function ConsultantAnalyticsView() {
       });
     }
     const byKey = new Map(months.map((m) => [m.key, m]));
-    completedConsultations.forEach((t) => {
-      const src = t.updatedAt || t.createdAt;
+    completedConsultations.forEach((item) => {
+      const src = item.updatedAt || item.createdAt;
       if (!src) return;
       const dt = new Date(src);
       const bucket = byKey.get(`${dt.getFullYear()}-${dt.getMonth()}`);
@@ -664,7 +524,7 @@ function ConsultantAnalyticsView() {
 
   return (
     <View style={[styles.flex, { backgroundColor: palette.background }]}>
-      <AppHeader title="Earnings & Analytics" />
+      <AppHeader title="Analytics" />
 
       <ScrollView
         contentContainerStyle={styles.analyticsScroll}
@@ -674,67 +534,63 @@ function ConsultantAnalyticsView() {
       >
         <View style={styles.kpiGrid}>
           <View style={[styles.kpiCard, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            <Text style={[styles.kpiLabel, { color: palette.textMuted }]}>EST. REVENUE</Text>
+            <Text style={[styles.kpiLabel, { color: palette.textMuted }]}>Revenue</Text>
             <Text style={[styles.kpiVal, { color: palette.text }]}>
               ${estimatedRevenue.toLocaleString()}
             </Text>
             <View style={styles.kpiMeta}>
               <TrendingUp size={13} color={palette.accent} />
-              <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '700' }}>
+              <Text style={{ color: palette.textSecondary, fontSize: 11.5, fontWeight: '600' }}>
                 {completedConsultations.length} completed
               </Text>
             </View>
           </View>
 
           <View style={[styles.kpiCard, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            <Text style={[styles.kpiLabel, { color: palette.textMuted }]}>ENGAGEMENTS</Text>
+            <Text style={[styles.kpiLabel, { color: palette.textMuted }]}>Sessions</Text>
             <Text style={[styles.kpiVal, { color: palette.text }]}>{myConsultations.length}</Text>
             <View style={styles.kpiMeta}>
-              <Clock size={13} color="#f59e0b" />
-              <Text style={{ color: palette.textSecondary, fontSize: 11, fontWeight: '600' }}>
-                SLA {user?.responseTime || '< 2h'}
+              <Clock size={13} color={palette.textMuted} />
+              <Text style={{ color: palette.textSecondary, fontSize: 11.5, fontWeight: '600' }}>
+                Response {user?.responseTime || '< 2h'}
               </Text>
             </View>
           </View>
 
           <View style={[styles.kpiCard, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            <Text style={[styles.kpiLabel, { color: palette.textMuted }]}>RATING</Text>
+            <Text style={[styles.kpiLabel, { color: palette.textMuted }]}>Rating</Text>
             <Text style={[styles.kpiVal, { color: palette.text }]}>
-              {user?.rating || 5.0}{' '}
-              <Text style={{ fontSize: 13, color: palette.textMuted }}>/ 5</Text>
+              {user?.rating || 5.0}
+              <Text style={{ fontSize: 13, color: palette.textMuted }}> / 5</Text>
             </Text>
-            <View style={styles.kpiMeta}>
-              <Star size={13} color="#f59e0b" fill="#f59e0b" />
-              <Text style={{ color: '#d97706', fontSize: 11, fontWeight: '700' }}>
-                {user?.reviewsCount || 0} reviews
-              </Text>
-            </View>
+            <Text style={{ color: palette.textSecondary, fontSize: 11.5, fontWeight: '600', marginTop: 2 }}>
+              {user?.reviewsCount || 0} reviews
+            </Text>
           </View>
 
           <View style={[styles.kpiCard, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            <Text style={[styles.kpiLabel, { color: palette.textMuted }]}>HOURLY RATE</Text>
-            <Text style={[styles.kpiVal, { color: palette.accent }]}>${hourlyRate}</Text>
+            <Text style={[styles.kpiLabel, { color: palette.textMuted }]}>Hourly Rate</Text>
+            <Text style={[styles.kpiVal, { color: palette.text }]}>${hourlyRate}</Text>
             <View style={styles.kpiMeta}>
-              <Users size={13} color={palette.textSecondary} />
-              <Text style={{ color: palette.textSecondary, fontSize: 11, fontWeight: '600' }}>
+              <Users size={13} color={palette.textMuted} />
+              <Text style={{ color: palette.textSecondary, fontSize: 11.5, fontWeight: '600' }}>
                 Standard tier
               </Text>
             </View>
           </View>
         </View>
 
-        {/* 6-Month Chart */}
         <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
           <View style={styles.chartHeader}>
             <View>
               <Text style={[styles.chartTitle, { color: palette.text }]}>
-                Monthly Earnings Velocity
+                Monthly Earnings
               </Text>
-              <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
-                Completed consultations (last 6 months)
+              <Text style={{ color: palette.textMuted, fontSize: 12 }}>
+                Last 6 months
               </Text>
             </View>
-            <BarChart3 size={20} color={palette.accent} />
+            <BarChart3 size={19} color={palette.textMuted} />
           </View>
 
           <View style={styles.barsContainer}>
@@ -742,7 +598,7 @@ function ConsultantAnalyticsView() {
               const pct = d.earnings > 0 ? Math.max(14, Math.round((d.earnings / maxEarnings) * 100)) : 8;
               return (
                 <View key={d.key} style={styles.barCol}>
-                  <Text style={{ color: palette.textMuted, fontSize: 10, fontWeight: '700' }}>
+                  <Text style={{ color: palette.textMuted, fontSize: 10, fontWeight: '600' }}>
                     ${d.earnings}
                   </Text>
                   <View style={[styles.barTrack, { backgroundColor: palette.surfaceSecondary }]}>
@@ -753,7 +609,7 @@ function ConsultantAnalyticsView() {
                       ]}
                     />
                   </View>
-                  <Text style={{ color: palette.text, fontSize: 11, fontWeight: '800' }}>
+                  <Text style={{ color: palette.text, fontSize: 11, fontWeight: '700' }}>
                     {d.month}
                   </Text>
                 </View>
@@ -762,22 +618,21 @@ function ConsultantAnalyticsView() {
           </View>
         </View>
 
-        {/* Domain Breakdown */}
         <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
-          <Text style={[styles.chartTitle, { color: palette.text }]}>Consultations by Domain</Text>
+          <Text style={[styles.chartTitle, { color: palette.text }]}>By Domain</Text>
           {domainBreakdown.length === 0 ? (
-            <Text style={{ color: palette.textMuted, fontSize: 12.5, paddingVertical: 12 }}>
-              Claim client OverThinks to populate domain analytics.
+            <Text style={{ color: palette.textMuted, fontSize: 12.5, paddingVertical: 10 }}>
+              Accept client requests to populate domain breakdown.
             </Text>
           ) : (
             <View style={{ gap: 12, marginTop: 6 }}>
               {domainBreakdown.map((item) => (
                 <View key={item.name} style={{ gap: 5 }}>
                   <View style={styles.domainRow}>
-                    <Text style={{ color: palette.text, fontSize: 12.5, fontWeight: '700' }}>
+                    <Text style={{ color: palette.text, fontSize: 12.5, fontWeight: '600' }}>
                       {item.name}
                     </Text>
-                    <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '700' }}>
+                    <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
                       {item.percentage}% ({item.count})
                     </Text>
                   </View>
@@ -795,14 +650,13 @@ function ConsultantAnalyticsView() {
           )}
         </View>
 
-        {/* Completed List */}
         <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
           <Text style={[styles.chartTitle, { color: palette.text }]}>
-            Completed Consultations ({completedConsultations.length})
+            Completed ({completedConsultations.length})
           </Text>
           {completedConsultations.length === 0 ? (
-            <Text style={{ color: palette.textMuted, fontSize: 12.5, paddingVertical: 10 }}>
-              No completed consultations yet. Deliver a solution reply to record one here.
+            <Text style={{ color: palette.textMuted, fontSize: 12.5, paddingVertical: 8 }}>
+              No completed consultations yet.
             </Text>
           ) : (
             <View style={{ gap: 10, marginTop: 6 }}>
@@ -812,20 +666,20 @@ function ConsultantAnalyticsView() {
                   style={[styles.completedRow, { borderTopColor: palette.borderSubtle }]}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: palette.text, fontSize: 13, fontWeight: '800' }} numberOfLines={1}>
+                    <Text style={{ color: palette.text, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
                       {row.title}
                     </Text>
-                    <Text style={{ color: palette.textMuted, fontSize: 11 }}>
-                      {row.clientName} • {formatDate(row.updatedAt || row.createdAt)}
+                    <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
+                      {row.clientName} · {formatDate(row.updatedAt || row.createdAt)}
                     </Text>
                   </View>
                   <View style={styles.completedRight}>
-                    <Text style={{ color: palette.text, fontSize: 13, fontWeight: '900' }}>
+                    <Text style={{ color: palette.text, fontSize: 13, fontWeight: '800' }}>
                       ${hourlyRate}
                     </Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                       <CheckCircle size={11} color={palette.accent} />
-                      <Text style={{ color: palette.accent, fontSize: 10.5, fontWeight: '700' }}>
+                      <Text style={{ color: palette.textMuted, fontSize: 11, fontWeight: '600' }}>
                         {row.status}
                       </Text>
                     </View>
@@ -845,7 +699,6 @@ const styles = StyleSheet.create({
   topControls: {
     paddingHorizontal: 16,
     paddingTop: 12,
-    gap: 10,
   },
   segmentRow: {
     flexDirection: 'row',
@@ -859,21 +712,19 @@ const styles = StyleSheet.create({
     borderRadius: RADII.sm,
     alignItems: 'center',
   },
-  savedBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-  },
   listContent: {
     padding: 16,
     gap: 12,
     paddingBottom: 28,
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
   searchBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -883,9 +734,17 @@ const styles = StyleSheet.create({
     height: 44,
   },
   searchInput: { flex: 1, fontSize: 13.5 },
+  savedIconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   chipsRow: { gap: 8, paddingVertical: 2 },
   chip: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
@@ -906,10 +765,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
   },
-  consName: { fontSize: 15.5, fontWeight: '800', flexShrink: 1 },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  skillsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  skillBadge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8 },
+  consName: { fontSize: 15, fontWeight: '700', flexShrink: 1 },
   consFooter: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -917,45 +773,33 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopWidth: 1,
   },
-  rateVal: { fontSize: 16, fontWeight: '900' },
-  resumeBanner: {
+  rateVal: { fontSize: 15.5, fontWeight: '800' },
+  resumeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 14,
-    borderRadius: RADII.xl,
+    padding: 12,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
   },
-  resumeBannerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+  resumeIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   jobTop: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-  },
-  catChip: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
-  matchBadge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
-  jobTitle: { fontSize: 15.5, fontWeight: '800', lineHeight: 21 },
-  jobMeta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  jobActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
-    marginTop: 4,
   },
-  saveJobBtn: {
-    width: 40,
-    height: 38,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+  bookmarkBtn: {
+    padding: 4,
   },
+  jobTitle: { fontSize: 15.5, fontWeight: '700', lineHeight: 21 },
+  jobMeta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   analyticsScroll: { padding: 16, gap: 12, paddingBottom: 28 },
   kpiGrid: {
     flexDirection: 'row',
@@ -969,15 +813,15 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 4,
   },
-  kpiLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
-  kpiVal: { fontSize: 24, fontWeight: '900' },
+  kpiLabel: { fontSize: 12, fontWeight: '600' },
+  kpiVal: { fontSize: 22, fontWeight: '800' },
   kpiMeta: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
   chartHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  chartTitle: { fontSize: 15.5, fontWeight: '800' },
+  chartTitle: { fontSize: 15.5, fontWeight: '700' },
   barsContainer: {
     flexDirection: 'row',
     alignItems: 'flex-end',

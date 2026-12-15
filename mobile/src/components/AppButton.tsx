@@ -43,7 +43,11 @@ export function AppButton({
   const getColors = () => {
     switch (variant) {
       case 'accent':
-        return { bg: palette.accent, fg: '#020617', border: palette.accent };
+        return {
+          bg: palette.accent,
+          fg: palette.mode === 'dark' ? '#09090f' : '#ffffff',
+          border: palette.accent,
+        };
       case 'outline':
         return { bg: palette.surface, fg: palette.text, border: palette.border };
       case 'ghost':
@@ -98,9 +102,10 @@ export function AppButton({
 
 const styles = StyleSheet.create({
   btn: {
-    borderRadius: RADII.md,
+    borderRadius: RADII.lg,
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 42,
   },
   fullWidth: {
     width: '100%',

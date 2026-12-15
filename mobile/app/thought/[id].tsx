@@ -8,7 +8,6 @@ import {
   MessageSquare,
   Send,
   Share2,
-  Sparkles,
 } from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
@@ -40,7 +39,7 @@ import {
   useTriggerAIFallbackMutation,
   useUpdateThoughtStatusMutation,
 } from '@/hooks/useWorkspaceData';
-import { BRAND_COLORS, RADII } from '@/theme/tokens';
+import { RADII } from '@/theme/tokens';
 import { shareOrDownloadAttachment } from '@/utils/fileActions';
 import { formatDate, timeAgo } from '@/utils/formatters';
 
@@ -121,7 +120,7 @@ export default function ThoughtDetailScreen() {
           <ArrowLeft size={20} color={palette.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: palette.text }]} numberOfLines={1}>
-          Thought #{String(id || '').slice(-6)}
+          Consultation Details
         </Text>
         {thought ? (
           <Pressable
@@ -129,14 +128,14 @@ export default function ThoughtDetailScreen() {
             style={[
               styles.saveBtn,
               {
-                backgroundColor: thought.isSaved ? palette.warningSoft : palette.surfaceSecondary,
+                backgroundColor: palette.surfaceSecondary,
               },
             ]}
           >
             <Bookmark
               size={18}
-              color={thought.isSaved ? '#d97706' : palette.textMuted}
-              fill={thought.isSaved ? '#d97706' : 'none'}
+              color={thought.isSaved ? palette.accent : palette.textMuted}
+              fill={thought.isSaved ? palette.accent : 'none'}
             />
           </Pressable>
         ) : (
@@ -247,16 +246,16 @@ export default function ThoughtDetailScreen() {
             <View
               style={[
                 styles.statusCard,
-                { backgroundColor: palette.warningSoft, borderColor: palette.warning },
+                { backgroundColor: palette.card, borderColor: palette.border },
               ]}
             >
-              <Clock size={20} color={palette.warning} />
+              <Clock size={19} color={palette.textMuted} />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '800' }}>
-                  Matching with a Verified Specialist
+                <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '700' }}>
+                  Matching with a Specialist
                 </Text>
-                <Text style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
-                  Your consultation is live — verified experts are reviewing it now (24h guarantee).
+                <Text style={{ color: palette.textMuted, fontSize: 12, marginTop: 2 }}>
+                  Your request is active and visible to specialists.
                 </Text>
               </View>
               {isConsultantOrAdmin ? (
@@ -272,7 +271,7 @@ export default function ThoughtDetailScreen() {
             <View
               style={[
                 styles.statusCard,
-                { backgroundColor: palette.accentSoft, borderColor: palette.accent },
+                { backgroundColor: palette.card, borderColor: palette.border },
               ]}
             >
               <UserAvatar
@@ -282,15 +281,15 @@ export default function ThoughtDetailScreen() {
                 size="md"
               />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '800' }}>
+                <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '700' }}>
                   {thought.assignedConsultantName
-                    ? `Consultant: ${thought.assignedConsultantName}`
-                    : 'OverThink Solution Active'}
+                    ? thought.assignedConsultantName
+                    : 'Active Consultation'}
                 </Text>
-                <Text style={{ color: palette.textSecondary, fontSize: 11.5, marginTop: 2 }}>
+                <Text style={{ color: palette.textMuted, fontSize: 12, marginTop: 2 }}>
                   {matchedConv
-                    ? 'Direct 1-on-1 consultation chat is active.'
-                    : 'Review delivered solutions below.'}
+                    ? '1-on-1 consultation chat is open.'
+                    : 'Review solutions below.'}
                 </Text>
               </View>
               {matchedConv ? (
@@ -298,7 +297,7 @@ export default function ThoughtDetailScreen() {
                   title="Chat"
                   size="sm"
                   onPress={handleOpenChat}
-                  leftIcon={<MessageSquare size={14} color={BRAND_COLORS.brandSecondary} />}
+                  leftIcon={<MessageSquare size={14} color={palette.primaryText} />}
                 />
               ) : null}
             </View>
@@ -307,11 +306,9 @@ export default function ThoughtDetailScreen() {
           {/* Problem Card */}
           <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
             <View style={styles.metaTop}>
-              <View style={[styles.catBadge, { backgroundColor: palette.accentSoft }]}>
-                <Text style={{ color: palette.accentText, fontSize: 11, fontWeight: '800' }}>
-                  {thought.category}
-                </Text>
-              </View>
+              <Text style={{ color: palette.textMuted, fontSize: 12, fontWeight: '600' }}>
+                {thought.category || 'General'}
+              </Text>
               <StatusBadge status={thought.status} />
             </View>
 
@@ -321,8 +318,8 @@ export default function ThoughtDetailScreen() {
                 <Text style={{ color: palette.text, fontSize: 13, fontWeight: '700' }}>
                   {thought.clientName}
                 </Text>
-                <Text style={{ color: palette.textMuted, fontSize: 11 }}>
-                  {formatDate(thought.createdAt)} • Priority: {thought.urgency || 'Standard'}
+                <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
+                  {formatDate(thought.createdAt)}
                 </Text>
               </View>
             </View>
@@ -332,8 +329,8 @@ export default function ThoughtDetailScreen() {
 
             {thought.attachments?.length > 0 ? (
               <View style={{ gap: 6, marginTop: 6 }}>
-                <Text style={{ color: palette.textMuted, fontSize: 11, fontWeight: '800' }}>
-                  ATTACHMENTS ({thought.attachments.length})
+                <Text style={{ color: palette.textMuted, fontSize: 12, fontWeight: '600' }}>
+                  Attachments ({thought.attachments.length})
                 </Text>
                 {thought.attachments.map((att, idx) => (
                   <Pressable
@@ -412,11 +409,11 @@ export default function ThoughtDetailScreen() {
 
           {/* Delivered Solutions */}
           {thought.solutions?.length > 0 ? (
-            <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.success }]}>
+            <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
               <View style={styles.solHeader}>
-                <CheckCircle2 size={18} color={palette.success} />
+                <CheckCircle2 size={17} color={palette.accent} />
                 <Text style={[styles.solHeading, { color: palette.text }]}>
-                  Delivered Solutions &amp; Roadmaps ({thought.solutions.length})
+                  Solutions ({thought.solutions.length})
                 </Text>
               </View>
 
@@ -426,41 +423,28 @@ export default function ThoughtDetailScreen() {
                   style={[
                     styles.solBox,
                     {
-                      backgroundColor: sol.isAIGenerated
-                        ? 'rgba(168, 85, 247, 0.08)'
-                        : palette.successSoft,
-                      borderColor: sol.isAIGenerated ? BRAND_COLORS.brandPrimary : palette.success,
+                      backgroundColor: palette.surfaceSecondary,
+                      borderColor: palette.border,
                     },
                   ]}
                 >
                   <View style={styles.solTop}>
-                    <Text style={{ color: palette.text, fontSize: 13, fontWeight: '800' }}>
+                    <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '700' }}>
                       {sol.author?.name || thought.assignedConsultantName || 'OverThink Specialist'}
                     </Text>
-                    <View
-                      style={[
-                        styles.solTag,
-                        {
-                          backgroundColor: sol.isAIGenerated
-                            ? BRAND_COLORS.brandPrimary
-                            : palette.success,
-                        },
-                      ]}
-                    >
-                      <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '800' }}>
-                        {sol.isAIGenerated ? 'AI Fallback' : 'Consultant Solution'}
-                      </Text>
-                    </View>
+                    <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
+                      {sol.isAIGenerated ? 'AI Draft' : 'Specialist'}
+                    </Text>
                   </View>
 
-                  <Text style={{ color: palette.text, fontSize: 13, lineHeight: 20 }}>
+                  <Text style={{ color: palette.text, fontSize: 13.5, lineHeight: 20 }}>
                     {sol.executiveSummary || sol.message}
                   </Text>
 
                   {sol.actionPlan?.length > 0 ? (
                     <View style={{ gap: 6, marginTop: 6 }}>
-                      <Text style={{ color: palette.textMuted, fontSize: 10.5, fontWeight: '800' }}>
-                        ACTION CHECKLIST
+                      <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
+                        Action steps
                       </Text>
                       {sol.actionPlan.map((step, sIdx) => (
                         <View key={sIdx} style={{ flexDirection: 'row', gap: 6 }}>
@@ -479,7 +463,7 @@ export default function ThoughtDetailScreen() {
                   ) : null}
 
                   {sol.createdAt ? (
-                    <Text style={{ color: palette.textMuted, fontSize: 10.5 }}>
+                    <Text style={{ color: palette.textMuted, fontSize: 11 }}>
                       Delivered {timeAgo(sol.createdAt)}
                     </Text>
                   ) : null}
@@ -488,12 +472,12 @@ export default function ThoughtDetailScreen() {
             </View>
           ) : null}
 
-          {/* Consultant Official Reply & AI Fallback Controls */}
+          {/* Consultant Official Reply */}
           {isConsultantOrAdmin ? (
             <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
               <View style={styles.solHeader}>
                 <Text style={[styles.solHeading, { color: palette.text, flex: 1 }]}>
-                  Deliver Official Solution Reply
+                  Deliver Solution
                 </Text>
                 {thought.status !== 'ai_fallback' ? (
                   <Pressable
@@ -501,38 +485,37 @@ export default function ThoughtDetailScreen() {
                     disabled={triggerAI.isPending}
                     style={[
                       styles.aiBtn,
-                      { backgroundColor: 'rgba(168, 85, 247, 0.14)', borderColor: BRAND_COLORS.brandPrimary },
+                      { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
                     ]}
                   >
-                    <Sparkles size={13} color={BRAND_COLORS.brandPrimary} />
-                    <Text style={{ color: BRAND_COLORS.brandPrimary, fontSize: 11, fontWeight: '800' }}>
-                      {triggerAI.isPending ? 'Running...' : 'AI Fallback'}
+                    <Text style={{ color: palette.textSecondary, fontSize: 11.5, fontWeight: '600' }}>
+                      {triggerAI.isPending ? 'Generating...' : 'AI Draft'}
                     </Text>
                   </Pressable>
                 ) : null}
               </View>
 
               <AppInput
-                placeholder="Write a clear, actionable solution (marks thought Answered & notifies client)..."
+                placeholder="Write a clear solution..."
                 multiline
                 value={replyMessage}
                 onChangeText={setReplyMessage}
               />
 
               <AppInput
-                placeholder="Optional action checklist (one step per line)..."
+                placeholder="Optional action steps (one per line)..."
                 multiline
                 value={checklistText}
                 onChangeText={setChecklistText}
               />
 
               <AppButton
-                title="Submit Solution Reply"
+                title="Submit Solution"
                 loading={submitReply.isPending}
                 disabled={replyMessage.trim().length < 2}
                 onPress={handleDeliverReply}
                 fullWidth
-                leftIcon={<Send size={15} color={BRAND_COLORS.brandSecondary} />}
+                leftIcon={<Send size={15} color={palette.primaryText} />}
               />
             </View>
           ) : null}

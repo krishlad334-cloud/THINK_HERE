@@ -30,7 +30,7 @@ const TRANSLATIONS = {
     shareProblemTitle: 'Share your problem',
     shareProblemDesc:
       'Write your question or problem details below and tap Send. You can also attach an image or file.',
-    composerPlaceholder: 'Describe your problem & details...',
+    composerPlaceholder: 'Share your problem',
     profileTitle: 'Profile & Settings',
     darkMode: 'Dark Mode',
     languageLabel: 'Language',

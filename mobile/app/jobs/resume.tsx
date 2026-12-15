@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   FileText,
-  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react-native';
@@ -27,7 +26,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useSyncedJobs } from '@/hooks/useWorkspaceData';
-import { BRAND_COLORS, RADII } from '@/theme/tokens';
+import { RADII } from '@/theme/tokens';
 import { analyzeResumeText, rankJobsByResume } from '@/utils/resumeAnalyzer';
 
 export default function ResumeAnalyzerScreen() {
@@ -182,17 +181,20 @@ export default function ResumeAnalyzerScreen() {
             ) : null}
 
             <View style={styles.chipsWrap}>
-              {resumeProfile.skills.map((s, idx) => (
-                <View key={idx} style={[styles.skillPill, { backgroundColor: palette.accentSoft }]}>
-                  <Text style={{ color: palette.accentText, fontSize: 11, fontWeight: '700' }}>
+              {resumeProfile.skills.slice(0, 8).map((s, idx) => (
+                <View
+                  key={idx}
+                  style={[styles.skillPill, { backgroundColor: palette.surfaceSecondary }]}
+                >
+                  <Text style={{ color: palette.textSecondary, fontSize: 11.5, fontWeight: '600' }}>
                     {s}
                   </Text>
                 </View>
               ))}
             </View>
 
-            <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '800', marginTop: 4 }}>
-              Top Matched Roles ({recommendedJobs.length})
+            <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '700', marginTop: 4 }}>
+              Matched Roles ({recommendedJobs.length})
             </Text>
 
             {recommendedJobs.slice(0, 6).map((job) => (
@@ -205,18 +207,16 @@ export default function ResumeAnalyzerScreen() {
                 ]}
               >
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: palette.text, fontSize: 13, fontWeight: '800' }}>
+                  <Text style={{ color: palette.text, fontSize: 13, fontWeight: '700' }}>
                     {job.title}
                   </Text>
                   <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
-                    {job.company} • {job.industry}
+                    {job.company} · {job.industry}
                   </Text>
                 </View>
-                <View style={[styles.matchPill, { backgroundColor: palette.successSoft }]}>
-                  <Text style={{ color: palette.success, fontSize: 11, fontWeight: '900' }}>
-                    {job.matchPercentage}
-                  </Text>
-                </View>
+                <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '700' }}>
+                  {job.matchPercentage}
+                </Text>
               </Pressable>
             ))}
           </View>
@@ -229,7 +229,7 @@ export default function ResumeAnalyzerScreen() {
             loading={isAnalyzing}
             onPress={handlePickFile}
             fullWidth
-            leftIcon={<Upload size={17} color={BRAND_COLORS.brandSecondary} />}
+            leftIcon={<Upload size={17} color={palette.primaryText} />}
           />
 
           <AppInput
@@ -249,7 +249,12 @@ export default function ResumeAnalyzerScreen() {
             disabled={!pastedText.trim()}
             onPress={() => runAnalysis(pastedText, { fileName: 'Pasted_Resume.txt' })}
             fullWidth
-            leftIcon={<Sparkles size={16} color="#020617" />}
+            leftIcon={
+              <CheckCircle2
+                size={16}
+                color={palette.mode === 'dark' ? '#09090f' : '#ffffff'}
+              />
+            }
           />
         </View>
 

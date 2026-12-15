@@ -23,7 +23,6 @@ export function StatusBadge({
         styles.badge,
         {
           backgroundColor: isDark ? cfg.bgDark : cfg.bgLight,
-          borderColor: isDark ? cfg.borderDark : cfg.borderLight,
         },
       ]}
     >
@@ -45,10 +44,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 999,
-    borderWidth: 1,
   },
   dot: {
     width: 6,
@@ -57,6 +55,6 @@ const styles = StyleSheet.create({
   },
   text: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });
